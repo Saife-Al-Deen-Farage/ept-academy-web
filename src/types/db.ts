@@ -944,6 +944,7 @@ export interface Database {
           certificate_sample_path: string | null
           passing_score: number
           points_reward: number
+          duration_minutes: number
           is_published: boolean
           created_by: string | null
           created_at: string
@@ -962,6 +963,7 @@ export interface Database {
           certificate_sample_path?: string | null
           passing_score?: number
           points_reward?: number
+          duration_minutes?: number
           is_published?: boolean
           created_by?: string | null
           created_at?: string
@@ -980,6 +982,7 @@ export interface Database {
           certificate_sample_path?: string | null
           passing_score?: number
           points_reward?: number
+          duration_minutes?: number
           is_published?: boolean
           created_by?: string | null
           created_at?: string

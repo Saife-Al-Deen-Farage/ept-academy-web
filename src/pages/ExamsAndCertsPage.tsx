@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Award, CheckCircle2, ExternalLink, FileCheck2, Lock } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Award, CheckCircle2, Clock, ExternalLink, FileCheck2, Lock } from 'lucide-react'
 import { CertificateCard } from '@/components/CertificateCard'
 import { Pill } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
@@ -34,6 +34,50 @@ export function ExamsAndCertsPage() {
   const [proofFile, setProofFile] = useState<File | null>(null)
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
+  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null)
+  const autoSubmittedRef = useRef(false)
+
+  const handleSubmitExam = useCallback(async () => {
+    if (!activeExam) return
+    setErr('')
+    try {
+      const res = await submitAttempt.mutateAsync({ examId: activeExam.id, answers })
+      setResult(res)
+    } catch (e) {
+      setErr(getErrorMessage(e, 'تعذر إرسال الإجابات'))
+    }
+  }, [activeExam, answers, submitAttempt])
+
+  useEffect(() => {
+    autoSubmittedRef.current = false
+    if (activeExam && activeExam.duration_minutes > 0 && !result) {
+      setRemainingSeconds(activeExam.duration_minutes * 60)
+    } else {
+      setRemainingSeconds(null)
+    }
+  }, [activeExam?.id, activeExam?.duration_minutes, result])
+
+  useEffect(() => {
+    if (remainingSeconds === null || result) return
+    if (remainingSeconds <= 0) {
+      if (!autoSubmittedRef.current && questions.length > 0) {
+        autoSubmittedRef.current = true
+        setMsg('انتهى وقت الامتحان وتم تسليم إجاباتك تلقائياً.')
+        void handleSubmitExam()
+      }
+      return
+    }
+    const timer = window.setInterval(() => {
+      setRemainingSeconds((prev) => (prev !== null && prev > 0 ? prev - 1 : 0))
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [remainingSeconds, result, questions.length, handleSubmitExam])
+
+  function formatCountdown(secs: number) {
+    const m = Math.floor(secs / 60)
+    const s = secs % 60
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+  }
 
   if (!user) {
     return (
@@ -49,17 +93,6 @@ export function ExamsAndCertsPage() {
         </div>
       </Card>
     )
-  }
-
-  async function handleSubmitExam() {
-    if (!activeExam) return
-    setErr('')
-    try {
-      const res = await submitAttempt.mutateAsync({ examId: activeExam.id, answers })
-      setResult(res)
-    } catch (e) {
-      setErr(getErrorMessage(e, 'تعذر إرسال الإجابات'))
-    }
   }
 
   async function handleRequestCertificate(exam: Exam, file?: File | null) {
@@ -100,14 +133,34 @@ export function ExamsAndCertsPage() {
       {/* Active Exam Runner */}
       {activeExam && (
         <Card className="space-y-5 border-2 border-navy-300">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-xl font-bold text-navy-950">{activeExam.title_ar}</h2>
-              <p className="text-xs text-navy-500">درجة النجاح: {activeExam.passing_score}% • المكافأة: {activeExam.points_reward} نقطة</p>
+              <p className="text-xs text-navy-500">
+                درجة النجاح: {activeExam.passing_score}% • المكافأة: {activeExam.points_reward} نقطة
+                {activeExam.duration_minutes > 0 ? ` • المدة: ${activeExam.duration_minutes} دقيقة` : ''}
+              </p>
             </div>
-            <Button variant="outline" size="sm" onClick={() => { setActiveExam(null); setResult(null); setAnswers({}) }}>
-              إغلاق
-            </Button>
+            <div className="flex items-center gap-2">
+              {remainingSeconds !== null && !result && (
+                <div
+                  dir="ltr"
+                  className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-bold ${
+                    remainingSeconds <= 30
+                      ? 'animate-pulse bg-rose-100 text-rose-700'
+                      : remainingSeconds <= 120
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-navy-100 text-navy-900'
+                  }`}
+                >
+                  <Clock className="h-4 w-4" />
+                  <span>{formatCountdown(remainingSeconds)}</span>
+                </div>
+              )}
+              <Button variant="outline" size="sm" onClick={() => { setActiveExam(null); setResult(null); setAnswers({}) }}>
+                إغلاق
+              </Button>
+            </div>
           </div>
 
           {result ? (

@@ -60,11 +60,20 @@ export function AdminExamsCertsPage() {
   const [certFee, setCertFee] = useState('0')
   const [passingScore, setPassingScore] = useState('60')
   const [pointsReward, setPointsReward] = useState('30')
+  const [durationMinutes, setDurationMinutes] = useState('0')
   const [isPublished, setIsPublished] = useState(true)
 
   // Question form
   const [selectedExamId, setSelectedExamId] = useState('')
+  const currentExam = exams.find((ex) => ex.id === (selectedExamId || exams[0]?.id))
+  const [editDurationMinutes, setEditDurationMinutes] = useState('0')
+  const [durationSavedMsg, setDurationSavedMsg] = useState('')
   const { data: questions = [] } = useExamQuestions(selectedExamId || exams[0]?.id)
+
+  useEffect(() => {
+    setEditDurationMinutes(String(currentExam?.duration_minutes ?? 0))
+    setDurationSavedMsg('')
+  }, [currentExam?.id, currentExam?.duration_minutes])
   const [qText, setQText] = useState('')
   const [opt0, setOpt0] = useState('')
   const [opt1, setOpt1] = useState('')
@@ -118,6 +127,7 @@ export function AdminExamsCertsPage() {
       certificate_fee_egp: Number(certFee) || 0,
       passing_score: Number(passingScore) || 60,
       points_reward: Number(pointsReward) || 30,
+      duration_minutes: Math.max(0, Number(durationMinutes) || 0),
       is_published: isPublished,
       created_by: user?.id ?? null,
     })
@@ -126,6 +136,7 @@ export function AdminExamsCertsPage() {
     setCertTitle('')
     setExtProvider('')
     setExtUrl('')
+    setDurationMinutes('0')
   }
 
   async function handleAddQuestion(e: FormEvent) {
@@ -288,6 +299,14 @@ export function AdminExamsCertsPage() {
             )}
             <Input label="نقاط النجاح" type="number" min="0" value={pointsReward} onChange={(e) => setPointsReward(e.target.value)} dir="ltr" />
             <Input label="نسبة النجاح (%)" type="number" min="1" max="100" value={passingScore} onChange={(e) => setPassingScore(e.target.value)} dir="ltr" />
+            <Input
+              label="مدة الامتحان (بالدقائق — 0 بدون تايمر)"
+              type="number"
+              min="0"
+              value={durationMinutes}
+              onChange={(e) => setDurationMinutes(e.target.value)}
+              dir="ltr"
+            />
             {examKind === 'international_prep' && (
               <>
                 <Input label="الجهة الدولية (مثل Google أو Amazon)" value={extProvider} onChange={(e) => setExtProvider(e.target.value)} />
@@ -336,15 +355,51 @@ export function AdminExamsCertsPage() {
             </div>
           </div>
 
-          <Select
-            label="اختر الاختبار"
-            value={selectedExamId || exams[0]?.id || ''}
-            onChange={(e) => {
-              setSelectedExamId(e.target.value)
-              setBulkFeedback('')
-            }}
-            options={exams.map((ex) => ({ value: ex.id, label: `${ex.title_ar}` }))}
-          />
+          <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+            <Select
+              label="اختر الاختبار"
+              value={selectedExamId || exams[0]?.id || ''}
+              onChange={(e) => {
+                setSelectedExamId(e.target.value)
+                setBulkFeedback('')
+              }}
+              options={exams.map((ex) => ({
+                value: ex.id,
+                label: `${ex.title_ar}${ex.duration_minutes > 0 ? ` (${ex.duration_minutes} د)` : ''}`,
+              }))}
+            />
+            {currentExam && (
+              <div className="flex flex-wrap items-end gap-2">
+                <Input
+                  label="تايمر الامتحان (دقائق)"
+                  type="number"
+                  min="0"
+                  className="w-36"
+                  value={editDurationMinutes}
+                  onChange={(e) => setEditDurationMinutes(e.target.value)}
+                  dir="ltr"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  loading={saveExam.isPending}
+                  onClick={async () => {
+                    await saveExam.mutateAsync({
+                      id: currentExam.id,
+                      title_ar: currentExam.title_ar,
+                      duration_minutes: Math.max(0, Number(editDurationMinutes) || 0),
+                    })
+                    setDurationSavedMsg('تم حفظ المدة ✓')
+                    setTimeout(() => setDurationSavedMsg(''), 2500)
+                  }}
+                >
+                  حفظ المدة
+                </Button>
+                {durationSavedMsg && <span className="text-xs font-semibold text-emerald-700">{durationSavedMsg}</span>}
+              </div>
+            )}
+          </div>
 
           {questionMode === 'bulk' ? (
             <div className="space-y-3 rounded-xl border border-gold-200 bg-gold-50/40 p-4">
