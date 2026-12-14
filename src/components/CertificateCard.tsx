@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { Award, CreditCard, Download, ExternalLink, Lock, Mail, Share2, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -37,22 +37,6 @@ export function CertificateCard({
   const [receiptFile, setReceiptFile] = useState<File | null>(null)
   const [payErr, setPayErr] = useState('')
   const [payDone, setPayDone] = useState(false)
-  const canvasRef = useRef<HTMLDivElement | null>(null)
-  const [canvasWidth, setCanvasWidth] = useState(720)
-
-  useEffect(() => {
-    const el = canvasRef.current
-    if (!el) return
-    const update = () => {
-      if (el.clientWidth > 0) setCanvasWidth(el.clientWidth)
-    }
-    update()
-    const observer = new ResizeObserver(update)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [cert.status, cert.template_id])
-
-  const scale = canvasWidth / 720
   const [dismissed, setDismissed] = useState(() => {
     if (typeof window === 'undefined') return false
     try {
@@ -290,9 +274,8 @@ export function CertificateCard({
     <div className="space-y-4">
       {bgImgUrl ? (
         <div
-          ref={canvasRef}
           className="relative aspect-[1.414/1] w-full overflow-hidden rounded-3xl border-4 shadow-lift print:shadow-none"
-          style={{ borderColor: accentColor, backgroundColor: bgColor }}
+          style={{ borderColor: accentColor, backgroundColor: bgColor, containerType: 'inline-size' }}
         >
           <img src={bgImgUrl} alt={cert.title_ar} className="h-full w-full object-cover" />
           {layout.holderName.visible && (
@@ -301,7 +284,7 @@ export function CertificateCard({
               style={{
                 left: `${layout.holderName.x}%`,
                 top: `${layout.holderName.y}%`,
-                fontSize: `${layout.holderName.size * scale}px`,
+                fontSize: `${(layout.holderName.size / 720) * 100}cqw`,
                 color: layout.holderName.color,
               }}
             >
@@ -314,7 +297,7 @@ export function CertificateCard({
               style={{
                 left: `${layout.titleAr.x}%`,
                 top: `${layout.titleAr.y}%`,
-                fontSize: `${layout.titleAr.size * scale}px`,
+                fontSize: `${(layout.titleAr.size / 720) * 100}cqw`,
                 color: layout.titleAr.color,
               }}
             >
@@ -327,7 +310,7 @@ export function CertificateCard({
               style={{
                 left: `${layout.issuedAt.x}%`,
                 top: `${layout.issuedAt.y}%`,
-                fontSize: `${layout.issuedAt.size * scale}px`,
+                fontSize: `${(layout.issuedAt.size / 720) * 100}cqw`,
                 color: layout.issuedAt.color,
               }}
             >
@@ -341,7 +324,7 @@ export function CertificateCard({
               style={{
                 left: `${layout.certCode.x}%`,
                 top: `${layout.certCode.y}%`,
-                fontSize: `${layout.certCode.size * scale}px`,
+                fontSize: `${(layout.certCode.size / 720) * 100}cqw`,
                 color: layout.certCode.color,
               }}
             >
@@ -354,10 +337,12 @@ export function CertificateCard({
               style={{
                 left: `${layout.qr.x}%`,
                 top: `${layout.qr.y}%`,
-                padding: `${Math.max(2, Math.round(6 * scale))}px`,
+                width: `${(layout.qr.size / 720) * 100}cqw`,
+                height: `${(layout.qr.size / 720) * 100}cqw`,
+                padding: '0.8cqw',
               }}
             >
-              <QRCodeSVG value={verifyUrl} size={Math.max(28, Math.round(layout.qr.size * scale))} />
+              <QRCodeSVG value={verifyUrl} className="h-full w-full" />
             </div>
           )}
         </div>
