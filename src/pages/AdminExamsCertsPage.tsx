@@ -1,4 +1,4 @@
-import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
 import { StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -10,6 +10,7 @@ import {
   formatQuestionsForExport,
   parseBulkMcqQuestions,
   SAMPLE_MCQ_IMPORT_TEXT,
+  type ParsedMcqQuestion,
 } from '@/features/exams/questionImportExport'
 import {
   useAllExamsAdmin,
@@ -20,6 +21,8 @@ import {
   useSaveExam,
   useSaveQuestion,
   useSaveQuestionsBulk,
+  useSwapQuestionOrder,
+  useUpdateQuestion,
 } from '@/features/exams/useExams'
 import { openReceipt } from '@/lib/storage'
 import { formatEgp } from '@/lib/utils'
@@ -34,6 +37,8 @@ export function AdminExamsCertsPage() {
   const saveExam = useSaveExam()
   const saveQuestion = useSaveQuestion()
   const saveQuestionsBulk = useSaveQuestionsBulk()
+  const updateQuestion = useUpdateQuestion()
+  const swapQuestionOrder = useSwapQuestionOrder()
   const deleteQuestion = useDeleteQuestion()
   const decideCert = useDecideCertificate()
 
@@ -62,8 +67,21 @@ export function AdminExamsCertsPage() {
   const [questionMode, setQuestionMode] = useState<'single' | 'bulk'>('bulk')
   const [bulkRawText, setBulkRawText] = useState('')
   const [bulkFeedback, setBulkFeedback] = useState('')
+  const [draftQuestions, setDraftQuestions] = useState<ParsedMcqQuestion[]>([])
+  const [editingDraftIdx, setEditingDraftIdx] = useState<number | null>(null)
+
+  // Inline editing for saved questions
+  const [editingSavedId, setEditingSavedId] = useState<string | null>(null)
+  const [editQText, setEditQText] = useState('')
+  const [editOpts, setEditOpts] = useState<string[]>([])
+  const [editCorrectIdx, setEditCorrectIdx] = useState(0)
 
   const parsedBulk = useMemo(() => parseBulkMcqQuestions(bulkRawText), [bulkRawText])
+
+  useEffect(() => {
+    setDraftQuestions(parsedBulk.questions)
+    setEditingDraftIdx(null)
+  }, [parsedBulk.questions])
 
   // Certificate template colors
   const [bgColor, setBgColor] = useState('#0B2C71')
@@ -114,19 +132,50 @@ export function AdminExamsCertsPage() {
 
   async function handleBulkImport() {
     const targetExam = selectedExamId || exams[0]?.id
-    if (!targetExam || parsedBulk.questions.length === 0) return
-    const baseOrder = questions.length + 1
+    if (!targetExam || draftQuestions.length === 0) return
+    const baseOrder = (questions[questions.length - 1]?.sort_order ?? questions.length) + 1
     const count = await saveQuestionsBulk.mutateAsync(
-      parsedBulk.questions.map((q, idx) => ({
+      draftQuestions.map((q, idx) => ({
         exam_id: targetExam,
-        question_ar: q.question_ar,
-        options: q.options,
+        question_ar: q.question_ar.trim(),
+        options: q.options.map((o) => o.trim()).filter(Boolean),
         correct_index: q.correct_index,
         sort_order: baseOrder + idx,
       })),
     )
     setBulkRawText('')
+    setDraftQuestions([])
     setBulkFeedback(`تم اعتماد وإضافة ${count} سؤال MCQ إلى الامتحان بنجاح.`)
+  }
+
+  function moveDraft(index: number, direction: -1 | 1) {
+    const target = index + direction
+    if (target < 0 || target >= draftQuestions.length) return
+    setDraftQuestions((prev) => {
+      const next = [...prev]
+      ;[next[index], next[target]] = [next[target], next[index]]
+      return next
+    })
+  }
+
+  function startEditSaved(q: (typeof questions)[number]) {
+    setEditingSavedId(q.id)
+    setEditQText(q.question_ar)
+    setEditOpts([...(q.options ?? [])])
+    setEditCorrectIdx(q.correct_index)
+  }
+
+  async function saveEditSaved() {
+    if (!editingSavedId) return
+    const cleanOpts = editOpts.map((o) => o.trim()).filter(Boolean)
+    if (!editQText.trim() || cleanOpts.length < 2) return
+    await updateQuestion.mutateAsync({
+      id: editingSavedId,
+      question_ar: editQText.trim(),
+      options: cleanOpts,
+      correct_index: Math.min(editCorrectIdx, cleanOpts.length - 1),
+    })
+    setEditingSavedId(null)
   }
 
   function handleBulkFileUpload(e: ChangeEvent<HTMLInputElement>) {
@@ -314,11 +363,11 @@ export function AdminExamsCertsPage() {
                 </div>
               )}
 
-              {parsedBulk.questions.length > 0 && (
+              {draftQuestions.length > 0 && (
                 <div className="space-y-2 rounded-xl border border-navy-100 bg-white p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-bold text-navy-900">
-                      معاينة الأسئلة الجاهزة للاعتماد: {parsedBulk.questions.length} سؤال
+                      معاينة الأسئلة الجاهزة للاعتماد ({draftQuestions.length} سؤال) — اضغط على أي اختيار لتحديده كإجابة صحيحة أو عدّل ورتّب:
                     </span>
                     <Button
                       type="button"
@@ -327,29 +376,122 @@ export function AdminExamsCertsPage() {
                       loading={saveQuestionsBulk.isPending}
                       onClick={handleBulkImport}
                     >
-                      اعتماد وإضافة {parsedBulk.questions.length} سؤال للامتحان
+                      اعتماد وإضافة {draftQuestions.length} سؤال للامتحان
                     </Button>
                   </div>
-                  <div className="max-h-60 space-y-2 overflow-y-auto pr-1 text-xs">
-                    {parsedBulk.questions.map((pq, i) => (
-                      <div key={i} className="rounded-lg border border-navy-100 bg-navy-50/40 p-2.5">
-                        <p className="font-bold text-navy-900">
-                          {i + 1}. {pq.question_ar}
-                        </p>
-                        <div className="mt-1.5 flex flex-wrap gap-1.5">
-                          {pq.options.map((opt, oIdx) => (
-                            <span
-                              key={oIdx}
-                              className={
-                                oIdx === pq.correct_index
-                                  ? 'rounded-md bg-emerald-100 px-2 py-0.5 font-bold text-emerald-800'
-                                  : 'rounded-md bg-white px-2 py-0.5 text-navy-700'
+                  <div className="max-h-96 space-y-2 overflow-y-auto pr-1 text-xs">
+                    {draftQuestions.map((pq, i) => (
+                      <div key={i} className="space-y-2 rounded-lg border border-navy-100 bg-navy-50/40 p-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          {editingDraftIdx === i ? (
+                            <input
+                              className="w-full rounded-lg border border-navy-200 bg-white px-2.5 py-1 text-xs font-bold text-navy-900"
+                              value={pq.question_ar}
+                              onChange={(e) =>
+                                setDraftQuestions((prev) =>
+                                  prev.map((item, idx) => (idx === i ? { ...item, question_ar: e.target.value } : item)),
+                                )
                               }
+                            />
+                          ) : (
+                            <p className="font-bold text-navy-900">
+                              {i + 1}. {pq.question_ar}
+                            </p>
+                          )}
+                          <div className="flex shrink-0 items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => moveDraft(i, -1)}
+                              disabled={i === 0}
+                              className="rounded border border-navy-200 bg-white px-1.5 py-0.5 text-[11px] hover:bg-navy-50 disabled:opacity-40"
+                              title="تحريك لأعلى"
                             >
-                              {opt} {oIdx === pq.correct_index ? '✓' : ''}
-                            </span>
-                          ))}
+                              ↑
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => moveDraft(i, 1)}
+                              disabled={i === draftQuestions.length - 1}
+                              className="rounded border border-navy-200 bg-white px-1.5 py-0.5 text-[11px] hover:bg-navy-50 disabled:opacity-40"
+                              title="تحريك لأسفل"
+                            >
+                              ↓
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingDraftIdx(editingDraftIdx === i ? null : i)}
+                              className="rounded border border-navy-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-navy-700 hover:bg-navy-50"
+                            >
+                              {editingDraftIdx === i ? 'تم' : 'تعديل'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDraftQuestions((prev) => prev.filter((_, idx) => idx !== i))
+                              }
+                              className="rounded border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700 hover:bg-red-100"
+                            >
+                              حذف
+                            </button>
+                          </div>
                         </div>
+
+                        {editingDraftIdx === i ? (
+                          <div className="grid gap-1.5 sm:grid-cols-2">
+                            {pq.options.map((opt, oIdx) => (
+                              <div key={oIdx} className="flex items-center gap-1">
+                                <input
+                                  type="radio"
+                                  name={`draft-correct-${i}`}
+                                  checked={oIdx === pq.correct_index}
+                                  onChange={() =>
+                                    setDraftQuestions((prev) =>
+                                      prev.map((item, idx) => (idx === i ? { ...item, correct_index: oIdx } : item)),
+                                    )
+                                  }
+                                />
+                                <input
+                                  className="w-full rounded border border-navy-200 bg-white px-2 py-1 text-xs"
+                                  value={opt}
+                                  onChange={(e) =>
+                                    setDraftQuestions((prev) =>
+                                      prev.map((item, idx) =>
+                                        idx === i
+                                          ? {
+                                              ...item,
+                                              options: item.options.map((o, oi) => (oi === oIdx ? e.target.value : o)),
+                                            }
+                                          : item,
+                                      ),
+                                    )
+                                  }
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="flex flex-wrap gap-1.5">
+                            {pq.options.map((opt, oIdx) => (
+                              <button
+                                key={oIdx}
+                                type="button"
+                                onClick={() =>
+                                  setDraftQuestions((prev) =>
+                                    prev.map((item, idx) => (idx === i ? { ...item, correct_index: oIdx } : item)),
+                                  )
+                                }
+                                title="اضغط لتحديد هذا الاختيار كإجابة صحيحة"
+                                className={
+                                  oIdx === pq.correct_index
+                                    ? 'rounded-md bg-emerald-100 px-2 py-0.5 font-bold text-emerald-800 ring-1 ring-emerald-300'
+                                    : 'rounded-md bg-white px-2 py-0.5 text-navy-700 hover:bg-navy-100'
+                                }
+                              >
+                                {opt} {oIdx === pq.correct_index ? '✓' : ''}
+                              </button>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -382,11 +524,95 @@ export function AdminExamsCertsPage() {
 
           <div className="space-y-2">
             {questions.map((q, idx) => (
-              <div key={q.id} className="flex items-center justify-between gap-2 rounded-xl border border-navy-100 p-3 text-sm">
-                <span>
-                  <strong>{idx + 1}.</strong> {q.question_ar}
-                </span>
-                <Button size="sm" variant="danger" onClick={() => deleteQuestion.mutate(q.id)}>حذف</Button>
+              <div key={q.id} className="rounded-xl border border-navy-100 p-3 text-sm">
+                {editingSavedId === q.id ? (
+                  <div className="space-y-2">
+                    <Input label={`تعديل سؤال ${idx + 1}`} value={editQText} onChange={(e) => setEditQText(e.target.value)} />
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {editOpts.map((opt, oIdx) => (
+                        <div key={oIdx} className="flex items-center gap-1.5">
+                          <input
+                            type="radio"
+                            name={`saved-correct-${q.id}`}
+                            checked={editCorrectIdx === oIdx}
+                            onChange={() => setEditCorrectIdx(oIdx)}
+                          />
+                          <input
+                            className="w-full rounded-lg border border-navy-200 px-2.5 py-1.5 text-xs"
+                            value={opt}
+                            onChange={(e) =>
+                              setEditOpts((prev) => prev.map((v, vi) => (vi === oIdx ? e.target.value : v)))
+                            }
+                          />
+                        </div>
+                      ))}
+                    </div>
+                    <div className="flex gap-2">
+                      <Button size="sm" variant="gold" loading={updateQuestion.isPending} onClick={saveEditSaved}>
+                        حفظ التعديل
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => setEditingSavedId(null)}>
+                        إلغاء
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="space-y-1">
+                      <p>
+                        <strong>{idx + 1}.</strong> {q.question_ar}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5 text-xs">
+                        {(q.options ?? []).map((opt, oIdx) => (
+                          <span
+                            key={oIdx}
+                            className={
+                              oIdx === q.correct_index
+                                ? 'rounded-md bg-emerald-100 px-2 py-0.5 font-bold text-emerald-800'
+                                : 'rounded-md bg-navy-50 px-2 py-0.5 text-navy-700'
+                            }
+                          >
+                            {opt} {oIdx === q.correct_index ? '✓' : ''}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={idx === 0 || swapQuestionOrder.isPending}
+                        onClick={() =>
+                          swapQuestionOrder.mutate({
+                            first: { id: q.id, sort_order: q.sort_order },
+                            second: { id: questions[idx - 1].id, sort_order: questions[idx - 1].sort_order },
+                          })
+                        }
+                      >
+                        ↑
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={idx === questions.length - 1 || swapQuestionOrder.isPending}
+                        onClick={() =>
+                          swapQuestionOrder.mutate({
+                            first: { id: q.id, sort_order: q.sort_order },
+                            second: { id: questions[idx + 1].id, sort_order: questions[idx + 1].sort_order },
+                          })
+                        }
+                      >
+                        ↓
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => startEditSaved(q)}>
+                        تعديل
+                      </Button>
+                      <Button size="sm" variant="danger" onClick={() => deleteQuestion.mutate(q.id)}>
+                        حذف
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </div>
             ))}
           </div>

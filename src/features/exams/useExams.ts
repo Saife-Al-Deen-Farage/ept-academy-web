@@ -192,6 +192,46 @@ export function useSaveQuestionsBulk() {
   })
 }
 
+export function useUpdateQuestion() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (params: {
+      id: string
+      question_ar: string
+      options: string[]
+      correct_index: number
+    }) => {
+      const { id, ...values } = params
+      const { error } = await supabase.from('exam_questions').update(values).eq('id', id)
+      if (error) throw error
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['exam-questions'] }),
+  })
+}
+
+export function useSwapQuestionOrder() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (params: {
+      first: { id: string; sort_order: number }
+      second: { id: string; sort_order: number }
+    }) => {
+      const { first, second } = params
+      const { error: err1 } = await supabase
+        .from('exam_questions')
+        .update({ sort_order: second.sort_order })
+        .eq('id', first.id)
+      if (err1) throw err1
+      const { error: err2 } = await supabase
+        .from('exam_questions')
+        .update({ sort_order: first.sort_order })
+        .eq('id', second.id)
+      if (err2) throw err2
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['exam-questions'] }),
+  })
+}
+
 export function useDeleteQuestion() {
   const queryClient = useQueryClient()
   return useMutation({

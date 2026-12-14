@@ -44,13 +44,29 @@ const LETTER_TO_INDEX: Record<string, number> = {
 
 const INDEX_TO_LETTER = ['A', 'B', 'C', 'D', 'E', 'F']
 
+function stripMarkdown(line: string): string {
+  return line
+    .replace(/^#{1,6}\s+/, '')
+    .replace(/\*\*/g, '')
+    .replace(/__/g, '')
+    .replace(/`/g, '')
+    .trim()
+}
+
 function resolveAnswerToken(token: string, options: string[]): number | null {
-  const clean = token.trim().replace(/[()[\].:]/g, '')
+  const clean = stripMarkdown(token).replace(/[()[\].:]/g, '').trim()
   if (!clean) return null
 
   const lower = clean.toLowerCase()
   if (lower in LETTER_TO_INDEX) {
     const idx = LETTER_TO_INDEX[lower]
+    return idx < options.length ? idx : null
+  }
+
+  // Handle tokens like "B) JavaScript" or "ب - CSS"
+  const leadingLetter = lower.match(/^([a-fأابجدهـو])[\s).:\-]+/)
+  if (leadingLetter && leadingLetter[1] in LETTER_TO_INDEX) {
+    const idx = LETTER_TO_INDEX[leadingLetter[1]]
     return idx < options.length ? idx : null
   }
 
@@ -60,13 +76,17 @@ function resolveAnswerToken(token: string, options: string[]): number | null {
   }
 
   const textMatch = options.findIndex(
-    (opt) => opt.trim().toLowerCase() === token.trim().toLowerCase(),
+    (opt) => opt.trim().toLowerCase() === stripMarkdown(token).toLowerCase(),
   )
   return textMatch >= 0 ? textMatch : null
 }
 
 function tryParseJson(raw: string): ParseMcqResult | null {
-  const trimmed = raw.trim()
+  const trimmed = raw
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim()
   if (!trimmed.startsWith('[') && !trimmed.startsWith('{')) return null
   try {
     const parsed = JSON.parse(trimmed)
@@ -107,51 +127,92 @@ function tryParseJson(raw: string): ParseMcqResult | null {
   }
 }
 
-export function parseBulkMcqQuestions(raw: string): ParseMcqResult {
-  const trimmed = raw.trim()
-  if (!trimmed) return { questions: [], errors: [] }
+function extractAnswerKeySection(raw: string): { body: string; answerKey: Map<number, string> } {
+  const keyHeaderRegex =
+    /(?:^|\r?\n)\s*(?:#{1,6}\s*|\*{0,2})(?:الإجابات(?:\s+النموذجية|\s+الصحيحة)?|الاجابات(?:\s+النموذجية|\s+الصحيحة)?|مفتاح\s+الإجاب(?:ة|ات)|answer\s*key|answers|solutions)\s*[:：\-]?\*{0,2}\s*(?:\r?\n|$)/i
+  const match = raw.match(keyHeaderRegex)
+  if (!match || match.index === undefined) {
+    return { body: raw, answerKey: new Map() }
+  }
 
-  const jsonResult = tryParseJson(trimmed)
-  if (jsonResult) return jsonResult
+  const body = raw.slice(0, match.index).trim()
+  const tail = raw.slice(match.index + match[0].length)
+  const answerKey = new Map<number, string>()
 
-  // Split by blank lines; if single block has multiple numbered questions, split on question headers
-  let blocks = trimmed
-    .split(/\r?\n\s*\r?\n+/)
-    .map((b) => b.trim())
-    .filter(Boolean)
-
-  if (blocks.length === 1) {
-    const lines = trimmed.split(/\r?\n/)
-    const splitBlocks: string[][] = []
-    let current: string[] = []
-    const isNewQuestionLine = (line: string) =>
-      /^(?:س\s*\d+|Q\s*\d+|\d+\s*[.):-])\s+\S+/i.test(line.trim())
-
-    for (const line of lines) {
-      if (isNewQuestionLine(line) && current.length >= 3) {
-        splitBlocks.push(current)
-        current = [line]
-      } else if (line.trim()) {
-        current.push(line)
-      }
-    }
-    if (current.length) splitBlocks.push(current)
-    if (splitBlocks.length > 1) {
-      blocks = splitBlocks.map((b) => b.join('\n'))
+  const entryRegex = /^(?:س\s*|Q\s*)?(\d+)\s*[).:\-]\s*(.+)$/i
+  for (const rawLine of tail.split(/\r?\n/)) {
+    const line = stripMarkdown(rawLine).replace(/^[-•*]\s*/, '').trim()
+    const m = line.match(entryRegex)
+    if (m) {
+      answerKey.set(Number(m[1]), m[2].trim())
     }
   }
+
+  return { body, answerKey }
+}
+
+export function parseBulkMcqQuestions(raw: string): ParseMcqResult {
+  const cleanedRaw = raw
+    .trim()
+    .replace(/^```(?:[a-z]+)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim()
+  if (!cleanedRaw) return { questions: [], errors: [] }
+
+  const jsonResult = tryParseJson(cleanedRaw)
+  if (jsonResult) return jsonResult
+
+  const { body, answerKey } = extractAnswerKeySection(cleanedRaw)
+
+  // Split into question blocks using question headers when possible, or blank lines
+  const linesAll = body.split(/\r?\n/).map(stripMarkdown)
+  const isNewQuestionLine = (line: string) =>
+    /^(?:س\s*\d+|Q\s*\d+|\d+\s*[.):-])\s+\S+/i.test(line.trim())
+
+  const numberedBlocks: string[][] = []
+  let current: string[] = []
+  let sawFirstQuestion = false
+
+  for (const line of linesAll) {
+    if (!line) {
+      if (current.length >= 3) {
+        numberedBlocks.push(current)
+        current = []
+      }
+      continue
+    }
+    if (isNewQuestionLine(line)) {
+      if (current.length >= 3) {
+        numberedBlocks.push(current)
+      }
+      current = [line]
+      sawFirstQuestion = true
+    } else if (sawFirstQuestion) {
+      current.push(line)
+    }
+  }
+  if (current.length >= 3) numberedBlocks.push(current)
+
+  const blocks =
+    numberedBlocks.length > 0
+      ? numberedBlocks.map((b) => b.join('\n'))
+      : body
+          .split(/\r?\n\s*\r?\n+/)
+          .map((b) => b.trim())
+          .filter(Boolean)
 
   const questions: ParsedMcqQuestion[] = []
   const errors: string[] = []
 
-  const optionRegex = /^(?:[*✓✅]\s*)?(?:([A-Fa-fأابجدهـو]|\d{1,2})\s*[).:\-]|[-•*])\s+(.+)$/
-  const answerRegex = /^(?:الإجابة\s*(?:الصحيحة)?|الاجابة\s*(?:الصحيحة)?|اجابة|إجابة|صح|الحل|answer|correct(?:\s+answer)?|ans)\s*[:：\-]?\s*(.+)$/i
+  const optionRegex = /^(?:[*✓✅]\s*)?(?:[-•]\s*)?(?:([A-Fa-fأابجدهـو]|\d{1,2})\s*[).:\-]|[-•*])\s+(.+)$/
+  const answerRegex =
+    /^(?:الإجابة\s*(?:الصحيحة)?|الاجابة\s*(?:الصحيحة)?|اجابة|إجابة|صح|الحل|answer|correct(?:\s+answer)?|ans)\s*[:：\-]?\s*(.+)$/i
   const inlineCorrectRegex = /(?:^\*\s*|\s*(?:\*|✓|✅|\(صح\)|\(صحيحة\)|\(correct\)))$/i
 
   blocks.forEach((block, blockIdx) => {
     const lines = block
       .split(/\r?\n/)
-      .map((l) => l.trim())
+      .map(stripMarkdown)
       .filter(Boolean)
 
     if (lines.length < 3) {
@@ -163,6 +224,12 @@ export function parseBulkMcqQuestions(raw: string): ParseMcqResult {
     const options: string[] = []
     let explicitAnswerToken: string | null = null
     let inlineCorrectIdx: number | null = null
+    let questionNumber: number = blockIdx + 1
+
+    const firstNumMatch = lines[0].match(/^(?:س\s*|Q\s*)?(\d+)\s*[).:\-]\s*/i)
+    if (firstNumMatch) {
+      questionNumber = Number(firstNumMatch[1])
+    }
 
     for (const line of lines) {
       const ansMatch = line.match(answerRegex)
@@ -174,7 +241,11 @@ export function parseBulkMcqQuestions(raw: string): ParseMcqResult {
       const optMatch = line.match(optionRegex)
       if (optMatch && (questionLines.length > 0 || options.length > 0)) {
         let optText = optMatch[2].trim()
-        const hadMarker = line.startsWith('*') || line.startsWith('✓') || line.startsWith('✅') || inlineCorrectRegex.test(optText)
+        const hadMarker =
+          line.startsWith('*') ||
+          line.startsWith('✓') ||
+          line.startsWith('✅') ||
+          inlineCorrectRegex.test(optText)
         optText = optText.replace(inlineCorrectRegex, '').trim()
         if (hadMarker && inlineCorrectIdx === null) {
           inlineCorrectIdx = options.length
@@ -187,7 +258,6 @@ export function parseBulkMcqQuestions(raw: string): ParseMcqResult {
         const cleanedQ = line.replace(/^(?:س\s*\d+|Q\s*\d+|\d+)\s*[).:\-]\s*/i, '').trim()
         questionLines.push(cleanedQ)
       } else {
-        // Continuation of last option or stray line
         options[options.length - 1] = `${options[options.length - 1]} ${line}`.trim()
       }
     }
@@ -202,9 +272,14 @@ export function parseBulkMcqQuestions(raw: string): ParseMcqResult {
       return
     }
 
-    let correct_index = explicitAnswerToken ? resolveAnswerToken(explicitAnswerToken, options) : inlineCorrectIdx
+    const keyFallback = answerKey.get(questionNumber) ?? answerKey.get(blockIdx + 1) ?? null
+    const tokenToResolve = explicitAnswerToken ?? keyFallback
+    let correct_index = tokenToResolve ? resolveAnswerToken(tokenToResolve, options) : inlineCorrectIdx
     if (correct_index === null || correct_index < 0 || correct_index >= options.length) {
-      errors.push(`السؤال رقم ${blockIdx + 1} ("${question_ar.slice(0, 30)}..."): لم يتم تحديد الإجابة الصحيحة بشكل واضح (مثال: الإجابة: B).`)
+      errors.push(
+        `السؤال رقم ${blockIdx + 1} ("${question_ar.slice(0, 30)}..."): لم يتم تحديد الإجابة الصحيحة (تقدر تحددها يدوياً أو تكتب الإجابة: B).`,
+      )
+      // Fallback to 0 only if not error? Better flag error so admin fixes it!
       return
     }
 
