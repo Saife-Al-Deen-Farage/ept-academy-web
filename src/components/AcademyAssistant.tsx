@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Bot, Check, Send, ShieldAlert, Sparkles, X } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
+import { Bot, Check, RefreshCw, Send, ShieldAlert, Sparkles, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { useAuth } from '@/features/auth/useAuth'
 import { useLiveRooms } from '@/features/community/useCommunity'
@@ -27,6 +28,7 @@ interface PendingAction {
 }
 
 export function AcademyAssistant() {
+  const queryClient = useQueryClient()
   const { user, profile, isAdmin } = useAuth()
   const isInstructor = profile?.role === 'instructor'
   const [open, setOpen] = useState(false)
@@ -57,6 +59,20 @@ export function AcademyAssistant() {
   const decidePayment = useDecidePayment()
   const decideEnrollment = useDecideEnrollment()
   const decideOrder = useDecideProductOrder()
+
+  function refreshAdminData() {
+    if (!isAdmin) return
+    queryClient.invalidateQueries({ queryKey: ['admin-counts'] })
+    queryClient.invalidateQueries({ queryKey: ['payments', 'pending'] })
+    queryClient.invalidateQueries({ queryKey: ['enrollments', 'pending'] })
+    queryClient.invalidateQueries({ queryKey: ['product-orders', 'admin'] })
+  }
+
+  useEffect(() => {
+    if (open && isAdmin) {
+      refreshAdminData()
+    }
+  }, [open, isAdmin])
 
   const activeMode = isAdmin ? mode : 'personal'
   const firstName = profile?.full_name?.trim().split(' ')[0] || 'صديقنا'
@@ -205,7 +221,9 @@ export function AcademyAssistant() {
     setMessages((prev) => [...prev, { role: 'user', text: q }])
 
     if (q.includes('ملخص') || q.includes('إخطار') || q.includes('معلق') || q.includes('دفع')) {
+      refreshAdminData()
       const lines: string[] = [
+        `• إجمالي الطلاب المسجلين: ${counts?.students ?? 0}`,
         `• إيصالات دفع معلقة: ${pendingPayments.length}`,
         `• طلبات دورات معلقة: ${pendingEnrollments.length}`,
         `• طلبات منتجات معلقة: ${pendingOrders.length}`,
@@ -347,17 +365,28 @@ export function AcademyAssistant() {
             </div>
             <div className="flex items-center gap-1.5">
               {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode((m) => (m === 'admin' ? 'personal' : 'admin'))
-                    setMessages([])
-                    setPendingAction(null)
-                  }}
-                  className="rounded-lg bg-white/10 px-2 py-1 text-[11px] font-semibold hover:bg-white/20"
-                >
-                  {mode === 'admin' ? 'وضع الزائر' : 'وضع الأدمن'}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={refreshAdminData}
+                    title="تحديث الإشعارات الآن"
+                    aria-label="تحديث"
+                    className="rounded-lg bg-white/10 p-1.5 hover:bg-white/20"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode((m) => (m === 'admin' ? 'personal' : 'admin'))
+                      setMessages([])
+                      setPendingAction(null)
+                    }}
+                    className="rounded-lg bg-white/10 px-2 py-1 text-[11px] font-semibold hover:bg-white/20"
+                  >
+                    {mode === 'admin' ? 'وضع الزائر' : 'وضع الأدمن'}
+                  </button>
+                </>
               )}
               <button type="button" onClick={() => setOpen(false)} aria-label="إغلاق" className="p-1 hover:text-gold-300">
                 <X className="h-4 w-4" />
@@ -373,7 +402,8 @@ export function AcademyAssistant() {
                   <span>تذكير الإدارة اللحظي</span>
                 </div>
                 <p>
-                  لديك <strong>{pendingPayments.length}</strong> إيصال دفع،{' '}
+                  إجمالي الطلاب: <strong>{counts?.students ?? 0}</strong> • لديك{' '}
+                  <strong>{pendingPayments.length}</strong> إيصال دفع،{' '}
                   <strong>{pendingEnrollments.length}</strong> طلب دورة، و{' '}
                   <strong>{pendingOrders.length}</strong> طلب منتج بانتظار المراجعة.
                 </p>
