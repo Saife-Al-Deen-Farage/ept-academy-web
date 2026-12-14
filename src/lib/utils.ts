@@ -28,9 +28,22 @@ export function formatDateTimeAr(iso: string | null | undefined): string {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
-    hour: '2-digit',
+    hour: 'numeric',
     minute: '2-digit',
+    hour12: true,
   })
+}
+
+/** Format "HH:MM" or "HH:MM:SS" as 12-hour Arabic time (ص / م). */
+export function formatTime12Ar(timeStr: string | null | undefined): string {
+  if (!timeStr) return '—'
+  const [hRaw, mRaw] = timeStr.split(':')
+  const h = Number(hRaw)
+  const m = Number(mRaw ?? 0)
+  if (Number.isNaN(h) || Number.isNaN(m)) return timeStr
+  const suffix = h >= 12 ? 'م' : 'ص'
+  const h12 = h % 12 || 12
+  return `${h12}:${String(m).padStart(2, '0')} ${suffix}`
 }
 
 /** Converts an ISO string to the value format of <input type="datetime-local">. */

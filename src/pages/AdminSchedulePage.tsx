@@ -15,7 +15,7 @@ import {
   type ScheduleWithDetails,
 } from '@/features/schedule/useSchedule'
 import { publicMediaUrl, uploadPublicMedia } from '@/lib/storage'
-import { getErrorMessage } from '@/lib/utils'
+import { formatTime12Ar, getErrorMessage } from '@/lib/utils'
 
 export function AdminSchedulePage() {
   const { data: schedules = [] } = useSchedules()
@@ -112,7 +112,7 @@ export function AdminSchedulePage() {
               <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
               <span>
                 إنذار تعارض: يتقاطع هذا الموعد مع "{liveConflict.courses?.title_ar}" في {liveConflict.room_name} (
-                {liveConflict.start_time.slice(0, 5)} – {liveConflict.end_time.slice(0, 5)})
+                {formatTime12Ar(liveConflict.start_time)} – {formatTime12Ar(liveConflict.end_time)})
               </span>
             </div>
           )}
@@ -137,8 +137,8 @@ export function AdminSchedulePage() {
               key: 'time',
               header: 'الوقت',
               render: (r) => (
-                <span dir="ltr">
-                  {r.start_time.slice(0, 5)} – {r.end_time.slice(0, 5)}
+                <span>
+                  {formatTime12Ar(r.start_time)} – {formatTime12Ar(r.end_time)}
                 </span>
               ),
             },

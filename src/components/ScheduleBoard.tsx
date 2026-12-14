@@ -14,6 +14,7 @@ import {
   useSchedules,
 } from '@/features/schedule/useSchedule'
 import { publicMediaUrl } from '@/lib/storage'
+import { formatTime12Ar } from '@/lib/utils'
 
 /** Egyptian academic week order: Saturday (6) -> Friday (5). */
 const weekOrder = [6, 0, 1, 2, 3, 4, 5]
@@ -149,9 +150,9 @@ export function ScheduleBoard() {
                             </div>
 
                             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-navy-50 pt-2 text-xs">
-                              <span className="inline-flex items-center gap-1 rounded-lg bg-navy-900 px-2 py-0.5 font-bold text-gold-300 tabular-nums" dir="ltr">
+                              <span className="inline-flex items-center gap-1 rounded-lg bg-navy-900 px-2 py-0.5 font-bold text-gold-300 tabular-nums">
                                 <Clock className="h-3 w-3" />
-                                {s.start_time.slice(0, 5)} – {s.end_time.slice(0, 5)}
+                                {formatTime12Ar(s.start_time)} – {formatTime12Ar(s.end_time)}
                               </span>
                               {s.profiles?.full_name && (
                                 <span className="text-[11px] font-medium text-navy-600">
@@ -172,7 +173,7 @@ export function ScheduleBoard() {
                                 {latestExc.new_date && (
                                   <p>
                                     الجديد: {latestExc.new_date}{' '}
-                                    {latestExc.new_start_time ? latestExc.new_start_time.slice(0, 5) : ''}
+                                    {latestExc.new_start_time ? formatTime12Ar(latestExc.new_start_time) : ''}
                                   </p>
                                 )}
                               </div>
