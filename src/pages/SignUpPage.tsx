@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Mail } from 'lucide-react'
+import { OAuthButtons } from '@/components/OAuthButtons'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Checkbox, FileInput, Input, Select } from '@/components/ui/Input'
@@ -222,7 +224,8 @@ export function SignUpPage() {
             {error && <p className="text-sm text-rose-600">{error}</p>}
 
             <Button type="submit" variant="gold" size="lg" className="w-full" loading={loading}>
-              إنشاء الحساب
+              <Mail className="h-4 w-4" />
+              إنشاء الحساب بالبريد الإلكتروني
             </Button>
           </form>
         )}
@@ -233,22 +236,10 @@ export function SignUpPage() {
           <div className="flex-grow border-t border-navy-100" />
         </div>
 
-        <div className="grid gap-2 sm:grid-cols-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => signInWithOAuth('google').catch((e) => setError(getErrorMessage(e)))}
-          >
-            التسجيل عبر Gmail
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => signInWithOAuth('facebook').catch((e) => setError(getErrorMessage(e)))}
-          >
-            التسجيل عبر Facebook
-          </Button>
-        </div>
+        <OAuthButtons
+          mode="signup"
+          onSelect={(provider) => signInWithOAuth(provider).catch((e) => setError(getErrorMessage(e)))}
+        />
 
         <p className="text-center text-sm text-navy-600">
           لديك حساب بالفعل؟{' '}

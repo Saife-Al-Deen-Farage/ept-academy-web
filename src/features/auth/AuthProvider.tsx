@@ -34,7 +34,7 @@ export interface AuthContextValue {
   isAdmin: boolean
   isStaff: boolean
   signIn: (email: string, password: string) => Promise<void>
-  signInWithOAuth: (provider: 'google' | 'facebook') => Promise<void>
+  signInWithOAuth: (provider: 'google' | 'facebook' | 'apple') => Promise<void>
   signUp: (params: SignUpParams) => Promise<SignUpResult>
   signOut: () => Promise<void>
   refreshProfile: () => Promise<void>
@@ -81,7 +81,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) throw error
   }, [])
 
-  const signInWithOAuth = useCallback(async (provider: 'google' | 'facebook') => {
+  const signInWithOAuth = useCallback(async (provider: 'google' | 'facebook' | 'apple') => {
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
       options: { redirectTo: `${window.location.origin}/student/courses` },
