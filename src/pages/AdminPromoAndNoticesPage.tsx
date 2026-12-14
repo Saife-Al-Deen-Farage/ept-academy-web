@@ -1,0 +1,269 @@
+import { useState, type FormEvent } from 'react'
+import { StatusBadge } from '@/components/ui/Badge'
+import { Button } from '@/components/ui/Button'
+import { Card } from '@/components/ui/Card'
+import { Checkbox, Input, Select, Textarea } from '@/components/ui/Input'
+import { Table } from '@/components/ui/Table'
+import { useAuth } from '@/features/auth/useAuth'
+import { useCourses } from '@/features/courses/useCourses'
+import { useAllNoticesAdmin, useCreateNotice, useDeleteNotice } from '@/features/notices/useNotices'
+import { useDeletePromoCode, usePromoCodesAdmin, useSavePromoCode } from '@/features/promo/usePromoCodes'
+import { educationStageLabels, gradeLabel, gradesPerStage, occupationLabels } from '@/lib/labels'
+import { formatDateAr, formatEgp, fromDateTimeLocal, getErrorMessage } from '@/lib/utils'
+import type { DiscountType, EducationStage, NoticeTargetKind, PromoCode, PromoTarget } from '@/types/db'
+
+export function AdminPromoAndNoticesPage() {
+  const { user } = useAuth()
+  const { data: promos = [] } = usePromoCodesAdmin()
+  const { data: notices = [] } = useAllNoticesAdmin()
+  const { data: courses = [] } = useCourses(true)
+
+  const savePromo = useSavePromoCode()
+  const deletePromo = useDeletePromoCode()
+  const createNotice = useCreateNotice()
+  const deleteNotice = useDeleteNotice()
+
+  // Promo form
+  const [code, setCode] = useState('')
+  const [affiliateName, setAffiliateName] = useState('')
+  const [affiliatePhone, setAffiliatePhone] = useState('')
+  const [commissionPercent, setCommissionPercent] = useState('10')
+  const [discountType, setDiscountType] = useState<DiscountType>('percent')
+  const [discountValue, setDiscountValue] = useState('10')
+  const [appliesTo, setAppliesTo] = useState<PromoTarget>('all')
+  const [maxUses, setMaxUses] = useState('')
+  const [expiresAt, setExpiresAt] = useState('')
+  const [promoActive, setPromoActive] = useState(true)
+  const [promoErr, setPromoErr] = useState('')
+
+  // Notice form
+  const [noticeTitle, setNoticeTitle] = useState('')
+  const [noticeBody, setNoticeBody] = useState('')
+  const [waGroupUrl, setWaGroupUrl] = useState('')
+  const [targetKind, setTargetKind] = useState<NoticeTargetKind>('all')
+  const [targetCourseId, setTargetCourseId] = useState('')
+  const [targetOccupation, setTargetOccupation] = useState('school_student')
+  const [targetStage, setTargetStage] = useState<EducationStage | ''>('')
+  const [targetGrade, setTargetGrade] = useState('')
+
+  async function handleAddPromo(e: FormEvent) {
+    e.preventDefault()
+    setPromoErr('')
+    try {
+      await savePromo.mutateAsync({
+        code: code.trim().toUpperCase(),
+        affiliate_name: affiliateName.trim(),
+        affiliate_phone: affiliatePhone.trim(),
+        commission_percent: Number(commissionPercent) || 0,
+        discount_type: discountType,
+        discount_value: Number(discountValue) || 0,
+        applies_to: appliesTo,
+        max_uses: maxUses ? Number(maxUses) : null,
+        expires_at: fromDateTimeLocal(expiresAt),
+        is_active: promoActive,
+      })
+      setCode('')
+      setAffiliateName('')
+      setAffiliatePhone('')
+      setMaxUses('')
+      setExpiresAt('')
+    } catch (err) {
+      setPromoErr(getErrorMessage(err, 'تعذر حفظ الكود'))
+    }
+  }
+
+  async function handleAddNotice(e: FormEvent) {
+    e.preventDefault()
+    await createNotice.mutateAsync({
+      title_ar: noticeTitle.trim(),
+      body_ar: noticeBody.trim(),
+      whatsapp_group_url: waGroupUrl.trim(),
+      target_kind: targetKind,
+      target_course_id: targetKind === 'course' ? targetCourseId || null : null,
+      target_occupation: targetKind === 'occupation' ? targetOccupation : null,
+      target_stage: targetKind === 'occupation' && targetOccupation === 'school_student' && targetStage ? targetStage : null,
+      target_grade: targetKind === 'occupation' && targetGrade ? Number(targetGrade) : null,
+      created_by: user?.id ?? null,
+    })
+    setNoticeTitle('')
+    setNoticeBody('')
+    setWaGroupUrl('')
+  }
+
+  return (
+    <div className="space-y-10">
+      <h1 className="text-2xl font-bold text-navy-900">أكواد الخصم والمسوّقين + إشعارات الفئات</h1>
+
+      {/* Promo Codes */}
+      <Card className="space-y-5">
+        <h2 className="text-lg font-bold text-navy-900">أكواد الخصم ومتابعة المسوّقين</h2>
+        <form onSubmit={handleAddPromo} className="space-y-4 rounded-xl bg-navy-50/50 p-4">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Input label="الكود (إنجليزي)" required placeholder="SAIF10" value={code} onChange={(e) => setCode(e.target.value)} dir="ltr" />
+            <Input label="اسم المسوّق / الشخص" placeholder="مثال: أحمد محمد" value={affiliateName} onChange={(e) => setAffiliateName(e.target.value)} />
+            <Input label="هاتف المسوّق" value={affiliatePhone} onChange={(e) => setAffiliatePhone(e.target.value)} dir="ltr" />
+            <Select
+              label="نوع الخصم"
+              value={discountType}
+              onChange={(e) => setDiscountType(e.target.value as DiscountType)}
+              options={[
+                { value: 'percent', label: 'نسبة مئوية (%)' },
+                { value: 'fixed', label: 'مبلغ ثابت (ج.م)' },
+              ]}
+            />
+            <Input label="قيمة الخصم" type="number" min="0" step="0.01" value={discountValue} onChange={(e) => setDiscountValue(e.target.value)} dir="ltr" />
+            <Input label="نسبة عمولة المسوّق (%)" type="number" min="0" max="100" value={commissionPercent} onChange={(e) => setCommissionPercent(e.target.value)} dir="ltr" />
+            <Select
+              label="يسري على"
+              value={appliesTo}
+              onChange={(e) => setAppliesTo(e.target.value as PromoTarget)}
+              options={[
+                { value: 'all', label: 'الكل' },
+                { value: 'course', label: 'الكورسات فقط' },
+                { value: 'product', label: 'المنتجات الرقمية فقط' },
+                { value: 'scholarship', label: 'المنحة الشاملة فقط' },
+              ]}
+            />
+            <Input label="حد الاستخدام (اختياري)" type="number" min="1" value={maxUses} onChange={(e) => setMaxUses(e.target.value)} dir="ltr" />
+            <Input label="ينتهي في (اختياري)" type="datetime-local" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} dir="ltr" />
+          </div>
+          <Checkbox label="كود نشط" checked={promoActive} onChange={(e) => setPromoActive(e.target.checked)} />
+          {promoErr && <p className="text-sm text-rose-600">{promoErr}</p>}
+          <Button type="submit" variant="gold" loading={savePromo.isPending}>إنشاء الكود</Button>
+        </form>
+
+        {promos.length > 0 && (
+          <Table<PromoCode>
+            data={promos}
+            getRowKey={(r) => r.id}
+            columns={[
+              { key: 'code', header: 'الكود', render: (r) => <strong dir="ltr">{r.code}</strong> },
+              {
+                key: 'affiliate',
+                header: 'المسوّق',
+                render: (r) => (
+                  <div className="text-xs">
+                    <p className="font-bold text-navy-900">{r.affiliate_name || 'عام'}</p>
+                    {r.affiliate_phone && <p dir="ltr">{r.affiliate_phone}</p>}
+                  </div>
+                ),
+              },
+              {
+                key: 'discount',
+                header: 'الخصم',
+                render: (r) => (r.discount_type === 'percent' ? `${r.discount_value}%` : formatEgp(r.discount_value)),
+              },
+              {
+                key: 'uses',
+                header: 'عدد المشترين عبر الكود',
+                render: (r) => (
+                  <span className="font-bold text-navy-900">
+                    {r.uses_count} {r.max_uses ? `/ ${r.max_uses}` : ''}
+                  </span>
+                ),
+              },
+              { key: 'comm', header: 'العمولة', render: (r) => `${r.commission_percent}%` },
+              {
+                key: 'status',
+                header: 'الحالة',
+                render: (r) => <StatusBadge status={r.is_active ? 'approved' : 'cancelled'} label={r.is_active ? 'نشط' : 'متوقف'} />,
+              },
+              {
+                key: 'del',
+                header: 'حذف',
+                render: (r) => <Button size="sm" variant="danger" onClick={() => deletePromo.mutate(r.id)}>حذف</Button>,
+              },
+            ]}
+          />
+        )}
+      </Card>
+
+      {/* Targeted WhatsApp Notices */}
+      <Card className="space-y-5">
+        <h2 className="text-lg font-bold text-navy-900">إرسال إشعار ورابط جروب واتساب لفئة محددة</h2>
+        <form onSubmit={handleAddNotice} className="space-y-4 rounded-xl bg-navy-50/50 p-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input label="عنوان الرسالة" required placeholder="مثال: انضم لجروب دفعة Python" value={noticeTitle} onChange={(e) => setNoticeTitle(e.target.value)} />
+            <Input label="رابط جروب الواتساب (اختياري)" placeholder="https://chat.whatsapp.com/..." value={waGroupUrl} onChange={(e) => setWaGroupUrl(e.target.value)} dir="ltr" />
+            <Select
+              label="الفئة المستهدفة"
+              value={targetKind}
+              onChange={(e) => setTargetKind(e.target.value as NoticeTargetKind)}
+              options={[
+                { value: 'all', label: 'جميع الطلاب' },
+                { value: 'course', label: 'طلاب دورة محددة' },
+                { value: 'scholarship', label: 'طلاب المنحة الشاملة (الذهبية)' },
+                { value: 'occupation', label: 'فئة دراسية محددة (مدرسة/جامعة/مدرس)' },
+              ]}
+            />
+            {targetKind === 'course' && (
+              <Select
+                label="اختر الدورة"
+                required
+                placeholder="اختر..."
+                value={targetCourseId}
+                onChange={(e) => setTargetCourseId(e.target.value)}
+                options={courses.map((c) => ({ value: c.id, label: c.title_ar }))}
+              />
+            )}
+            {targetKind === 'occupation' && (
+              <>
+                <Select
+                  label="اختر الفئة"
+                  value={targetOccupation}
+                  onChange={(e) => {
+                    setTargetOccupation(e.target.value)
+                    setTargetStage('')
+                    setTargetGrade('')
+                  }}
+                  options={Object.entries(occupationLabels).map(([value, label]) => ({ value, label }))}
+                />
+                {targetOccupation === 'school_student' && (
+                  <Select
+                    label="المرحلة الدراسية"
+                    placeholder="كل المراحل"
+                    value={targetStage}
+                    onChange={(e) => {
+                      setTargetStage(e.target.value as EducationStage | '')
+                      setTargetGrade('')
+                    }}
+                    options={Object.entries(educationStageLabels).map(([value, label]) => ({ value, label }))}
+                  />
+                )}
+                {((targetOccupation === 'school_student' && targetStage) || targetOccupation === 'university_student') && (
+                  <Select
+                    label={targetOccupation === 'school_student' ? 'الصف الدراسي' : 'الفرقة'}
+                    placeholder="كل الصفوف"
+                    value={targetGrade}
+                    onChange={(e) => setTargetGrade(e.target.value)}
+                    options={Array.from(
+                      { length: targetOccupation === 'school_student' && targetStage ? gradesPerStage[targetStage] : 7 },
+                      (_, i) => ({
+                        value: String(i + 1),
+                        label: gradeLabel(i + 1, targetOccupation === 'school_student' ? (targetStage as EducationStage) : null),
+                      })
+                    )}
+                  />
+                )}
+              </>
+            )}
+          </div>
+          <Textarea label="نص الرسالة" rows={2} value={noticeBody} onChange={(e) => setNoticeBody(e.target.value)} />
+          <Button type="submit" loading={createNotice.isPending}>إرسال الإشعار للفئة</Button>
+        </form>
+
+        <div className="space-y-2">
+          {notices.map((n) => (
+            <div key={n.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-navy-100 p-3 text-sm">
+              <div>
+                <p className="font-bold text-navy-950">{n.title_ar}</p>
+                <p className="text-xs text-navy-500">{formatDateAr(n.created_at)}</p>
+              </div>
+              <Button size="sm" variant="danger" onClick={() => deleteNotice.mutate(n.id)}>حذف</Button>
+            </div>
+          ))}
+        </div>
+      </Card>
+    </div>
+  )
+}

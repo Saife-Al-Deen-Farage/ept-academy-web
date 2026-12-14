@@ -1,0 +1,139 @@
+@import "tailwindcss";
+
+/*
+ * EPT Academy design tokens.
+ * Brand: navy #0B2C71 (navy-700) + gold #F6BC33 (gold-400).
+ * Change a colour here and it changes everywhere.
+ */
+@theme {
+  --font-sans: "Readex Pro", "IBM Plex Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif;
+
+  --color-navy-50: #eef3fc;
+  --color-navy-100: #dce6f9;
+  --color-navy-200: #b6c8f0;
+  --color-navy-300: #8aa5e4;
+  --color-navy-400: #5479cf;
+  --color-navy-500: #2d55b4;
+  --color-navy-600: #1c4096;
+  --color-navy-700: #0b2c71;
+  --color-navy-800: #0a2560;
+  --color-navy-900: #081c4a;
+  --color-navy-950: #051230;
+
+  --color-gold-50: #fff9eb;
+  --color-gold-100: #fef0c7;
+  --color-gold-200: #fce08f;
+  --color-gold-300: #facd58;
+  --color-gold-400: #f6bc33;
+  --color-gold-500: #e89e12;
+  --color-gold-600: #c9790c;
+  --color-gold-700: #a0560e;
+  --color-gold-800: #834413;
+  --color-gold-900: #6c3913;
+
+  --color-paper: #fbfaf6;
+
+  --shadow-soft: 0 1px 2px rgb(8 28 74 / 0.04), 0 8px 24px -12px rgb(8 28 74 / 0.12);
+  --shadow-lift: 0 2px 4px rgb(8 28 74 / 0.06), 0 18px 40px -16px rgb(8 28 74 / 0.25);
+  --shadow-block: 5px 5px 0 0 var(--color-navy-900);
+  --shadow-block-gold: 5px 5px 0 0 var(--color-gold-400);
+
+  --animate-marquee: marquee 40s linear infinite;
+  --animate-rise: rise 0.5s ease-out both;
+
+  @keyframes marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(50%);
+    }
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-navy-950);
+  }
+
+  ::selection {
+    background-color: var(--color-gold-300);
+    color: var(--color-navy-950);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-gold-400);
+    outline-offset: 2px;
+  }
+
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+}
+
+/* Graph-paper background: the "notebook" signature of the academy. */
+@utility pattern-grid {
+  background-image:
+    linear-gradient(to right, rgb(11 44 113 / 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(11 44 113 / 0.06) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+@utility pattern-grid-dark {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.06) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* Gold highlighter stroke behind a word. */
+@utility marker {
+  background-image: linear-gradient(transparent 58%, var(--color-gold-300) 58%, var(--color-gold-300) 90%, transparent 90%);
+  padding-inline: 0.15em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* Ticket-style perforated edge (used for offers). */
+@utility ticket-edge {
+  --notch: 10px;
+  mask:
+    radial-gradient(circle var(--notch) at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

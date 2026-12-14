@@ -1,0 +1,290 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { supabase } from '@/lib/supabase'
+import { uploadPublicMedia } from '@/lib/storage'
+import type {
+  InstructorApplication,
+  LeaderboardEntry,
+  LiveRoom,
+  RoomMessage,
+  RoomRegistration,
+  WheelPrize,
+} from '@/types/db'
+
+// ---------- Instructor Applications ----------
+
+export function useMyInstructorApplication(userId: string | undefined) {
+  return useQuery({
+    queryKey: ['instructor-app', 'mine', userId],
+    enabled: Boolean(userId),
+    queryFn: async (): Promise<InstructorApplication | null> => {
+      if (!userId) return null
+      const { data, error } = await supabase
+        .from('instructor_applications')
+        .select('*')
+        .eq('user_id', userId)
+        .maybeSingle()
+      if (error) throw error
+      return data
+    },
+  })
+}
+
+export function useApplyInstructor() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (params: {
+      userId: string
+      fullName: string
+      phone: string
+      departmentId: string | null
+      specialtyAr: string
+      bioAr: string
+    }) => {
+      const { error } = await supabase.from('instructor_applications').insert({
+        user_id: params.userId,
+        full_name: params.fullName.trim(),
+        phone: params.phone.trim(),
+        department_id: params.departmentId,
+        specialty_ar: params.specialtyAr.trim(),
+        bio_ar: params.bioAr.trim(),
+      })
+      if (error) throw error
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['instructor-app'] }),
+  })
+}
+
+export function useInstructorAppsAdmin() {
+  return useQuery({
+    queryKey: ['instructor-app', 'admin'],
+    queryFn: async (): Promise<InstructorApplication[]> => {
+      const { data, error } = await supabase
+        .from('instructor_applications')
+        .select('*')
+        .order('submitted_at', { ascending: false })
+      if (error) throw error
+      return data
+    },
+  })
+}
+
+export function useDecideInstructorApp() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (params: { id: string; userId: string; status: 'approved' | 'rejected'; reason?: string }) => {
+      const { error } = await supabase
+        .from('instructor_applications')
+        .update({
+          status: params.status,
+          decision_reason: params.reason?.trim() || null,
+          decided_at: new Date().toISOString(),
+        })
+        .eq('id', params.id)
+      if (error) throw error
+
+      if (params.status === 'approved') {
+        const { error: roleErr } = await supabase
+          .from('profiles')
+          .update({ role: 'instructor' })
+          .eq('id', params.userId)
+        if (roleErr) throw roleErr
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['instructor-app'] })
+      queryClient.invalidateQueries({ queryKey: ['profiles'] })
+    },
+  })
+}
+
+// ---------- Live Lecture Rooms ----------
+
+export function useLiveRooms() {
+  return useQuery({
+    queryKey: ['live-rooms'],
+    queryFn: async (): Promise<LiveRoom[]> => {
+      const { data, error } = await supabase
+        .from('live_rooms')
+        .select('*')
+        .order('created_at', { ascending: false })
+      if (error) throw error
+      return data
+    },
+  })
+}
+
+export function useCreateLiveRoom() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (params: {
+      instructorId: string
+      departmentId: string | null
+      titleAr: string
+      descriptionAr: string
+      meetingUrl: string
+      scheduledAt: string | null
+      isPaid: boolean
+      requestedPriceEgp: number
+      coverFile: File | null
+      isAdmin: boolean
+    }) => {
+      const coverPath = params.coverFile ? await uploadPublicMedia(params.coverFile, 'rooms') : null
+      const { error } = await supabase.from('live_rooms').insert({
+        instructor_id: params.instructorId,
+        department_id: params.departmentId,
+        title_ar: params.titleAr.trim(),
+        description_ar: params.descriptionAr.trim(),
+        meeting_url: params.meetingUrl.trim(),
+        scheduled_at: params.scheduledAt,
+        is_paid: params.isPaid,
+        requested_price_egp: params.isPaid ? params.requestedPriceEgp : 0,
+        approved_price_egp: params.isPaid && params.isAdmin ? params.requestedPriceEgp : 0,
+        price_status: params.isPaid && !params.isAdmin ? 'pending' : 'approved',
+        cover_path: coverPath,
+      })
+      if (error) throw error
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['live-rooms'] }),
+  })
+}
+
+export function useDecideRoomPrice() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (params: {
+      id: string
+      status: 'approved' | 'rejected'
+      approvedPrice: number
+      academyFeePercent: number
+    }) => {
+      const { error } = await supabase
+        .from('live_rooms')
+        .update({
+          price_status: params.status,
+          approved_price_egp: params.approvedPrice,
+          academy_fee_percent: params.academyFeePercent,
+        })
+        .eq('id', params.id)
+      if (error) throw error
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['live-rooms'] }),
+  })
+}
+
+export function useRoomAttendance(roomId: string | undefined) {
+  return useQuery({
+    queryKey: ['room-attendance', roomId],
+    enabled: Boolean(roomId),
+    queryFn: async (): Promise<RoomRegistration[]> => {
+      if (!roomId) return []
+      const { data, error } = await supabase
+        .from('room_registrations')
+        .select('*')
+        .eq('room_id', roomId)
+        .order('attended_at', { ascending: true })
+      if (error) throw error
+      return data
+    },
+  })
+}
+
+export function useJoinRoom() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (params: {
+      roomId: string
+      studentId: string | null
+      name: string
+      phone: string
+    }) => {
+      const { error } = await supabase.from('room_registrations').insert({
+        room_id: params.roomId,
+        student_id: params.studentId,
+        attendee_name: params.name.trim(),
+        attendee_phone: params.phone.trim(),
+      })
+      if (error && error.code !== '23505') throw error
+    },
+    onSuccess: (_d, v) => queryClient.invalidateQueries({ queryKey: ['room-attendance', v.roomId] }),
+  })
+}
+
+export function useRoomMessages(roomId: string | undefined) {
+  return useQuery({
+    queryKey: ['room-messages', roomId],
+    enabled: Boolean(roomId),
+    refetchInterval: 10_000,
+    queryFn: async (): Promise<RoomMessage[]> => {
+      if (!roomId) return []
+      const { data, error } = await supabase
+        .from('room_messages')
+        .select('*')
+        .eq('room_id', roomId)
+        .order('created_at', { ascending: true })
+      if (error) throw error
+      return data
+    },
+  })
+}
+
+export function useSendRoomMessage() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (params: { roomId: string; senderId: string; body: string }) => {
+      const { error } = await supabase.from('room_messages').insert({
+        room_id: params.roomId,
+        sender_id: params.senderId,
+        body: params.body.trim(),
+      })
+      if (error) throw error
+    },
+    onSuccess: (_d, v) => queryClient.invalidateQueries({ queryKey: ['room-messages', v.roomId] }),
+  })
+}
+
+// ---------- Leaderboard & Wheel ----------
+
+export function useLeaderboard() {
+  return useQuery({
+    queryKey: ['leaderboard'],
+    queryFn: async (): Promise<LeaderboardEntry[]> => {
+      const { data, error } = await supabase.from('leaderboard_entries').select('*')
+      if (error) throw error
+      return data
+    },
+  })
+}
+
+export function useWheelPrizes() {
+  return useQuery({
+    queryKey: ['wheel-prizes'],
+    queryFn: async (): Promise<WheelPrize[]> => {
+      const { data, error } = await supabase
+        .from('wheel_prizes')
+        .select('*')
+        .eq('is_active', true)
+        .order('sort_order', { ascending: true })
+      if (error) throw error
+      return data
+    },
+  })
+}
+
+export function useAwardPointsAdmin() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (params: { studentId: string; points: number; reason: string }) => {
+      const { error } = await supabase.rpc('award_points', {
+        p_student: params.studentId,
+        p_points: params.points,
+        p_reason: params.reason,
+        p_ref_key: null,
+      })
+      if (error) throw error
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['leaderboard'] })
+      queryClient.invalidateQueries({ queryKey: ['profiles'] })
+    },
+  })
+}

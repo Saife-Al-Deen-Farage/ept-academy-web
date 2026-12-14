@@ -1,0 +1,242 @@
+import { useState, type FormEvent } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { PromoCodeBox } from '@/components/PromoCodeBox'
+import { Button } from '@/components/ui/Button'
+import { Card } from '@/components/ui/Card'
+import { FileInput, Input, Select, Textarea } from '@/components/ui/Input'
+import { useAuth } from '@/features/auth/useAuth'
+import { useCourses } from '@/features/courses/useCourses'
+import { useSubmitPayment } from '@/features/payments/usePayments'
+import { useMyScholarshipEnrollments } from '@/features/scholarship/useScholarship'
+import { useBankSettings } from '@/features/settings/useSettings'
+import { installmentLabel, paymentMethodLabels } from '@/lib/labels'
+import { fromDateTimeLocal, getErrorMessage } from '@/lib/utils'
+import type { PaymentMethod, PaymentPurpose, PromoCode } from '@/types/db'
+
+export function SubmitPaymentPage() {
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const { data: courses = [] } = useCourses(false)
+  const { data: myScholarships = [] } = useMyScholarshipEnrollments(user?.id)
+  const { data: bank } = useBankSettings()
+  const submitPayment = useSubmitPayment()
+
+  const initialScholarshipId = searchParams.get('scholarshipId') ?? ''
+  const initialPurpose: PaymentPurpose = initialScholarshipId ? 'scholarship' : 'course'
+
+  const [purpose, setPurpose] = useState<PaymentPurpose>(initialPurpose)
+  const [courseId, setCourseId] = useState(searchParams.get('courseId') ?? '')
+  const [scholarshipId, setScholarshipId] = useState(initialScholarshipId)
+  const [installmentNumber, setInstallmentNumber] = useState(searchParams.get('installment') ?? '1')
+  const [amountEgp, setAmountEgp] = useState(searchParams.get('amount') ?? '')
+  const [method, setMethod] = useState<PaymentMethod>('vodafone_cash')
+  const [senderNumber, setSenderNumber] = useState('')
+  const [transferredAt, setTransferredAt] = useState('')
+  const [note, setNote] = useState('')
+  const [receiptFile, setReceiptFile] = useState<File | null>(null)
+  const [appliedPromo, setAppliedPromo] = useState<PromoCode | null>(null)
+  const [discountEgp, setDiscountEgp] = useState(0)
+  const [error, setError] = useState('')
+
+  const openScholarships = myScholarships.filter((s) => s.status === 'pending' || s.status === 'approved')
+  const chosenScholarship = openScholarships.find((s) => s.id === scholarshipId) ?? openScholarships[0]
+  const selectedCourse = courses.find((c) => c.id === courseId)
+
+  function handleCourseChange(nextCourseId: string) {
+    setCourseId(nextCourseId)
+    const found = courses.find((c) => c.id === nextCourseId)
+    if (found && found.price_egp > 0) {
+      setAmountEgp(String(Math.max(0, found.price_egp - discountEgp)))
+    }
+  }
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault()
+    if (!user) return
+    if (!receiptFile) {
+      setError('يرجى إرفاق صورة الإيصال')
+      return
+    }
+    const numericAmount = Number(amountEgp)
+    if (!numericAmount || numericAmount <= 0) {
+      setError('يرجى إدخال مبلغ صحيح')
+      return
+    }
+
+    let target:
+      | { purpose: 'course'; courseId: string }
+      | { purpose: 'scholarship'; scholarshipEnrollmentId: string; installmentNumber: number }
+
+    if (purpose === 'scholarship') {
+      const targetId = scholarshipId || chosenScholarship?.id
+      if (!targetId) {
+        setError('يرجى اختيار طلب المنحة أولاً')
+        return
+      }
+      target = {
+        purpose: 'scholarship',
+        scholarshipEnrollmentId: targetId,
+        installmentNumber: Number(installmentNumber) || 1,
+      }
+    } else {
+      if (!courseId) {
+        setError('يرجى اختيار الدورة')
+        return
+      }
+      target = { purpose: 'course', courseId }
+    }
+
+    setError('')
+    try {
+      await submitPayment.mutateAsync({
+        studentId: user.id,
+        target,
+        amountEgp: numericAmount,
+        method,
+        senderNumber,
+        transferredAt: fromDateTimeLocal(transferredAt),
+        receiptFile,
+        note,
+        promoCodeId: appliedPromo?.id ?? null,
+        discountEgp,
+      })
+      navigate(purpose === 'scholarship' ? '/student/scholarship' : '/student/payments')
+    } catch (err) {
+      setError(getErrorMessage(err, 'حدث خطأ أثناء إرسال الإيصال'))
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-6">
+      <h1 className="text-2xl font-bold text-navy-900">إرسال إيصال دفع</h1>
+
+      <Card tone="gold" className="space-y-2">
+        <h2 className="text-base font-bold text-navy-950">بيانات التحويل المعتمدة</h2>
+        <div className="grid gap-2 text-sm text-navy-800 sm:grid-cols-2">
+          <p>فودافون كاش: <strong dir="ltr">{bank?.vodafone_cash || 'غير محدد بعد'}</strong></p>
+          <p>إنستاباي: <strong dir="ltr">{bank?.instapay || 'غير محدد بعد'}</strong></p>
+          <p>البنك: {bank?.bank_name || 'غير محدد بعد'}</p>
+          <p>اسم الحساب: {bank?.account_name || 'غير محدد بعد'}</p>
+          <p>رقم الحساب: <span dir="ltr">{bank?.account_number || 'غير محدد بعد'}</span></p>
+          <p>IBAN: <span dir="ltr">{bank?.iban || 'غير محدد بعد'}</span></p>
+        </div>
+      </Card>
+
+      <Card>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {openScholarships.length > 0 && (
+            <Select
+              label="نوع الدفع"
+              value={purpose}
+              onChange={(e) => setPurpose(e.target.value as PaymentPurpose)}
+              options={[
+                { value: 'course', label: 'رسوم دورة تدريبية' },
+                { value: 'scholarship', label: 'قسط المنحة الشاملة' },
+              ]}
+            />
+          )}
+
+          {purpose === 'course' ? (
+            <Select
+              label="الدورة"
+              required
+              placeholder="اختر الدورة..."
+              value={courseId}
+              onChange={(e) => handleCourseChange(e.target.value)}
+              options={courses.map((c) => ({ value: c.id, label: c.title_ar }))}
+            />
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Select
+                label="المنحة"
+                value={scholarshipId || chosenScholarship?.id || ''}
+                onChange={(e) => setScholarshipId(e.target.value)}
+                options={openScholarships.map((s) => ({
+                  value: s.id,
+                  label: s.scholarship_programs?.title_ar ?? 'المنحة الشاملة',
+                }))}
+              />
+              <Select
+                label="رقم القسط"
+                value={installmentNumber}
+                onChange={(e) => setInstallmentNumber(e.target.value)}
+                options={Array.from({ length: chosenScholarship?.installments_count ?? 4 }, (_, i) => ({
+                  value: String(i + 1),
+                  label: installmentLabel(i + 1),
+                }))}
+              />
+            </div>
+          )}
+
+          <PromoCodeBox
+            basePrice={
+              purpose === 'course' && selectedCourse?.price_egp
+                ? selectedCourse.price_egp
+                : Number(amountEgp) + discountEgp || 0
+            }
+            target={purpose === 'scholarship' ? 'scholarship' : 'course'}
+            applied={appliedPromo}
+            onApply={(promo, disc) => {
+              const base =
+                purpose === 'course' && selectedCourse?.price_egp
+                  ? selectedCourse.price_egp
+                  : Number(amountEgp) + discountEgp || 0
+              setAppliedPromo(promo)
+              setDiscountEgp(disc)
+              if (base > 0) setAmountEgp(String(Math.max(0, base - disc)))
+            }}
+          />
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input
+              label="المبلغ المدفوع (ج.م)"
+              type="number"
+              min="1"
+              step="0.01"
+              required
+              value={amountEgp}
+              onChange={(e) => setAmountEgp(e.target.value)}
+              dir="ltr"
+            />
+            <Select
+              label="طريقة الدفع"
+              value={method}
+              onChange={(e) => setMethod(e.target.value as PaymentMethod)}
+              options={Object.entries(paymentMethodLabels).map(([value, label]) => ({ value, label }))}
+            />
+            <Input
+              label="الرقم المحول منه"
+              value={senderNumber}
+              onChange={(e) => setSenderNumber(e.target.value)}
+              dir="ltr"
+            />
+            <Input
+              label="تاريخ ووقت التحويل"
+              type="datetime-local"
+              value={transferredAt}
+              onChange={(e) => setTransferredAt(e.target.value)}
+              dir="ltr"
+            />
+          </div>
+
+          <FileInput
+            label="صورة الإيصال"
+            required
+            accept="image/*,application/pdf"
+            file={receiptFile}
+            onChange={setReceiptFile}
+          />
+
+          <Textarea label="ملاحظة (اختياري)" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+
+          {error && <p className="text-sm text-rose-600">{error}</p>}
+
+          <Button type="submit" variant="gold" size="lg" className="w-full" loading={submitPayment.isPending}>
+            إرسال الإيصال للمراجعة
+          </Button>
+        </form>
+      </Card>
+    </div>
+  )
+}

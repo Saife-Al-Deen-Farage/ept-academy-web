@@ -1,0 +1,346 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { GoldBadge, StatusBadge } from '@/components/ui/Badge'
+import { Button } from '@/components/ui/Button'
+import { Card } from '@/components/ui/Card'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { Checkbox, FileInput, Input, Select, Textarea } from '@/components/ui/Input'
+import { Table } from '@/components/ui/Table'
+import { useAuth } from '@/features/auth/useAuth'
+import {
+  useAllScholarshipPrograms,
+  useDecideScholarshipEnrollment,
+  useDeleteScholarshipItem,
+  useSaveScholarshipItem,
+  useSaveScholarshipProgram,
+  useScholarshipEnrollmentsAdmin,
+  type ScholarshipEnrollmentWithDetails,
+} from '@/features/scholarship/useScholarship'
+import { scholarshipStatusLabels } from '@/lib/labels'
+import { publicMediaUrl, uploadPublicMedia } from '@/lib/storage'
+import { formatDateAr, formatEgp, getErrorMessage, linesToList } from '@/lib/utils'
+import type { ScholarshipItemKind } from '@/types/db'
+
+export function AdminScholarshipPage() {
+  const { user } = useAuth()
+  const { data: programs = [], isLoading } = useAllScholarshipPrograms()
+  const { data: enrollments = [] } = useScholarshipEnrollmentsAdmin()
+  const saveProgram = useSaveScholarshipProgram()
+  const saveItem = useSaveScholarshipItem()
+  const deleteItem = useDeleteScholarshipItem()
+  const decideEnrollment = useDecideScholarshipEnrollment()
+
+  const program = programs[0]
+
+  const [titleAr, setTitleAr] = useState('')
+  const [taglineAr, setTaglineAr] = useState('')
+  const [summaryAr, setSummaryAr] = useState('')
+  const [descriptionAr, setDescriptionAr] = useState('')
+  const [offersAr, setOffersAr] = useState('')
+  const [ageMin, setAgeMin] = useState('10')
+  const [ageMax, setAgeMax] = useState('23')
+  const [totalHours, setTotalHours] = useState('0')
+  const [totalPrice, setTotalPrice] = useState('7000')
+  const [installmentText, setInstallmentText] = useState('3,4')
+  const [requirementsText, setRequirementsText] = useState('')
+  const [benefitsText, setBenefitsText] = useState('')
+  const [isPublished, setIsPublished] = useState(true)
+  const [isFeatured, setIsFeatured] = useState(true)
+  const [savedMsg, setSavedMsg] = useState('')
+  const [errorMsg, setErrorMsg] = useState('')
+
+  // Item form (create or edit)
+  const [editingItemId, setEditingItemId] = useState<string | undefined>()
+  const [itemKind, setItemKind] = useState<ScholarshipItemKind>('subject')
+  const [itemName, setItemName] = useState('')
+  const [itemDesc, setItemDesc] = useState('')
+  const [itemImage, setItemImage] = useState<File | null>(null)
+  const [existingItemImage, setExistingItemImage] = useState<string | null>(null)
+  const [reasonMap, setReasonMap] = useState<Record<string, string>>({})
+
+  useEffect(() => {
+    if (!program) return
+    setTitleAr(program.title_ar)
+    setTaglineAr(program.tagline_ar)
+    setSummaryAr(program.summary_ar)
+    setDescriptionAr(program.description_ar)
+    setOffersAr(program.offers_ar)
+    setAgeMin(String(program.age_min))
+    setAgeMax(String(program.age_max))
+    setTotalHours(String(program.total_hours))
+    setTotalPrice(String(program.total_price_egp))
+    setInstallmentText(program.installment_options.join(','))
+    setRequirementsText(program.requirements.join('\n'))
+    setBenefitsText(program.benefits.join('\n'))
+    setIsPublished(program.is_published)
+    setIsFeatured(program.is_featured)
+  }, [program])
+
+  async function handleSaveProgram(e: FormEvent) {
+    e.preventDefault()
+    setSavedMsg('')
+    setErrorMsg('')
+    const options = installmentText
+      .split(',')
+      .map((s) => Number(s.trim()))
+      .filter((n) => Number.isInteger(n) && n >= 1 && n <= 12)
+
+    try {
+      await saveProgram.mutateAsync({
+        id: program?.id,
+        slug: program?.slug ?? 'comprehensive',
+        title_ar: titleAr,
+        tagline_ar: taglineAr,
+        summary_ar: summaryAr,
+        description_ar: descriptionAr,
+        offers_ar: offersAr,
+        age_min: Number(ageMin) || 10,
+        age_max: Number(ageMax) || 23,
+        total_hours: Number(totalHours) || 0,
+        total_price_egp: Number(totalPrice) || 0,
+        installment_options: options.length > 0 ? options : [3, 4],
+        requirements: linesToList(requirementsText),
+        benefits: linesToList(benefitsText),
+        is_published: isPublished,
+        is_featured: isFeatured,
+      })
+      setSavedMsg('تم حفظ خطة المنحة بنجاح')
+    } catch (err) {
+      setErrorMsg(getErrorMessage(err, 'تعذر حفظ خطة المنحة'))
+    }
+  }
+
+  function startEditItem(item: { id: string; kind: ScholarshipItemKind; name_ar: string; description_ar: string; image_path: string | null }) {
+    setEditingItemId(item.id)
+    setItemKind(item.kind)
+    setItemName(item.name_ar)
+    setItemDesc(item.description_ar)
+    setExistingItemImage(item.image_path)
+    setItemImage(null)
+  }
+
+  function resetItemForm() {
+    setEditingItemId(undefined)
+    setItemName('')
+    setItemDesc('')
+    setExistingItemImage(null)
+    setItemImage(null)
+  }
+
+  async function handleAddItem(e: FormEvent) {
+    e.preventDefault()
+    if (!program || !itemName.trim()) return
+    setErrorMsg('')
+    try {
+      const imagePath = itemImage ? await uploadPublicMedia(itemImage, 'scholarship') : existingItemImage
+      await saveItem.mutateAsync({
+        id: editingItemId,
+        program_id: program.id,
+        kind: itemKind,
+        name_ar: itemName.trim(),
+        description_ar: itemDesc.trim(),
+        image_path: imagePath,
+        sort_order: editingItemId ? undefined : (program.scholarship_items?.length ?? 0) + 1,
+      })
+      resetItemForm()
+    } catch (err) {
+      setErrorMsg(getErrorMessage(err, 'تعذر حفظ البند'))
+    }
+  }
+
+  if (isLoading) return <p className="text-sm text-navy-500">جاري تحميل بيانات المنحة...</p>
+
+  return (
+    <div className="space-y-8">
+      <h1 className="text-2xl font-bold text-navy-900">إدارة المنحة الشاملة</h1>
+
+      <Card>
+        <form onSubmit={handleSaveProgram} className="space-y-4">
+          <h2 className="text-lg font-bold text-navy-900">خطة المنحة وتفاصيلها</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input label="عنوان المنحة" required value={titleAr} onChange={(e) => setTitleAr(e.target.value)} />
+            <Input label="سطر تعريفي مختصر" value={taglineAr} onChange={(e) => setTaglineAr(e.target.value)} />
+            <Input label="المصاريف (ج.م)" type="number" min="0" value={totalPrice} onChange={(e) => setTotalPrice(e.target.value)} dir="ltr" />
+            <Input label="خيارات الأقساط (مفصولة بفاصلة مثل: 3,4)" value={installmentText} onChange={(e) => setInstallmentText(e.target.value)} dir="ltr" />
+            <Input label="إجمالي الساعات" type="number" min="0" value={totalHours} onChange={(e) => setTotalHours(e.target.value)} dir="ltr" />
+            <div className="grid grid-cols-2 gap-3">
+              <Input label="أقل سن" type="number" min="0" value={ageMin} onChange={(e) => setAgeMin(e.target.value)} dir="ltr" />
+              <Input label="أقصى سن" type="number" min="0" value={ageMax} onChange={(e) => setAgeMax(e.target.value)} dir="ltr" />
+            </div>
+          </div>
+
+          <Textarea label="الخلاصة (لمن يريد الزبدة سريعاً)" rows={3} value={summaryAr} onChange={(e) => setSummaryAr(e.target.value)} />
+          <Textarea label="تفاصيل الخطة الكاملة" rows={4} value={descriptionAr} onChange={(e) => setDescriptionAr(e.target.value)} />
+          <Textarea label="العروض على المنحة (اختياري)" rows={2} value={offersAr} onChange={(e) => setOffersAr(e.target.value)} />
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Textarea label="الأوراق المطلوبة (سطر لكل بند)" rows={4} value={requirementsText} onChange={(e) => setRequirementsText(e.target.value)} />
+            <Textarea label="المميزات والفوائد (سطر لكل بند)" rows={4} value={benefitsText} onChange={(e) => setBenefitsText(e.target.value)} />
+          </div>
+
+          <div className="flex flex-wrap gap-6">
+            <Checkbox label="منشورة للطلاب" checked={isPublished} onChange={(e) => setIsPublished(e.target.checked)} />
+            <Checkbox label="تظهر كإعلان مميز في الرئيسية" checked={isFeatured} onChange={(e) => setIsFeatured(e.target.checked)} />
+          </div>
+
+          {savedMsg && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{savedMsg}</p>}
+          {errorMsg && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{errorMsg}</p>}
+          <Button type="submit" loading={saveProgram.isPending}>حفظ الخطة</Button>
+        </form>
+      </Card>
+
+      {program && (
+        <Card className="space-y-5">
+          <h2 className="text-lg font-bold text-navy-900">المواد والمهارات داخل المنحة</h2>
+          <form onSubmit={handleAddItem} className="grid gap-4 rounded-xl bg-navy-50/60 p-4 sm:grid-cols-2">
+            <Select
+              label="النوع"
+              value={itemKind}
+              onChange={(e) => setItemKind(e.target.value as ScholarshipItemKind)}
+              options={[
+                { value: 'subject', label: 'مادة دراسية' },
+                { value: 'skill', label: 'مهارة (بصورة)' },
+              ]}
+            />
+            <Input label="الاسم" required value={itemName} onChange={(e) => setItemName(e.target.value)} />
+            <Input label="وصف مختصر" value={itemDesc} onChange={(e) => setItemDesc(e.target.value)} />
+            <FileInput
+              label="صورة (اختياري)"
+              shape="square"
+              currentUrl={publicMediaUrl(existingItemImage)}
+              file={itemImage}
+              onChange={setItemImage}
+            />
+            <div className="flex gap-2 sm:col-span-2">
+              <Button type="submit" size="sm" variant="gold" loading={saveItem.isPending}>
+                {editingItemId ? 'حفظ تعديل البند' : 'إضافة البند'}
+              </Button>
+              {editingItemId && (
+                <Button size="sm" variant="outline" onClick={resetItemForm}>
+                  إلغاء
+                </Button>
+              )}
+            </div>
+          </form>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            {program.scholarship_items.map((item) => {
+              const img = publicMediaUrl(item.image_path)
+              return (
+                <div key={item.id} className="flex items-center justify-between gap-3 rounded-xl border border-navy-100 p-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    {img && <img src={img} alt={item.name_ar} className="h-10 w-10 rounded-lg object-cover shrink-0" />}
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-navy-500">
+                        {item.kind === 'subject' ? 'مادة' : 'مهارة'}
+                      </p>
+                      <p className="text-sm font-bold text-navy-900 truncate">{item.name_ar}</p>
+                    </div>
+                  </div>
+                  <div className="flex gap-1.5 shrink-0">
+                    <Button size="sm" variant="outline" onClick={() => startEditItem(item)}>
+                      تعديل
+                    </Button>
+                    <Button size="sm" variant="danger" onClick={() => deleteItem.mutate(item.id)}>
+                      حذف
+                    </Button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </Card>
+      )}
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-bold text-navy-900">طلبات الالتحاق بالمنحة</h2>
+        {enrollments.length === 0 ? (
+          <EmptyState title="لا توجد طلبات حالياً" />
+        ) : (
+          <Table<ScholarshipEnrollmentWithDetails>
+            data={enrollments}
+            getRowKey={(r) => r.id}
+            columns={[
+              {
+                key: 'student',
+                header: 'الطالب',
+                render: (r) => (
+                  <div>
+                    <p className="font-bold text-navy-950">{r.profiles?.full_name || '—'}</p>
+                    <p className="text-xs text-navy-500" dir="ltr">{r.profiles?.phone}</p>
+                    {r.guardian_phone && (
+                      <p className="text-xs text-navy-400">ولي الأمر: {r.guardian_name} ({r.guardian_phone})</p>
+                    )}
+                  </div>
+                ),
+              },
+              {
+                key: 'plan',
+                header: 'الخطة',
+                render: (r) => `${formatEgp(r.total_price_egp)} (${r.installments_count} أقساط)`,
+              },
+              {
+                key: 'status',
+                header: 'الحالة',
+                render: (r) => (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <StatusBadge status={r.status} label={scholarshipStatusLabels[r.status]} />
+                    {(r.status === 'approved' || r.status === 'completed') && <GoldBadge compact />}
+                  </div>
+                ),
+              },
+              { key: 'date', header: 'التاريخ', render: (r) => formatDateAr(r.requested_at) },
+              {
+                key: 'actions',
+                header: 'الإجراء',
+                render: (r) =>
+                  r.status === 'pending' ? (
+                    <div className="space-y-2 min-w-44">
+                      <input
+                        type="text"
+                        placeholder="سبب الرفض (اختياري)"
+                        value={reasonMap[r.id] ?? ''}
+                        onChange={(e) => setReasonMap((m) => ({ ...m, [r.id]: e.target.value }))}
+                        className="w-full rounded-lg border border-navy-200 px-2 py-1 text-xs"
+                      />
+                      <div className="flex gap-1.5">
+                        <Button
+                          size="sm"
+                          onClick={() =>
+                            user &&
+                            decideEnrollment.mutate({
+                              id: r.id,
+                              status: 'approved',
+                              decidedBy: user.id,
+                            })
+                          }
+                        >
+                          قبول ومنح الذهبية
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          onClick={() =>
+                            user &&
+                            decideEnrollment.mutate({
+                              id: r.id,
+                              status: 'rejected',
+                              decidedBy: user.id,
+                              reason: reasonMap[r.id],
+                            })
+                          }
+                        >
+                          رفض
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <span className="text-xs text-navy-400">{r.decision_reason || 'تم الحسم'}</span>
+                  ),
+              },
+            ]}
+          />
+        )}
+      </section>
+    </div>
+  )
+}

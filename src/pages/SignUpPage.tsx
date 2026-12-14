@@ -1,0 +1,262 @@
+import { useState, type FormEvent } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Button } from '@/components/ui/Button'
+import { Card } from '@/components/ui/Card'
+import { Checkbox, FileInput, Input, Select } from '@/components/ui/Input'
+import { useAuth } from '@/features/auth/useAuth'
+import {
+  educationStageLabels,
+  gradeLabel,
+  gradesPerStage,
+  occupationLabels,
+} from '@/lib/labels'
+import { getErrorMessage } from '@/lib/utils'
+import type { EducationStage, Occupation } from '@/types/db'
+
+export function SignUpPage() {
+  const { signUp, signInWithOAuth } = useAuth()
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+
+  const [fullName, setFullName] = useState('')
+  const [phone, setPhone] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [occupation, setOccupation] = useState<Occupation>('school_student')
+  const [institutionName, setInstitutionName] = useState('')
+  const [educationStage, setEducationStage] = useState<EducationStage>('preparatory')
+  const [gradeLevel, setGradeLevel] = useState<number>(1)
+  const [birthDate, setBirthDate] = useState('')
+  const [referralCode, setReferralCode] = useState(searchParams.get('ref') ?? '')
+  const [avatarFile, setAvatarFile] = useState<File | null>(null)
+  const [termsAccepted, setTermsAccepted] = useState(false)
+  const [error, setError] = useState('')
+  const [info, setInfo] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  const showSchoolFields = occupation === 'school_student'
+  const showInstitution =
+    occupation === 'school_student' || occupation === 'university_student' || occupation === 'teacher'
+  const maxGrade = occupation === 'school_student' ? gradesPerStage[educationStage] : 7
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault()
+    if (!termsAccepted) {
+      setError('يجب الموافقة على سياسة الخصوصية والشروط للمتابعة')
+      return
+    }
+    setError('')
+    setInfo('')
+    setLoading(true)
+    try {
+      const result = await signUp({
+        email,
+        password,
+        fullName,
+        phone,
+        occupation,
+        institutionName: showInstitution ? institutionName : '',
+        educationStage: showSchoolFields ? educationStage : null,
+        gradeLevel:
+          occupation === 'school_student' || occupation === 'university_student'
+            ? Math.min(gradeLevel, maxGrade)
+            : null,
+        birthDate: birthDate || null,
+        termsAccepted,
+        avatarFile,
+        referralCode,
+      })
+
+      if (!result.hasSession) {
+        setInfo('تم إنشاء الحساب! يرجى تأكيد بريدك الإلكتروني من الرسالة المرسلة إليك ثم تسجيل الدخول.')
+        return
+      }
+      navigate('/student/courses')
+    } catch (err) {
+      setError(getErrorMessage(err, 'تعذر إنشاء الحساب'))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-xl">
+      <Card className="space-y-5">
+        <div className="space-y-1">
+          <h1 className="text-xl font-bold text-navy-900">إنشاء حساب طالب جديد</h1>
+          <p className="text-xs text-navy-500">املأ بياناتك الأساسية والدراسية لإتمام التسجيل</p>
+        </div>
+
+        {info ? (
+          <div className="space-y-3 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-900">
+            <p>{info}</p>
+            <Link to="/signin" className="inline-block font-bold text-navy-800 underline">
+              الانتقال إلى تسجيل الدخول
+            </Link>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Input
+                label="الاسم الكامل"
+                required
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+              />
+              <Input
+                label="رقم الهاتف"
+                type="tel"
+                required
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                dir="ltr"
+              />
+              <Input
+                label="البريد الإلكتروني"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                dir="ltr"
+              />
+              <Input
+                label="كلمة المرور (6 أحرف على الأقل)"
+                type="password"
+                minLength={6}
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                dir="ltr"
+              />
+              <Select
+                label="الصفة / المرحلة"
+                value={occupation}
+                onChange={(e) => {
+                  setOccupation(e.target.value as Occupation)
+                  setGradeLevel(1)
+                }}
+                options={Object.entries(occupationLabels).map(([value, label]) => ({ value, label }))}
+              />
+              <Input
+                label="تاريخ الميلاد (اختياري)"
+                type="date"
+                value={birthDate}
+                onChange={(e) => setBirthDate(e.target.value)}
+                dir="ltr"
+              />
+            </div>
+
+            {showInstitution && (
+              <Input
+                label={
+                  occupation === 'university_student'
+                    ? 'اسم الجامعة / الكلية'
+                    : occupation === 'teacher'
+                      ? 'اسم المدرسة / جهة العمل'
+                      : 'اسم المدرسة'
+                }
+                required={occupation === 'school_student'}
+                value={institutionName}
+                onChange={(e) => setInstitutionName(e.target.value)}
+              />
+            )}
+
+            {(occupation === 'school_student' || occupation === 'university_student') && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {showSchoolFields && (
+                  <Select
+                    label="المرحلة الدراسية"
+                    value={educationStage}
+                    onChange={(e) => {
+                      setEducationStage(e.target.value as EducationStage)
+                      setGradeLevel(1)
+                    }}
+                    options={Object.entries(educationStageLabels).map(([value, label]) => ({ value, label }))}
+                  />
+                )}
+                <Select
+                  label={occupation === 'school_student' ? 'الصف الدراسي' : 'الفرقة الدراسية'}
+                  value={String(Math.min(gradeLevel, maxGrade))}
+                  onChange={(e) => setGradeLevel(Number(e.target.value))}
+                  options={Array.from({ length: maxGrade }, (_, i) => {
+                    const g = i + 1
+                    return {
+                      value: String(g),
+                      label: gradeLabel(g, showSchoolFields ? educationStage : null),
+                    }
+                  })}
+                />
+              </div>
+            )}
+
+            <Input
+              label="كود الدعوة / الإحالة (اختياري — يمنحك نقاط إضافية)"
+              value={referralCode}
+              onChange={(e) => setReferralCode(e.target.value)}
+              dir="ltr"
+            />
+
+            <FileInput
+              label="الصورة الشخصية (اختياري — يجب أن تكون لائقة)"
+              hint="الحد الأقصى 2 ميجابايت"
+              shape="circle"
+              accept="image/jpeg,image/png,image/webp"
+              file={avatarFile}
+              onChange={setAvatarFile}
+            />
+
+            <Checkbox
+              checked={termsAccepted}
+              onChange={(e) => setTermsAccepted(e.target.checked)}
+              label={
+                <>
+                  أوافق على{' '}
+                  <Link to="/privacy" target="_blank" className="font-semibold text-navy-700 underline">
+                    سياسة الخصوصية وشروط الاستخدام
+                  </Link>{' '}
+                  وأقر بصحة البيانات المدخلة.
+                </>
+              }
+            />
+
+            {error && <p className="text-sm text-rose-600">{error}</p>}
+
+            <Button type="submit" variant="gold" size="lg" className="w-full" loading={loading}>
+              إنشاء الحساب
+            </Button>
+          </form>
+        )}
+
+        <div className="relative flex items-center py-1">
+          <div className="flex-grow border-t border-navy-100" />
+          <span className="mx-3 text-xs text-navy-400">أو التسجيل السريع عبر</span>
+          <div className="flex-grow border-t border-navy-100" />
+        </div>
+
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => signInWithOAuth('google').catch((e) => setError(getErrorMessage(e)))}
+          >
+            التسجيل عبر Gmail
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => signInWithOAuth('facebook').catch((e) => setError(getErrorMessage(e)))}
+          >
+            التسجيل عبر Facebook
+          </Button>
+        </div>
+
+        <p className="text-center text-sm text-navy-600">
+          لديك حساب بالفعل؟{' '}
+          <Link to="/signin" className="font-semibold text-navy-800 hover:underline">
+            تسجيل الدخول
+          </Link>
+        </p>
+      </Card>
+    </div>
+  )
+}

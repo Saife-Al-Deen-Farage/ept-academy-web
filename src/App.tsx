@@ -1,0 +1,95 @@
+import { lazy, Suspense, type ReactNode } from 'react'
+import { MotionConfig } from 'framer-motion'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { Layout } from '@/components/Layout'
+import { useAuth } from '@/features/auth/useAuth'
+import { CoursesPage } from '@/pages/CoursesPage'
+import { HomePage } from '@/pages/HomePage'
+import { ScholarshipPage } from '@/pages/ScholarshipPage'
+import { SignInPage } from '@/pages/SignInPage'
+import { SignUpPage } from '@/pages/SignUpPage'
+import type { UserRole } from '@/types/db'
+
+const CourseDetailPage = lazy(() => import('@/pages/CourseDetailPage').then((m) => ({ default: m.CourseDetailPage })))
+const ProductsPage = lazy(() => import('@/pages/ProductsPage').then((m) => ({ default: m.ProductsPage })))
+const PrivacyPage = lazy(() => import('@/pages/PrivacyPage').then((m) => ({ default: m.PrivacyPage })))
+const ExamsAndCertsPage = lazy(() => import('@/pages/ExamsAndCertsPage').then((m) => ({ default: m.ExamsAndCertsPage })))
+const VerifyCertificatePage = lazy(() => import('@/pages/VerifyCertificatePage').then((m) => ({ default: m.VerifyCertificatePage })))
+const LeaderboardPage = lazy(() => import('@/pages/LeaderboardPage').then((m) => ({ default: m.LeaderboardPage })))
+const LiveRoomsPage = lazy(() => import('@/pages/LiveRoomsPage').then((m) => ({ default: m.LiveRoomsPage })))
+const InstructorApplyPage = lazy(() => import('@/pages/InstructorApplyPage').then((m) => ({ default: m.InstructorApplyPage })))
+const StudentCoursesPage = lazy(() => import('@/pages/StudentCoursesPage').then((m) => ({ default: m.StudentCoursesPage })))
+const StudentScholarshipPage = lazy(() => import('@/pages/StudentScholarshipPage').then((m) => ({ default: m.StudentScholarshipPage })))
+const StudentPaymentsPage = lazy(() => import('@/pages/StudentPaymentsPage').then((m) => ({ default: m.StudentPaymentsPage })))
+const StudentOrdersPage = lazy(() => import('@/pages/StudentOrdersPage').then((m) => ({ default: m.StudentOrdersPage })))
+const SubmitPaymentPage = lazy(() => import('@/pages/SubmitPaymentPage').then((m) => ({ default: m.SubmitPaymentPage })))
+const StudentProfilePage = lazy(() => import('@/pages/StudentProfilePage').then((m) => ({ default: m.StudentProfilePage })))
+const AdminDashboardPage = lazy(() => import('@/pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage })))
+const AdminEnrollmentsPage = lazy(() => import('@/pages/AdminEnrollmentsPage').then((m) => ({ default: m.AdminEnrollmentsPage })))
+const AdminPaymentsPage = lazy(() => import('@/pages/AdminPaymentsPage').then((m) => ({ default: m.AdminPaymentsPage })))
+const AdminScholarshipPage = lazy(() => import('@/pages/AdminScholarshipPage').then((m) => ({ default: m.AdminScholarshipPage })))
+const AdminProductsPage = lazy(() => import('@/pages/AdminProductsPage').then((m) => ({ default: m.AdminProductsPage })))
+const AdminContentPage = lazy(() => import('@/pages/AdminContentPage').then((m) => ({ default: m.AdminContentPage })))
+const AdminPromoAndNoticesPage = lazy(() => import('@/pages/AdminPromoAndNoticesPage').then((m) => ({ default: m.AdminPromoAndNoticesPage })))
+const AdminCommunityPage = lazy(() => import('@/pages/AdminCommunityPage').then((m) => ({ default: m.AdminCommunityPage })))
+const AdminExamsCertsPage = lazy(() => import('@/pages/AdminExamsCertsPage').then((m) => ({ default: m.AdminExamsCertsPage })))
+const AdminCoursesPage = lazy(() => import('@/pages/AdminCoursesPage').then((m) => ({ default: m.AdminCoursesPage })))
+const AdminSchedulePage = lazy(() => import('@/pages/AdminSchedulePage').then((m) => ({ default: m.AdminSchedulePage })))
+const AdminSettingsPage = lazy(() => import('@/pages/AdminSettingsPage').then((m) => ({ default: m.AdminSettingsPage })))
+
+function RequireAuth({ children, roles }: { children: ReactNode; roles?: UserRole[] }) {
+  const { user, profile, isLoading } = useAuth()
+
+  if (isLoading) return <p className="text-sm text-navy-500">جاري التحقق من الجلسة...</p>
+  if (!user) return <Navigate to="/signin" replace />
+  if (roles && profile && !roles.includes(profile.role)) return <Navigate to="/" replace />
+  return <>{children}</>
+}
+
+export function App() {
+  return (
+    <MotionConfig reducedMotion="user">
+      <BrowserRouter>
+        <Suspense fallback={<p className="p-6 text-center text-sm text-navy-500">جاري تحميل الصفحة...</p>}>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/courses" element={<CoursesPage />} />
+              <Route path="/courses/:id" element={<CourseDetailPage />} />
+              <Route path="/scholarship" element={<ScholarshipPage />} />
+              <Route path="/products" element={<ProductsPage />} />
+              <Route path="/certificates" element={<ExamsAndCertsPage />} />
+              <Route path="/verify/:code" element={<VerifyCertificatePage />} />
+              <Route path="/leaderboard" element={<LeaderboardPage />} />
+              <Route path="/rooms" element={<LiveRoomsPage />} />
+              <Route path="/privacy" element={<PrivacyPage />} />
+              <Route path="/signin" element={<SignInPage />} />
+              <Route path="/signup" element={<SignUpPage />} />
+
+              <Route path="/instructor/apply" element={<RequireAuth><InstructorApplyPage /></RequireAuth>} />
+              <Route path="/student/courses" element={<RequireAuth><StudentCoursesPage /></RequireAuth>} />
+              <Route path="/student/scholarship" element={<RequireAuth><StudentScholarshipPage /></RequireAuth>} />
+              <Route path="/student/payments" element={<RequireAuth><StudentPaymentsPage /></RequireAuth>} />
+              <Route path="/student/orders" element={<RequireAuth><StudentOrdersPage /></RequireAuth>} />
+              <Route path="/student/pay" element={<RequireAuth><SubmitPaymentPage /></RequireAuth>} />
+              <Route path="/student/profile" element={<RequireAuth><StudentProfilePage /></RequireAuth>} />
+
+              <Route path="/admin" element={<RequireAuth roles={['admin']}><AdminDashboardPage /></RequireAuth>} />
+              <Route path="/admin/enrollments" element={<RequireAuth roles={['admin']}><AdminEnrollmentsPage /></RequireAuth>} />
+              <Route path="/admin/payments" element={<RequireAuth roles={['admin']}><AdminPaymentsPage /></RequireAuth>} />
+              <Route path="/admin/scholarship" element={<RequireAuth roles={['admin']}><AdminScholarshipPage /></RequireAuth>} />
+              <Route path="/admin/products" element={<RequireAuth roles={['admin']}><AdminProductsPage /></RequireAuth>} />
+              <Route path="/admin/content" element={<RequireAuth roles={['admin']}><AdminContentPage /></RequireAuth>} />
+              <Route path="/admin/promo" element={<RequireAuth roles={['admin']}><AdminPromoAndNoticesPage /></RequireAuth>} />
+              <Route path="/admin/community" element={<RequireAuth roles={['admin']}><AdminCommunityPage /></RequireAuth>} />
+              <Route path="/admin/exams" element={<RequireAuth roles={['admin', 'instructor']}><AdminExamsCertsPage /></RequireAuth>} />
+              <Route path="/admin/schedule" element={<RequireAuth roles={['admin']}><AdminSchedulePage /></RequireAuth>} />
+              <Route path="/admin/settings" element={<RequireAuth roles={['admin']}><AdminSettingsPage /></RequireAuth>} />
+              <Route path="/admin/courses" element={<RequireAuth roles={['admin', 'instructor']}><AdminCoursesPage /></RequireAuth>} />
+            </Route>
+          </Routes>
+        </Suspense>
+      </BrowserRouter>
+    </MotionConfig>
+  )
+}

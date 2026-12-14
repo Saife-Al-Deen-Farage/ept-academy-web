@@ -1,0 +1,289 @@
+import { useState } from 'react'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Crown, Menu, MessageCircle, X } from 'lucide-react'
+import { AcademyAssistant } from '@/components/AcademyAssistant'
+import { GoldBadge } from '@/components/ui/Badge'
+import { Button, ButtonLink } from '@/components/ui/Button'
+import { useAuth } from '@/features/auth/useAuth'
+import { useAnnouncements } from '@/features/content/useContent'
+import { useCourses } from '@/features/courses/useCourses'
+import { useFeaturedScholarship, useMyScholarshipEnrollments } from '@/features/scholarship/useScholarship'
+import { useSiteSettings } from '@/features/settings/useSettings'
+import { socialPlatformLabels } from '@/lib/labels'
+import { cn, isInternalUrl, safeUrl, whatsappLink } from '@/lib/utils'
+
+function NavItem({ to, label, onClick }: { to: string; label: string; onClick?: () => void }) {
+  return (
+    <NavLink
+      to={to}
+      onClick={onClick}
+      className={({ isActive }) =>
+        cn(
+          'rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap',
+          isActive ? 'bg-navy-50 text-navy-800 font-semibold' : 'text-navy-700 hover:bg-navy-50/70'
+        )
+      }
+    >
+      {label}
+    </NavLink>
+  )
+}
+
+export function Layout() {
+  const { user, profile, isAdmin, isStaff, signOut } = useAuth()
+  const navigate = useNavigate()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const { data: topBars = [] } = useAnnouncements({ placement: 'top_bar' })
+  const { data: courses = [] } = useCourses(false)
+  const { data: scholarship } = useFeaturedScholarship()
+  const { data: site } = useSiteSettings()
+  const { data: myScholarships = [] } = useMyScholarshipEnrollments(user?.id)
+
+  const hasGold = myScholarships.some((s) => s.status === 'approved' || s.status === 'completed')
+  const waHref = site?.whatsapp_support ? whatsappLink(site.whatsapp_support, 'مرحباً، أستفسر عن أكاديمية EPT') : null
+
+  const tickerItems: Array<{ label: string; to: string | null; isExternal?: boolean }> =
+    topBars.length > 0
+      ? topBars.map((bar) => {
+          const url = safeUrl(bar.cta_url)
+          return {
+            label: bar.body_ar ? `${bar.title_ar} — ${bar.body_ar}` : bar.title_ar,
+            to: url,
+            isExternal: url ? !isInternalUrl(url) : false,
+          }
+        })
+      : [
+          ...(scholarship
+            ? [{ label: `★ ${scholarship.title_ar}: ${scholarship.tagline_ar}`, to: '/scholarship' }]
+            : []),
+          ...courses.slice(0, 6).map((c) => ({
+            label: `دورة: ${c.title_ar}`,
+            to: `/courses/${c.id}`,
+          })),
+        ]
+
+  async function handleSignOut() {
+    await signOut()
+    setMenuOpen(false)
+    navigate('/')
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col bg-paper text-navy-950">
+      {tickerItems.length > 0 && (
+        <div className="overflow-hidden bg-navy-900 py-2 text-xs font-medium text-white sm:text-sm" dir="ltr">
+          <div className="flex w-max animate-marquee items-center gap-8 whitespace-nowrap hover:[animation-play-state:paused]">
+            {[...tickerItems, ...tickerItems].map((item, idx) => (
+              <span key={idx} className="inline-flex items-center gap-2" dir="rtl">
+                <span className="rounded bg-gold-400 px-1.5 py-0.5 text-[11px] font-bold text-navy-950">جديد</span>
+                {item.to ? (
+                  item.isExternal ? (
+                    <a href={item.to} target="_blank" rel="noopener noreferrer" className="hover:text-gold-300">
+                      {item.label}
+                    </a>
+                  ) : (
+                    <Link to={item.to} className="hover:text-gold-300">
+                      {item.label}
+                    </Link>
+                  )
+                ) : (
+                  <span>{item.label}</span>
+                )}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <header className="sticky top-0 z-30 border-b border-navy-100/90 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
+          <Link to="/" className="flex items-center gap-2.5 shrink-0">
+            <img src="/brand/ept-academy-logo.jpg" alt="EPT Academy" className="h-10 w-10 rounded-xl object-cover ring-1 ring-navy-100" />
+            <div>
+              <p className="text-sm font-bold text-navy-800 sm:text-base">{site?.academy_name || 'أكاديمية EPT'}</p>
+              <p className="text-[11px] text-navy-500 hidden sm:block">{site?.tagline || 'نُعلّم مهارات اليوم'}</p>
+            </div>
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => setMenuOpen((v) => !v)}
+            className="rounded-lg p-2 text-navy-700 hover:bg-navy-50 lg:hidden"
+            aria-label="القائمة"
+          >
+            {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+
+          <nav className="hidden items-center gap-1 lg:flex">
+            <NavItem to="/courses" label="الدورات" />
+            <NavItem to="/scholarship" label="المنحة" />
+            <NavItem to="/products" label="المنتجات" />
+            <NavItem to="/certificates" label="الشهادات" />
+            <NavItem to="/leaderboard" label="الدوري" />
+            <NavItem to="/rooms" label="الغرف" />
+            {user && (
+              <>
+                <NavItem to="/student/courses" label="دوراتي" />
+                <NavItem to="/student/scholarship" label="منحتي" />
+                <NavItem to="/student/profile" label="حسابي" />
+              </>
+            )}
+            {isAdmin && <NavItem to="/admin" label="الأدمن" />}
+            {!isAdmin && isStaff && (
+              <>
+                <NavItem to="/admin/courses" label="إدارة الدورات" />
+                <NavItem to="/admin/exams" label="الامتحانات والأسئلة" />
+              </>
+            )}
+          </nav>
+
+          <div className="hidden items-center gap-2 lg:flex">
+            {hasGold && <GoldBadge compact />}
+            {user ? (
+              <Button variant="outline" size="sm" onClick={handleSignOut}>
+                خروج
+              </Button>
+            ) : (
+              <>
+                <ButtonLink to="/signin" variant="outline" size="sm">
+                  دخول
+                </ButtonLink>
+                <ButtonLink to="/signup" variant="gold" size="sm">
+                  حساب جديد
+                </ButtonLink>
+              </>
+            )}
+          </div>
+        </div>
+
+        {menuOpen && (
+          <nav className="flex flex-col gap-1 border-t border-navy-100 bg-white px-4 py-3 lg:hidden">
+            <NavItem to="/courses" label="الدورات" onClick={() => setMenuOpen(false)} />
+            <NavItem to="/scholarship" label="المنحة الشاملة" onClick={() => setMenuOpen(false)} />
+            <NavItem to="/products" label="المنتجات الرقمية" onClick={() => setMenuOpen(false)} />
+            <NavItem to="/certificates" label="الشهادات والامتحانات" onClick={() => setMenuOpen(false)} />
+            <NavItem to="/leaderboard" label="دوري النقاط" onClick={() => setMenuOpen(false)} />
+            <NavItem to="/rooms" label="غرف المحاضرات" onClick={() => setMenuOpen(false)} />
+            {user && (
+              <>
+                <NavItem to="/student/courses" label="دوراتي" onClick={() => setMenuOpen(false)} />
+                <NavItem to="/student/scholarship" label="منحتي والأقساط" onClick={() => setMenuOpen(false)} />
+                <NavItem to="/student/payments" label="مدفوعاتي" onClick={() => setMenuOpen(false)} />
+                <NavItem to="/student/orders" label="طلبات المنتجات" onClick={() => setMenuOpen(false)} />
+                <NavItem to="/student/profile" label="الملف الشخصي" onClick={() => setMenuOpen(false)} />
+              </>
+            )}
+            {isAdmin && <NavItem to="/admin" label="لوحة تحكم الأدمن" onClick={() => setMenuOpen(false)} />}
+            {!isAdmin && isStaff && (
+              <>
+                <NavItem to="/admin/courses" label="إدارة الدورات" onClick={() => setMenuOpen(false)} />
+                <NavItem to="/admin/exams" label="الامتحانات والأسئلة" onClick={() => setMenuOpen(false)} />
+              </>
+            )}
+
+            <div className="mt-2 flex items-center gap-2 border-t border-navy-50 pt-3">
+              {user ? (
+                <>
+                  {hasGold && <GoldBadge compact />}
+                  <span className="text-xs text-navy-600 truncate flex-1">{profile?.full_name}</span>
+                  <Button variant="outline" size="sm" onClick={handleSignOut}>
+                    خروج
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <ButtonLink to="/signin" variant="outline" size="sm" className="flex-1" onClick={() => setMenuOpen(false)}>
+                    دخول
+                  </ButtonLink>
+                  <ButtonLink to="/signup" variant="gold" size="sm" className="flex-1" onClick={() => setMenuOpen(false)}>
+                    حساب جديد
+                  </ButtonLink>
+                </>
+              )}
+            </div>
+          </nav>
+        )}
+      </header>
+
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:py-8">
+        <Outlet />
+      </main>
+
+      <footer className="border-t border-navy-100 bg-navy-950 text-navy-100">
+        <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8 sm:grid-cols-3">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <Crown className="h-5 w-5 text-gold-400" />
+              <span className="font-bold text-white">{site?.academy_name || 'أكاديمية EPT'}</span>
+            </div>
+            <p className="text-xs leading-relaxed text-navy-300">
+              {site?.address || 'سوهاج – جهينة، بجوار شركة المياه'}
+            </p>
+            {site?.phone && (
+              <p className="text-xs text-gold-300" dir="ltr">
+                {site.phone}
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-2 text-sm">
+            <p className="font-semibold text-white">روابط سريعة</p>
+            <div className="flex flex-col gap-1.5 text-xs text-navy-300">
+              <Link to="/courses" className="hover:text-gold-300">الدورات المتاحة</Link>
+              <Link to="/scholarship" className="hover:text-gold-300">المنحة الشاملة</Link>
+              <Link to="/products" className="hover:text-gold-300">المنتجات الرقمية</Link>
+              <Link to="/certificates" className="hover:text-gold-300">الشهادات والامتحانات الدولية</Link>
+              <Link to="/instructor/apply" className="hover:text-gold-300">التقديم كمدرب بالأكاديمية</Link>
+              <Link to="/privacy" className="hover:text-gold-300">سياسة الخصوصية والشروط</Link>
+            </div>
+          </div>
+
+          <div className="space-y-2 text-sm">
+            <p className="font-semibold text-white">تواصل معنا</p>
+            <div className="flex flex-wrap gap-2">
+              {site?.social_links
+                ?.map((s) => ({ ...s, href: safeUrl(s.url) }))
+                .filter((s): s is { platform: string; url: string; href: string } => Boolean(s.href))
+                .map((s, idx) => (
+                  <a
+                    key={`${s.platform}-${idx}`}
+                    href={s.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-lg bg-navy-900 px-3 py-1.5 text-xs font-medium text-navy-100 ring-1 ring-navy-700 hover:bg-navy-800 hover:text-gold-300"
+                  >
+                    {socialPlatformLabels[s.platform.toLowerCase()] ?? s.platform}
+                  </a>
+                ))}
+              {waHref && (
+                <a
+                  href={waHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+                >
+                  واتساب الدعم الفني
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      </footer>
+
+      {waHref && (
+        <a
+          href={waHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="واتساب الدعم الفني"
+          className="fixed bottom-5 left-5 z-40 flex h-12 items-center gap-2 rounded-full bg-emerald-600 px-4 text-sm font-bold text-white shadow-lift transition-transform hover:scale-105 hover:bg-emerald-500 print:hidden"
+        >
+          <MessageCircle className="h-5 w-5" />
+          <span className="hidden sm:inline">الدعم الفني</span>
+        </a>
+      )}
+
+      <AcademyAssistant />
+    </div>
+  )
+}

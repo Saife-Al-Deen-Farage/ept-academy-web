@@ -1,0 +1,127 @@
+import { useState } from 'react'
+import { Button } from '@/components/ui/Button'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { Table } from '@/components/ui/Table'
+import { useAuth } from '@/features/auth/useAuth'
+import {
+  paymentItemTitle,
+  useDecidePayment,
+  usePendingPayments,
+  type PaymentWithDetails,
+} from '@/features/payments/usePayments'
+import { paymentMethodLabels } from '@/lib/labels'
+import { openReceipt } from '@/lib/storage'
+import { formatDateTimeAr, formatEgp, whatsappLink } from '@/lib/utils'
+
+export function AdminPaymentsPage() {
+  const { user } = useAuth()
+  const { data: pending = [], isLoading } = usePendingPayments()
+  const decide = useDecidePayment()
+  const [reasonMap, setReasonMap] = useState<Record<string, string>>({})
+
+  if (isLoading) return <p className="text-sm text-navy-500">جاري تحميل المدفوعات...</p>
+
+  return (
+    <div className="space-y-5">
+      <h1 className="text-2xl font-bold text-navy-900">مراجعة المدفوعات المعلقة</h1>
+
+      {pending.length === 0 ? (
+        <EmptyState title="لا توجد مدفوعات معلقة" />
+      ) : (
+        <Table<PaymentWithDetails>
+          data={pending}
+          getRowKey={(row) => row.id}
+          columns={[
+            {
+              key: 'student',
+              header: 'الطالب',
+              render: (row) => {
+                const wa = row.profiles?.phone
+                  ? whatsappLink(
+                      row.profiles.phone,
+                      `مرحباً ${row.profiles.full_name || ''}، بخصوص إيصال الدفع (${paymentItemTitle(row)}) بمبلغ ${formatEgp(row.amount_egp)} في أكاديمية EPT.`
+                    )
+                  : null
+                return (
+                  <div className="space-y-1">
+                    <p className="font-bold text-navy-950">{row.profiles?.full_name || '—'}</p>
+                    <p className="text-xs text-navy-500" dir="ltr">{row.profiles?.phone}</p>
+                    {wa && (
+                      <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-block text-[11px] font-bold text-emerald-700 underline">
+                        تواصل واتساب
+                      </a>
+                    )}
+                  </div>
+                )
+              },
+            },
+            { key: 'item', header: 'البيان', render: (row) => paymentItemTitle(row) },
+            {
+              key: 'amount',
+              header: 'التحويل',
+              render: (row) => (
+                <div className="text-xs space-y-0.5">
+                  <p className="text-sm font-bold text-navy-950">{formatEgp(row.amount_egp)}</p>
+                  <p>{paymentMethodLabels[row.method]}</p>
+                  {row.sender_number && <p dir="ltr">من: {row.sender_number}</p>}
+                  {row.transferred_at && <p>{formatDateTimeAr(row.transferred_at)}</p>}
+                </div>
+              ),
+            },
+            {
+              key: 'receipt',
+              header: 'الإيصال',
+              render: (row) => (
+                <Button size="sm" variant="outline" onClick={() => openReceipt(row.receipt_path)}>
+                  عرض الإيصال
+                </Button>
+              ),
+            },
+            {
+              key: 'actions',
+              header: 'الإجراء',
+              render: (row) => (
+                <div className="space-y-2 min-w-44">
+                  <input
+                    type="text"
+                    placeholder="سبب الرفض (اختياري)"
+                    value={reasonMap[row.id] ?? ''}
+                    onChange={(e) => setReasonMap((m) => ({ ...m, [row.id]: e.target.value }))}
+                    className="w-full rounded-lg border border-navy-200 px-2 py-1 text-xs"
+                  />
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      disabled={decide.isPending}
+                      onClick={() =>
+                        user && decide.mutate({ id: row.id, status: 'approved', decidedBy: user.id })
+                      }
+                    >
+                      اعتماد
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      disabled={decide.isPending}
+                      onClick={() =>
+                        user &&
+                        decide.mutate({
+                          id: row.id,
+                          status: 'rejected',
+                          decidedBy: user.id,
+                          reason: reasonMap[row.id],
+                        })
+                      }
+                    >
+                      رفض
+                    </Button>
+                  </div>
+                </div>
+              ),
+            },
+          ]}
+        />
+      )}
+    </div>
+  )
+}

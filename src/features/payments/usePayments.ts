@@ -1,0 +1,140 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { supabase } from '@/lib/supabase'
+import { uploadReceipt } from '@/lib/storage'
+import type { Course, Payment, PaymentMethod, Profile, ScholarshipEnrollment, ScholarshipProgram } from '@/types/db'
+
+export type PaymentWithDetails = Payment & {
+  courses: Pick<Course, 'id' | 'title_ar' | 'price_egp'> | null
+  scholarship_enrollments:
+    | (Pick<ScholarshipEnrollment, 'id' | 'installments_count' | 'total_price_egp'> & {
+        scholarship_programs: Pick<ScholarshipProgram, 'id' | 'title_ar'> | null
+      })
+    | null
+  profiles?: Pick<Profile, 'id' | 'full_name' | 'phone'> | null
+}
+
+const paymentSelect =
+  '*, courses(id, title_ar, price_egp), scholarship_enrollments(id, installments_count, total_price_egp, scholarship_programs(id, title_ar))'
+
+/** Human readable title of what a payment is for. */
+export function paymentItemTitle(payment: PaymentWithDetails): string {
+  if (payment.purpose === 'scholarship') {
+    const title = payment.scholarship_enrollments?.scholarship_programs?.title_ar ?? 'المنحة الشاملة'
+    return payment.installment_number ? `${title} — قسط ${payment.installment_number}` : title
+  }
+  return payment.courses?.title_ar ?? '—'
+}
+
+export function useMyPayments(studentId: string | undefined) {
+  return useQuery({
+    queryKey: ['payments', 'mine', studentId],
+    enabled: Boolean(studentId),
+    queryFn: async (): Promise<PaymentWithDetails[]> => {
+      if (!studentId) return []
+      const { data, error } = await supabase
+        .from('payments')
+        .select(paymentSelect)
+        .eq('student_id', studentId)
+        .order('submitted_at', { ascending: false })
+      if (error) throw error
+      return data as unknown as PaymentWithDetails[]
+    },
+  })
+}
+
+export function usePendingPayments() {
+  return useQuery({
+    queryKey: ['payments', 'pending'],
+    queryFn: async (): Promise<PaymentWithDetails[]> => {
+      const { data, error } = await supabase
+        .from('payments')
+        .select(`${paymentSelect}, profiles!payments_student_id_fkey(id, full_name, phone)`)
+        .eq('status', 'pending')
+        .order('submitted_at', { ascending: true })
+      if (error) throw error
+      return data as unknown as PaymentWithDetails[]
+    },
+  })
+}
+
+export interface SubmitPaymentParams {
+  studentId: string
+  target:
+    | { purpose: 'course'; courseId: string }
+    | { purpose: 'scholarship'; scholarshipEnrollmentId: string; installmentNumber: number }
+  amountEgp: number
+  method: PaymentMethod
+  senderNumber: string
+  transferredAt: string | null
+  receiptFile: File
+  note?: string
+  promoCodeId?: string | null
+  discountEgp?: number
+}
+
+export function useSubmitPayment() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (params: SubmitPaymentParams) => {
+      const receiptPath = await uploadReceipt(params.receiptFile, params.studentId)
+      const target =
+        params.target.purpose === 'course'
+          ? { purpose: 'course' as const, course_id: params.target.courseId }
+          : {
+              purpose: 'scholarship' as const,
+              scholarship_enrollment_id: params.target.scholarshipEnrollmentId,
+              installment_number: params.target.installmentNumber,
+            }
+
+      const { error } = await supabase.from('payments').insert({
+        student_id: params.studentId,
+        ...target,
+        amount_egp: params.amountEgp,
+        method: params.method,
+        sender_number: params.senderNumber.trim(),
+        transferred_at: params.transferredAt,
+        receipt_path: receiptPath,
+        note: params.note?.trim() || null,
+        promo_code_id: params.promoCodeId ?? null,
+        discount_egp: params.discountEgp ?? 0,
+      })
+      if (error) {
+        if (error.code === '23505') throw new Error('تم إرسال إيصال لهذا القسط بالفعل وهو قيد المراجعة أو مقبول')
+        throw error
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['payments'] })
+      queryClient.invalidateQueries({ queryKey: ['scholarship-enrollments'] })
+    },
+  })
+}
+
+export function useDecidePayment() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (params: {
+      id: string
+      status: 'approved' | 'rejected'
+      decidedBy: string
+      reason?: string
+    }) => {
+      const { error } = await supabase
+        .from('payments')
+        .update({
+          status: params.status,
+          decided_by: params.decidedBy,
+          decided_at: new Date().toISOString(),
+          decision_reason: params.reason?.trim() || null,
+        })
+        .eq('id', params.id)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['payments'] })
+      queryClient.invalidateQueries({ queryKey: ['scholarship-enrollments'] })
+      queryClient.invalidateQueries({ queryKey: ['revenue'] })
+      queryClient.invalidateQueries({ queryKey: ['admin-counts'] })
+    },
+  })
+}
