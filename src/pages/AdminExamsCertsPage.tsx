@@ -1149,99 +1149,35 @@ export function AdminExamsCertsPage() {
               <p className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">{designSavedMsg}</p>
             )}
 
-            {previewBgDataUrl ? (
-              <div className="space-y-2">
-                <p className="text-xs font-semibold text-navy-700">معاينة حية للإسطمبة المرفوعة قبل الحفظ:</p>
-                <div
-                  className="relative aspect-[1.414/1] w-full overflow-hidden rounded-3xl border-4 shadow-lift"
-                  style={{ borderColor: accentColor, backgroundColor: bgColor }}
-                >
-                  <img src={previewBgDataUrl} alt="معاينة الشهادة" className="h-full w-full object-cover" />
-                  {tplLayout.holderName.visible && (
-                    <div
-                      className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 font-bold whitespace-nowrap"
-                      style={{
-                        left: `${tplLayout.holderName.x}%`,
-                        top: `${tplLayout.holderName.y}%`,
-                        fontSize: `${tplLayout.holderName.size}px`,
-                        color: tplLayout.holderName.color,
-                      }}
-                    >
-                      اسم الطالب المعتمد
-                    </div>
-                  )}
-                  {tplLayout.titleAr.visible && (
-                    <div
-                      className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 text-center font-bold max-w-[80%]"
-                      style={{
-                        left: `${tplLayout.titleAr.x}%`,
-                        top: `${tplLayout.titleAr.y}%`,
-                        fontSize: `${tplLayout.titleAr.size}px`,
-                        color: tplLayout.titleAr.color,
-                      }}
-                    >
-                      شهادة إتمام دبلومة البرمجة والذكاء الاصطناعي
-                    </div>
-                  )}
-                  {tplLayout.issuedAt.visible && (
-                    <div
-                      className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 font-semibold whitespace-nowrap"
-                      style={{
-                        left: `${tplLayout.issuedAt.x}%`,
-                        top: `${tplLayout.issuedAt.y}%`,
-                        fontSize: `${tplLayout.issuedAt.size}px`,
-                        color: tplLayout.issuedAt.color,
-                      }}
-                    >
-                      15 ديسمبر 2026
-                    </div>
-                  )}
-                  {tplLayout.certCode.visible && (
-                    <div
-                      dir="ltr"
-                      className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 font-bold whitespace-nowrap"
-                      style={{
-                        left: `${tplLayout.certCode.x}%`,
-                        top: `${tplLayout.certCode.y}%`,
-                        fontSize: `${tplLayout.certCode.size}px`,
-                        color: tplLayout.certCode.color,
-                      }}
-                    >
-                      EPT-2026-PREVIEW
-                    </div>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <CertificateCard
-                showActions={false}
-                overrideTemplate={{
-                  bg_image_path: tplExistingBgPath,
-                  bg_color: bgColor,
-                  accent_color: accentColor,
-                  layout: tplLayout as unknown as Record<string, unknown>,
-                }}
-                cert={{
-                  id: 'preview',
-                  cert_code: 'EPT-2026-PREVIEW',
-                  student_id: 'preview',
-                  exam_id: null,
-                  title_ar: 'شهادة إتمام دبلومة البرمجة والذكاء الاصطناعي',
-                  holder_name: 'اسم الطالب المعتمد',
-                  provider_name: 'أكاديمية EPT',
-                  external_proof_path: null,
-                  fee_egp: 0,
-                  fee_paid: true,
-                  status: 'issued',
-                  rights_text: 'هذه الشهادة صادرة وموثقة من أكاديمية EPT ويمكن التحقق منها عبر رمز QR.',
-                  template_bg_color: bgColor,
-                  template_accent_color: accentColor,
-                  template_id: editingTemplateId || null,
-                  issued_at: new Date().toISOString(),
-                  created_at: new Date().toISOString(),
-                }}
-              />
-            )}
+            <CertificateCard
+              showActions={false}
+              overrideBgUrl={previewBgDataUrl}
+              overrideTemplate={{
+                bg_image_path: tplExistingBgPath,
+                bg_color: bgColor,
+                accent_color: accentColor,
+                layout: tplLayout as unknown as Record<string, unknown>,
+              }}
+              cert={{
+                id: 'preview',
+                cert_code: 'EPT-2026-PREVIEW',
+                student_id: 'preview',
+                exam_id: null,
+                title_ar: 'شهادة إتمام دبلومة البرمجة والذكاء الاصطناعي',
+                holder_name: 'اسم الطالب المعتمد',
+                provider_name: 'أكاديمية EPT',
+                external_proof_path: null,
+                fee_egp: 0,
+                fee_paid: true,
+                status: 'issued',
+                rights_text: 'هذه الشهادة صادرة وموثقة من أكاديمية EPT ويمكن التحقق منها عبر رمز QR.',
+                template_bg_color: bgColor,
+                template_accent_color: accentColor,
+                template_id: editingTemplateId || null,
+                issued_at: new Date().toISOString(),
+                created_at: new Date().toISOString(),
+              }}
+            />
           </Card>
 
           <div className="flex flex-wrap items-center justify-between gap-3">

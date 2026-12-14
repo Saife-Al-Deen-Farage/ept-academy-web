@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { Award, CreditCard, Download, ExternalLink, Lock, Mail, Share2, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -17,10 +17,12 @@ export function CertificateCard({
   cert,
   showActions = true,
   overrideTemplate,
+  overrideBgUrl,
 }: {
   cert: Certificate
   showActions?: boolean
   overrideTemplate?: Partial<CertificateTemplate> | null
+  overrideBgUrl?: string | null
 }) {
   const { user } = useAuth()
   const { data: bank } = useBankSettings()
@@ -35,6 +37,22 @@ export function CertificateCard({
   const [receiptFile, setReceiptFile] = useState<File | null>(null)
   const [payErr, setPayErr] = useState('')
   const [payDone, setPayDone] = useState(false)
+  const canvasRef = useRef<HTMLDivElement | null>(null)
+  const [canvasWidth, setCanvasWidth] = useState(720)
+
+  useEffect(() => {
+    const el = canvasRef.current
+    if (!el) return
+    const update = () => {
+      if (el.clientWidth > 0) setCanvasWidth(el.clientWidth)
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [cert.status, cert.template_id])
+
+  const scale = canvasWidth / 720
   const [dismissed, setDismissed] = useState(() => {
     if (typeof window === 'undefined') return false
     try {
@@ -245,7 +263,8 @@ export function CertificateCard({
     templates.find((t) => t.id === cert.template_id) ??
     templates.find((t) => t.is_default) ??
     null
-  const bgImgUrl = matchedTemplate?.bg_image_path ? publicMediaUrl(matchedTemplate.bg_image_path) : null
+  const bgImgUrl =
+    overrideBgUrl ?? (matchedTemplate?.bg_image_path ? publicMediaUrl(matchedTemplate.bg_image_path) : null)
   const layout = parseCertLayout(matchedTemplate?.layout)
   const bgColor = matchedTemplate?.bg_color || cert.template_bg_color || '#0B2C71'
   const accentColor = matchedTemplate?.accent_color || cert.template_accent_color || '#F6BC33'
@@ -271,6 +290,7 @@ export function CertificateCard({
     <div className="space-y-4">
       {bgImgUrl ? (
         <div
+          ref={canvasRef}
           className="relative aspect-[1.414/1] w-full overflow-hidden rounded-3xl border-4 shadow-lift print:shadow-none"
           style={{ borderColor: accentColor, backgroundColor: bgColor }}
         >
@@ -281,7 +301,7 @@ export function CertificateCard({
               style={{
                 left: `${layout.holderName.x}%`,
                 top: `${layout.holderName.y}%`,
-                fontSize: `${layout.holderName.size}px`,
+                fontSize: `${layout.holderName.size * scale}px`,
                 color: layout.holderName.color,
               }}
             >
@@ -294,7 +314,7 @@ export function CertificateCard({
               style={{
                 left: `${layout.titleAr.x}%`,
                 top: `${layout.titleAr.y}%`,
-                fontSize: `${layout.titleAr.size}px`,
+                fontSize: `${layout.titleAr.size * scale}px`,
                 color: layout.titleAr.color,
               }}
             >
@@ -307,7 +327,7 @@ export function CertificateCard({
               style={{
                 left: `${layout.issuedAt.x}%`,
                 top: `${layout.issuedAt.y}%`,
-                fontSize: `${layout.issuedAt.size}px`,
+                fontSize: `${layout.issuedAt.size * scale}px`,
                 color: layout.issuedAt.color,
               }}
             >
@@ -321,7 +341,7 @@ export function CertificateCard({
               style={{
                 left: `${layout.certCode.x}%`,
                 top: `${layout.certCode.y}%`,
-                fontSize: `${layout.certCode.size}px`,
+                fontSize: `${layout.certCode.size * scale}px`,
                 color: layout.certCode.color,
               }}
             >
@@ -330,10 +350,14 @@ export function CertificateCard({
           )}
           {layout.qr.visible && (
             <div
-              className="absolute -translate-x-1/2 -translate-y-1/2 rounded-xl bg-white p-1.5 shadow"
-              style={{ left: `${layout.qr.x}%`, top: `${layout.qr.y}%` }}
+              className="absolute -translate-x-1/2 -translate-y-1/2 rounded-lg bg-white shadow"
+              style={{
+                left: `${layout.qr.x}%`,
+                top: `${layout.qr.y}%`,
+                padding: `${Math.max(2, Math.round(6 * scale))}px`,
+              }}
             >
-              <QRCodeSVG value={verifyUrl} size={layout.qr.size} />
+              <QRCodeSVG value={verifyUrl} size={Math.max(28, Math.round(layout.qr.size * scale))} />
             </div>
           )}
         </div>
