@@ -342,7 +342,11 @@ export function CertificateCard({
                 padding: '0.8cqw',
               }}
             >
-              <QRCodeSVG value={verifyUrl} className="h-full w-full" />
+              <QRCodeSVG
+                value={verifyUrl}
+                size={256}
+                style={{ width: '100%', height: '100%', display: 'block' }}
+              />
             </div>
           )}
         </div>
