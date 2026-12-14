@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { FileInput } from '@/components/ui/Input'
 import { useAuth } from '@/features/auth/useAuth'
 import {
+  deduplicateStudentCerts,
   useExamQuestions,
   useMyAttempts,
   useMyCertificates,
@@ -21,7 +22,8 @@ import type { Exam } from '@/types/db'
 export function ExamsAndCertsPage() {
   const { user, profile } = useAuth()
   const { data: exams = [], isLoading } = usePublishedExams(Boolean(user))
-  const { data: myCerts = [] } = useMyCertificates(user?.id)
+  const { data: rawMyCerts = [] } = useMyCertificates(user?.id)
+  const myCerts = deduplicateStudentCerts(rawMyCerts)
   const { data: attempts = [] } = useMyAttempts(user?.id)
 
   const [activeExam, setActiveExam] = useState<Exam | null>(null)
@@ -171,11 +173,25 @@ export function ExamsAndCertsPage() {
               <p className="text-sm">
                 النتيجة: <strong>{result.score}%</strong> ({result.correct} من {result.total})
               </p>
-              {result.passed && (
-                <Button variant="gold" onClick={() => handleRequestCertificate(activeExam)} loading={requestCert.isPending}>
-                  طلب إصدار الشهادة الآن
-                </Button>
-              )}
+              {result.passed && (() => {
+                const existing = myCerts.find((c) => c.exam_id === activeExam.id && c.status !== 'rejected')
+                if (existing) {
+                  return (
+                    <p className="text-xs font-bold text-emerald-800">
+                      {existing.status === 'issued'
+                        ? 'تم إصدار شهادتك بالفعل ✓ يمكنك تحميلها من قسم شهاداتي أدناه.'
+                        : existing.status === 'pending_review'
+                          ? 'تم إرسال طلب الشهادة وإيصال السداد — قيد مراجعة الإدارة.'
+                          : 'تم تسجيل طلب الشهادة — يمكنك سداد الرسوم من قسم شهاداتي أدناه.'}
+                    </p>
+                  )
+                }
+                return (
+                  <Button variant="gold" onClick={() => handleRequestCertificate(activeExam)} loading={requestCert.isPending}>
+                    طلب إصدار الشهادة الآن
+                  </Button>
+                )
+              })()}
             </div>
           ) : questions.length === 0 ? (
             <p className="text-sm text-navy-500">لم تُضف أسئلة لهذا الاختبار بعد.</p>
@@ -281,15 +297,29 @@ export function ExamsAndCertsPage() {
                       </Button>
                     </div>
                   ) : (
-                    <div className="flex flex-wrap gap-2 border-t border-navy-50 pt-3">
+                    <div className="flex flex-wrap items-center gap-2 border-t border-navy-50 pt-3">
                       <Button size="sm" variant="primary" onClick={() => { setActiveExam(exam); setResult(null); setAnswers({}) }}>
                         بدء الاختبار
                       </Button>
-                      {passedBefore && (
-                        <Button size="sm" variant="gold" onClick={() => handleRequestCertificate(exam)}>
-                          طلب الشهادة
-                        </Button>
-                      )}
+                      {passedBefore && (() => {
+                        const existing = myCerts.find((c) => c.exam_id === exam.id && c.status !== 'rejected')
+                        if (!existing) {
+                          return (
+                            <Button size="sm" variant="gold" loading={requestCert.isPending} onClick={() => handleRequestCertificate(exam)}>
+                              طلب الشهادة
+                            </Button>
+                          )
+                        }
+                        return (
+                          <span className="rounded-lg bg-navy-50 px-2.5 py-1 text-xs font-semibold text-navy-700">
+                            {existing.status === 'issued'
+                              ? 'تم إصدار الشهادة ✓'
+                              : existing.status === 'pending_review'
+                                ? 'الشهادة قيد المراجعة'
+                                : 'بانتظار سداد الرسوم (أدناه)'}
+                          </span>
+                        )
+                      })()}
                     </div>
                   )}
                 </Card>

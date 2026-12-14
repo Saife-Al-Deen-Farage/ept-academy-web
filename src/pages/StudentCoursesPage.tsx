@@ -7,7 +7,7 @@ import { Card } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { useAuth } from '@/features/auth/useAuth'
 import { useMyEnrollments } from '@/features/enrollments/useEnrollments'
-import { useMyCertificates } from '@/features/exams/useExams'
+import { deduplicateStudentCerts, useMyCertificates } from '@/features/exams/useExams'
 import { useMyNotices } from '@/features/notices/useNotices'
 import { formatDateAr, formatEgp, safeUrl } from '@/lib/utils'
 
@@ -15,7 +15,8 @@ export function StudentCoursesPage() {
   const { user, profile } = useAuth()
   const { data: enrollments = [], isLoading } = useMyEnrollments(user?.id)
   const { data: notices = [] } = useMyNotices(Boolean(user))
-  const { data: myCerts = [] } = useMyCertificates(user?.id)
+  const { data: rawMyCerts = [] } = useMyCertificates(user?.id)
+  const myCerts = deduplicateStudentCerts(rawMyCerts)
   const [copied, setCopied] = useState(false)
 
   const refUrl = profile?.referral_code

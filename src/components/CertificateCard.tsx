@@ -35,6 +35,29 @@ export function CertificateCard({
   const [receiptFile, setReceiptFile] = useState<File | null>(null)
   const [payErr, setPayErr] = useState('')
   const [payDone, setPayDone] = useState(false)
+  const [dismissed, setDismissed] = useState(() => {
+    if (typeof window === 'undefined') return false
+    try {
+      const list = JSON.parse(localStorage.getItem('ept_dismissed_certs') || '[]') as string[]
+      return list.includes(cert.id)
+    } catch {
+      return false
+    }
+  })
+
+  function handleDismiss() {
+    setDismissed(true)
+    try {
+      const list = JSON.parse(localStorage.getItem('ept_dismissed_certs') || '[]') as string[]
+      if (!list.includes(cert.id)) {
+        localStorage.setItem('ept_dismissed_certs', JSON.stringify([...list, cert.id]))
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  if (dismissed && cert.status !== 'issued') return null
 
   const verifyUrl = `${window.location.origin}/verify/${cert.cert_code}`
 
@@ -68,7 +91,18 @@ export function CertificateCard({
   if (cert.status === 'pending_fee') {
     return (
       <>
-        <div className="space-y-3 rounded-2xl border-2 border-amber-300 bg-amber-50 p-6 text-amber-950">
+        <div className="relative space-y-3 rounded-2xl border-2 border-amber-300 bg-amber-50 p-6 text-amber-950">
+          {showActions && (
+            <button
+              type="button"
+              aria-label="إغلاق الإشعار"
+              title="إغلاق هذا الإشعار"
+              onClick={handleDismiss}
+              className="absolute top-3 left-3 rounded-lg p-1 text-amber-700 hover:bg-amber-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
           <div className="flex items-center gap-2 font-bold">
             <Lock className="h-5 w-5 text-amber-700" />
             <span>الشهادة محجوبة بسبب وجود رسوم غير مسددة</span>
@@ -186,7 +220,18 @@ export function CertificateCard({
 
   if (cert.status !== 'issued') {
     return (
-      <div className="space-y-1 rounded-2xl border border-navy-200 bg-white p-6">
+      <div className="relative space-y-1 rounded-2xl border border-navy-200 bg-white p-6">
+        {showActions && (
+          <button
+            type="button"
+            aria-label="إغلاق الإشعار"
+            title="إغلاق"
+            onClick={handleDismiss}
+            className="absolute top-3 left-3 rounded-lg p-1 text-navy-400 hover:bg-navy-50 hover:text-navy-700"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
         <p className="font-bold text-navy-900">{cert.title_ar}</p>
         <p className="text-xs text-navy-500">
           الحالة: {cert.status === 'pending_review' ? 'تم رفع الإيصال — قيد مراجعة الإدارة' : 'مرفوضة'}

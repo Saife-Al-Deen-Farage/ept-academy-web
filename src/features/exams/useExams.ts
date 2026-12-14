@@ -73,6 +73,24 @@ export function useSubmitExamAttempt() {
   })
 }
 
+export function deduplicateStudentCerts(certs: Certificate[]): Certificate[] {
+  const rank: Record<CertificateStatus, number> = {
+    issued: 4,
+    pending_review: 3,
+    pending_fee: 2,
+    rejected: 1,
+  }
+  const byKey = new Map<string, Certificate>()
+  for (const c of certs) {
+    const key = c.exam_id ? `exam:${c.exam_id}` : `id:${c.id}`
+    const prev = byKey.get(key)
+    if (!prev || rank[c.status] > rank[prev.status]) {
+      byKey.set(key, c)
+    }
+  }
+  return Array.from(byKey.values())
+}
+
 export function useMyCertificates(studentId: string | undefined) {
   return useQuery({
     queryKey: ['certificates', 'mine', studentId],
@@ -116,6 +134,17 @@ export function useRequestCertificate() {
       holderName: string
       proofFile?: File | null
     }) => {
+      const { data: existing } = await supabase
+        .from('certificates')
+        .select('id')
+        .eq('student_id', params.studentId)
+        .eq('exam_id', params.exam.id)
+        .neq('status', 'rejected')
+        .limit(1)
+      if (existing && existing.length > 0) {
+        throw new Error('لقد طلبت هذه الشهادة بالفعل — يمكنك متابعتها أو سداد رسومها من قسم شهاداتي.')
+      }
+
       let proofPath: string | null = null
       if (params.proofFile) {
         proofPath = await uploadReceipt(params.proofFile, params.studentId)
