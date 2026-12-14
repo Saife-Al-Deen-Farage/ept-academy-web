@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
+import { ChevronDown, ChevronUp, Mail, Palette, Shuffle } from 'lucide-react'
+import { CertificateCard } from '@/components/CertificateCard'
 import { StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -15,6 +17,7 @@ import {
 } from '@/features/exams/questionImportExport'
 import {
   useAllExamsAdmin,
+  useBulkIssueCertificates,
   useCertificatesAdmin,
   useDecideCertificate,
   useDeleteQuestion,
@@ -22,6 +25,7 @@ import {
   useSaveExam,
   useSaveQuestion,
   useSaveQuestionsBulk,
+  useShuffleSavedQuestions,
   useSwapQuestionOrder,
   useUpdateQuestion,
 } from '@/features/exams/useExams'
@@ -38,10 +42,12 @@ export function AdminExamsCertsPage() {
   const saveExam = useSaveExam()
   const saveQuestion = useSaveQuestion()
   const saveQuestionsBulk = useSaveQuestionsBulk()
+  const shuffleSaved = useShuffleSavedQuestions()
   const updateQuestion = useUpdateQuestion()
   const swapQuestionOrder = useSwapQuestionOrder()
   const deleteQuestion = useDeleteQuestion()
   const decideCert = useDecideCertificate()
+  const bulkIssueCerts = useBulkIssueCertificates()
 
   // Exam form
   const [titleAr, setTitleAr] = useState('')
@@ -70,6 +76,8 @@ export function AdminExamsCertsPage() {
   const [bulkFeedback, setBulkFeedback] = useState('')
   const [promptCopied, setPromptCopied] = useState(false)
   const [showAiPrompt, setShowAiPrompt] = useState(false)
+  const [shuffleOnImport, setShuffleOnImport] = useState(false)
+  const [showSavedQuestions, setShowSavedQuestions] = useState(false)
   const [draftQuestions, setDraftQuestions] = useState<ParsedMcqQuestion[]>([])
   const [editingDraftIdx, setEditingDraftIdx] = useState<number | null>(null)
 
@@ -86,9 +94,16 @@ export function AdminExamsCertsPage() {
     setEditingDraftIdx(null)
   }, [parsedBulk.questions])
 
-  // Certificate template colors
-  const [bgColor, setBgColor] = useState('#0B2C71')
-  const [accentColor, setAccentColor] = useState('#F6BC33')
+  // Certificate template colors & bulk selection
+  const [bgColor, setBgColor] = useState(() =>
+    typeof window !== 'undefined' ? localStorage.getItem('ept_cert_bg') || '#0B2C71' : '#0B2C71',
+  )
+  const [accentColor, setAccentColor] = useState(() =>
+    typeof window !== 'undefined' ? localStorage.getItem('ept_cert_accent') || '#F6BC33' : '#F6BC33',
+  )
+  const [designSavedMsg, setDesignSavedMsg] = useState('')
+  const [selectedCertIds, setSelectedCertIds] = useState<string[]>([])
+  const pendingCerts = useMemo(() => certs.filter((c) => c.status !== 'issued'), [certs])
 
   async function handleCreateExam(e: FormEvent) {
     e.preventDefault()
@@ -137,8 +152,15 @@ export function AdminExamsCertsPage() {
     const targetExam = selectedExamId || exams[0]?.id
     if (!targetExam || draftQuestions.length === 0) return
     const baseOrder = (questions[questions.length - 1]?.sort_order ?? questions.length) + 1
+    const items = [...draftQuestions]
+    if (shuffleOnImport) {
+      for (let i = items.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[items[i], items[j]] = [items[j], items[i]]
+      }
+    }
     const count = await saveQuestionsBulk.mutateAsync(
-      draftQuestions.map((q, idx) => ({
+      items.map((q, idx) => ({
         exam_id: targetExam,
         question_ar: q.question_ar.trim(),
         options: q.options.map((o) => o.trim()).filter(Boolean),
@@ -148,7 +170,18 @@ export function AdminExamsCertsPage() {
     )
     setBulkRawText('')
     setDraftQuestions([])
-    setBulkFeedback(`تم اعتماد وإضافة ${count} سؤال MCQ إلى الامتحان بنجاح.`)
+    setBulkFeedback(`تم اعتماد وإضافة ${count} سؤال MCQ إلى الامتحان بنجاح${shuffleOnImport ? ' (بترتيب عشوائي)' : ''}.`)
+  }
+
+  function shuffleDraft() {
+    setDraftQuestions((prev) => {
+      const next = [...prev]
+      for (let i = next.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[next[i], next[j]] = [next[j], next[i]]
+      }
+      return next
+    })
   }
 
   function moveDraft(index: number, direction: -1 | 1) {
@@ -407,15 +440,26 @@ export function AdminExamsCertsPage() {
                     <span className="text-xs font-bold text-navy-900">
                       معاينة الأسئلة الجاهزة للاعتماد ({draftQuestions.length} سؤال) — اضغط على أي اختيار لتحديده كإجابة صحيحة أو عدّل ورتّب:
                     </span>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="gold"
-                      loading={saveQuestionsBulk.isPending}
-                      onClick={handleBulkImport}
-                    >
-                      اعتماد وإضافة {draftQuestions.length} سؤال للامتحان
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Checkbox
+                        label="ترتيب عشوائي عند الإضافة"
+                        checked={shuffleOnImport}
+                        onChange={(e) => setShuffleOnImport(e.target.checked)}
+                      />
+                      <Button type="button" size="sm" variant="outline" onClick={shuffleDraft}>
+                        <Shuffle className="h-3.5 w-3.5" />
+                        خلط الآن
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="gold"
+                        loading={saveQuestionsBulk.isPending}
+                        onClick={handleBulkImport}
+                      >
+                        اعتماد وإضافة {draftQuestions.length} سؤال للامتحان
+                      </Button>
+                    </div>
                   </div>
                   <div className="max-h-96 space-y-2 overflow-y-auto pr-1 text-xs">
                     {draftQuestions.map((pq, i) => (
@@ -560,8 +604,38 @@ export function AdminExamsCertsPage() {
             </form>
           )}
 
-          <div className="space-y-2">
-            {questions.map((q, idx) => (
+          <div className="space-y-2 rounded-xl border border-navy-100 bg-navy-50/40 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setShowSavedQuestions((v) => !v)}
+                className="flex items-center gap-2 text-sm font-bold text-navy-900 hover:text-navy-700"
+              >
+                {showSavedQuestions ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                <span>
+                  {showSavedQuestions ? 'إخفاء' : 'عرض'} أسئلة الامتحان المحفوظة ({questions.length} سؤال)
+                </span>
+              </button>
+              {questions.length > 1 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  loading={shuffleSaved.isPending}
+                  onClick={() => shuffleSaved.mutate(questions)}
+                >
+                  <Shuffle className="h-3.5 w-3.5" />
+                  ترتيب عشوائي للأسئلة
+                </Button>
+              )}
+            </div>
+
+            {showSavedQuestions && (
+              <div className="max-h-[420px] space-y-2 overflow-y-auto pt-2 pr-1">
+                {questions.length === 0 ? (
+                  <p className="text-xs text-navy-500">لا توجد أسئلة مضافة لهذا الاختبار بعد.</p>
+                ) : (
+                  questions.map((q, idx) => (
               <div key={q.id} className="rounded-xl border border-navy-100 p-3 text-sm">
                 {editingSavedId === q.id ? (
                   <div className="space-y-2">
@@ -652,32 +726,177 @@ export function AdminExamsCertsPage() {
                   </div>
                 )}
               </div>
-            ))}
+                  ))
+                )}
+              </div>
+            )}
           </div>
         </Card>
       )}
 
-      {/* Certificates Review & Template Colors */}
+      {/* Certificate Designer & Bulk Approval */}
       {isAdmin && (
-        <section className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-xl font-bold text-navy-900">مراجعة وإصدار الشهادات</h2>
-            <div className="flex items-center gap-3 text-xs">
-              <label className="flex items-center gap-1.5">
+        <section className="space-y-6">
+          <Card className="space-y-4 border-gold-200">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <Palette className="h-5 w-5 text-gold-600" />
+                <div>
+                  <h2 className="text-lg font-bold text-navy-900">محرر تصميم الشهادات</h2>
+                  <p className="text-xs text-navy-600">
+                    صمّم شكل الشهادة الموحد للأكاديمية وشاهد المعاينة المباشرة قبل إصدار الشهادات.
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="gold"
+                onClick={() => {
+                  localStorage.setItem('ept_cert_bg', bgColor)
+                  localStorage.setItem('ept_cert_accent', accentColor)
+                  setDesignSavedMsg('تم حفظ التصميم كقالب افتراضي للشهادات المجانية والمعتمدة ✓')
+                  setTimeout(() => setDesignSavedMsg(''), 3000)
+                }}
+              >
+                حفظ التصميم الافتراضي
+              </Button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4 text-xs">
+              <label className="flex items-center gap-2 rounded-lg border border-navy-100 bg-navy-50/50 px-3 py-2 font-semibold">
                 لون الخلفية
                 <input type="color" value={bgColor} onChange={(e) => setBgColor(e.target.value)} />
               </label>
-              <label className="flex items-center gap-1.5">
-                اللون الذهبي/الإطار
+              <label className="flex items-center gap-2 rounded-lg border border-navy-100 bg-navy-50/50 px-3 py-2 font-semibold">
+                اللون الذهبي / الإطار
                 <input type="color" value={accentColor} onChange={(e) => setAccentColor(e.target.value)} />
               </label>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-navy-500">قوالب جاهزة:</span>
+                {[
+                  { label: 'كحلي ملكي', bg: '#0B2C71', accent: '#F6BC33' },
+                  { label: 'زمردي فاخر', bg: '#064E3B', accent: '#FBBF24' },
+                  { label: 'أسود ذهبي', bg: '#111827', accent: '#F59E0B' },
+                  { label: 'عنابي كلاسيك', bg: '#581C2F', accent: '#FCD34D' },
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => {
+                      setBgColor(preset.bg)
+                      setAccentColor(preset.accent)
+                    }}
+                    className="rounded-lg border border-navy-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-navy-800 hover:bg-navy-50"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
             </div>
+
+            {designSavedMsg && (
+              <p className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">{designSavedMsg}</p>
+            )}
+
+            <CertificateCard
+              showActions={false}
+              cert={{
+                id: 'preview',
+                cert_code: 'EPT-2026-PREVIEW',
+                student_id: 'preview',
+                exam_id: null,
+                title_ar: 'شهادة إتمام دبلومة البرمجة والذكاء الاصطناعي',
+                holder_name: 'اسم الطالب المعتمد',
+                provider_name: 'أكاديمية EPT',
+                external_proof_path: null,
+                fee_egp: 0,
+                fee_paid: true,
+                status: 'issued',
+                rights_text: 'هذه الشهادة صادرة وموثقة من أكاديمية EPT ويمكن التحقق منها عبر رمز QR.',
+                template_bg_color: bgColor,
+                template_accent_color: accentColor,
+                issued_at: new Date().toISOString(),
+                created_at: new Date().toISOString(),
+              }}
+            />
+          </Card>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-bold text-navy-900">مراجعة وإصدار الشهادات</h2>
+              <p className="text-xs text-navy-500">
+                الشهادات المجانية للأكاديمية تصدر تلقائياً فور نجاح الطالب، بينما الشهادات المدفوعة أو الخارجية تظهر هنا للاعتماد.
+              </p>
+            </div>
+            {pendingCerts.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setSelectedCertIds(pendingCerts.map((c) => c.id))}
+                >
+                  تحديد كل المعلقة ({pendingCerts.length})
+                </Button>
+                {selectedCertIds.length > 0 && (
+                  <>
+                    <Button size="sm" variant="outline" onClick={() => setSelectedCertIds([])}>
+                      إلغاء التحديد
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="gold"
+                      loading={bulkIssueCerts.isPending}
+                      onClick={async () => {
+                        await bulkIssueCerts.mutateAsync({ ids: selectedCertIds, bgColor, accentColor })
+                        setSelectedCertIds([])
+                      }}
+                    >
+                      اعتماد المحدد ({selectedCertIds.length})
+                    </Button>
+                  </>
+                )}
+                <Button
+                  size="sm"
+                  variant="primary"
+                  loading={bulkIssueCerts.isPending}
+                  onClick={async () => {
+                    await bulkIssueCerts.mutateAsync({
+                      ids: pendingCerts.map((c) => c.id),
+                      bgColor,
+                      accentColor,
+                    })
+                    setSelectedCertIds([])
+                  }}
+                >
+                  اعتماد جميع المعلقة ({pendingCerts.length})
+                </Button>
+              </div>
+            )}
           </div>
 
           <Table<Certificate>
             data={certs}
             getRowKey={(c) => c.id}
             columns={[
+              {
+                key: 'select',
+                header: 'تحديد',
+                render: (c) =>
+                  c.status !== 'issued' ? (
+                    <input
+                      type="checkbox"
+                      checked={selectedCertIds.includes(c.id)}
+                      onChange={(e) =>
+                        setSelectedCertIds((prev) =>
+                          e.target.checked ? [...prev, c.id] : prev.filter((id) => id !== c.id),
+                        )
+                      }
+                    />
+                  ) : (
+                    '✓'
+                  ),
+              },
               { key: 'holder', header: 'الطالب', render: (c) => c.holder_name },
               { key: 'title', header: 'الشهادة', render: (c) => c.title_ar },
               { key: 'code', header: 'الكود', render: (c) => <span dir="ltr">{c.cert_code}</span> },
@@ -708,7 +927,7 @@ export function AdminExamsCertsPage() {
                 key: 'actions',
                 header: 'الإجراء',
                 render: (c) =>
-                  c.status !== 'issued' && (
+                  c.status !== 'issued' ? (
                     <div className="flex gap-1.5">
                       <Button
                         size="sm"
@@ -732,6 +951,16 @@ export function AdminExamsCertsPage() {
                         رفض
                       </Button>
                     </div>
+                  ) : (
+                    <a
+                      href={`mailto:?subject=${encodeURIComponent(`شهادة معتمدة: ${c.title_ar}`)}&body=${encodeURIComponent(
+                        `مرحباً ${c.holder_name}،\nتم إصدار شهادتك المعتمدة من أكاديمية EPT.\nكود التحقق: ${c.cert_code}\nرابط الشهادة: ${window.location.origin}/verify/${c.cert_code}`,
+                      )}`}
+                      className="inline-flex items-center gap-1 rounded-lg border border-navy-200 px-2.5 py-1 text-xs font-semibold text-navy-800 hover:bg-navy-50"
+                    >
+                      <Mail className="h-3.5 w-3.5" />
+                      إرسال للإيميل
+                    </a>
                   ),
               },
             ]}

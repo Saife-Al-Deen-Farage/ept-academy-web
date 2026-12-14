@@ -1,5 +1,5 @@
 import { QRCodeSVG } from 'qrcode.react'
-import { Award, Download, ExternalLink, Lock, Share2 } from 'lucide-react'
+import { Award, Download, ExternalLink, Lock, Mail, Share2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { formatDateAr, formatEgp } from '@/lib/utils'
 import type { Certificate } from '@/types/db'
@@ -50,6 +50,11 @@ export function CertificateCard({
   const facebookUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(verifyUrl)}`
   const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(
     `حصلت على شهادة "${cert.title_ar}" من أكاديمية EPT! يمكنك التحقق منها عبر الرابط:\n${verifyUrl}`
+  )}`
+  const emailUrl = `mailto:?subject=${encodeURIComponent(
+    `شهادة معتمدة من أكاديمية EPT: ${cert.title_ar}`
+  )}&body=${encodeURIComponent(
+    `مرحباً ${cert.holder_name}،\n\nتهانينا! تم إصدار شهادتك المعتمدة من أكاديمية EPT:\nالشهادة: ${cert.title_ar}\nكود التحقق: ${cert.cert_code}\n\nيمكنك عرض الشهادة وتحميلها PDF أو التحقق منها عبر الرابط التالي:\n${verifyUrl}`
   )}`
 
   return (
@@ -122,6 +127,13 @@ export function CertificateCard({
           >
             <Share2 className="h-3.5 w-3.5" />
             مشاركة فيسبوك
+          </a>
+          <a
+            href={emailUrl}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-navy-800 px-3 text-xs font-semibold text-white hover:bg-navy-700"
+          >
+            <Mail className="h-3.5 w-3.5" />
+            إرسال للإيميل
           </a>
         </div>
       )}

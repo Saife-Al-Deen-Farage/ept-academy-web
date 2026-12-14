@@ -120,6 +120,9 @@ export function useRequestCertificate() {
         proofPath = await uploadReceipt(params.proofFile, params.studentId)
       }
       const needsFee = params.exam.certificate_fee_egp > 0
+      const autoIssue = !needsFee && !params.exam.external_provider
+      const savedBg = typeof window !== 'undefined' ? localStorage.getItem('ept_cert_bg') || '#0B2C71' : '#0B2C71'
+      const savedAccent = typeof window !== 'undefined' ? localStorage.getItem('ept_cert_accent') || '#F6BC33' : '#F6BC33'
       const { error } = await supabase.from('certificates').insert({
         student_id: params.studentId,
         exam_id: params.exam.id,
@@ -129,7 +132,10 @@ export function useRequestCertificate() {
         external_proof_path: proofPath,
         fee_egp: params.exam.certificate_fee_egp,
         fee_paid: !needsFee,
-        status: needsFee ? 'pending_fee' : 'pending_review',
+        status: autoIssue ? 'issued' : needsFee ? 'pending_fee' : 'pending_review',
+        issued_at: autoIssue ? new Date().toISOString() : null,
+        template_bg_color: savedBg,
+        template_accent_color: savedAccent,
         rights_text: params.exam.certificate_rights_ar,
       })
       if (error) throw error
@@ -243,6 +249,26 @@ export function useDeleteQuestion() {
   })
 }
 
+export function useShuffleSavedQuestions() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (questions: ExamQuestion[]) => {
+      if (questions.length < 2) return
+      const orders = questions.map((_, i) => i + 1)
+      for (let i = orders.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[orders[i], orders[j]] = [orders[j], orders[i]]
+      }
+      await Promise.all(
+        questions.map((q, idx) =>
+          supabase.from('exam_questions').update({ sort_order: orders[idx] }).eq('id', q.id),
+        ),
+      )
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['exam-questions'] }),
+  })
+}
+
 export function useCertificatesAdmin() {
   return useQuery({
     queryKey: ['certificates', 'admin'],
@@ -278,6 +304,28 @@ export function useDecideCertificate() {
         })
         .eq('id', params.id)
       if (error) throw error
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['certificates'] }),
+  })
+}
+
+export function useBulkIssueCertificates() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (params: { ids: string[]; bgColor?: string; accentColor?: string }) => {
+      if (params.ids.length === 0) return 0
+      const { error } = await supabase
+        .from('certificates')
+        .update({
+          status: 'issued',
+          fee_paid: true,
+          ...(params.bgColor ? { template_bg_color: params.bgColor } : {}),
+          ...(params.accentColor ? { template_accent_color: params.accentColor } : {}),
+          issued_at: new Date().toISOString(),
+        })
+        .in('id', params.ids)
+      if (error) throw error
+      return params.ids.length
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['certificates'] }),
   })

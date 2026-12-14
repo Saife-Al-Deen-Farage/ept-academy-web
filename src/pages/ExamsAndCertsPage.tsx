@@ -74,7 +74,12 @@ export function ExamsAndCertsPage() {
         proofFile: file ?? null,
       })
       setProofFile(null)
-      setMsg('تم تسجيل طلب الشهادة بنجاح! يمكنك متابعة حالتها أسفل الصفحة.')
+      const isInstantFree = exam.certificate_fee_egp <= 0 && !exam.external_provider
+      setMsg(
+        isInstantFree
+          ? 'تم إصدار شهادتك المجانية فوراً! يمكنك تحميلها PDF أو مشاركتها الآن من قسم شهاداتي أدناه.'
+          : 'تم تسجيل طلب الشهادة بنجاح! يمكنك متابعة حالتها أسفل الصفحة.',
+      )
     } catch (e) {
       setErr(getErrorMessage(e, 'تعذر طلب الشهادة'))
     }
