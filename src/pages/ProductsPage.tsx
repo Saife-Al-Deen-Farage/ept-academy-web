@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { CheckCircle2, Mail, ShoppingBag } from 'lucide-react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { CheckCircle2, Mail, ShoppingBag, X } from 'lucide-react'
 import { PromoCodeBox } from '@/components/PromoCodeBox'
 import { Pill } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -39,6 +40,7 @@ export function ProductsPage() {
   const [discountEgp, setDiscountEgp] = useState(0)
   const [error, setError] = useState('')
   const [submittedEmail, setSubmittedEmail] = useState('')
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({})
 
   useEffect(() => {
     if (profile) {
@@ -59,6 +61,15 @@ export function ProductsPage() {
       setError('')
     }
   }, [selectedProduct])
+
+  useEffect(() => {
+    if (!selectedProduct) return
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') setSearchParams({})
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [selectedProduct, setSearchParams])
 
   async function handleOrder(e: FormEvent) {
     e.preventDefault()
@@ -128,7 +139,26 @@ export function ProductsPage() {
                     <h2 className="text-base font-bold text-navy-950">{product.title_ar}</h2>
                     {pct && <Pill tone="gold">خصم {pct}%</Pill>}
                   </div>
-                  <p className="text-sm text-navy-600">{product.description_ar}</p>
+                  <div className="space-y-1.5">
+                    <p
+                      className={`text-sm leading-relaxed text-navy-600 whitespace-pre-line ${
+                        expandedIds[product.id] ? '' : 'line-clamp-3'
+                      }`}
+                    >
+                      {product.description_ar}
+                    </p>
+                    {(product.description_ar?.length ?? 0) > 110 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedIds((prev) => ({ ...prev, [product.id]: !prev[product.id] }))
+                        }
+                        className="text-xs font-bold text-navy-700 underline-offset-4 hover:text-navy-950 hover:underline"
+                      >
+                        {expandedIds[product.id] ? 'إخفاء التفاصيل' : 'قراءة المزيد من التفاصيل'}
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <div className="flex items-center justify-between border-t border-navy-50 pt-3">
                   <div className="flex items-center gap-2">
@@ -154,128 +184,164 @@ export function ProductsPage() {
         </div>
       )}
 
-      {selectedProduct && (
-        <Card className="mx-auto max-w-2xl space-y-5 border-gold-300">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 className="text-xl font-bold text-navy-900">طلب شراء: {selectedProduct.title_ar}</h2>
-              {selectedProduct.delivery_note_ar && (
-                <p className="mt-1 text-xs text-navy-600">{selectedProduct.delivery_note_ar}</p>
-              )}
-            </div>
-            <Button variant="ghost" size="sm" onClick={() => setSearchParams({})}>
-              إغلاق
-            </Button>
-          </div>
-
-          {submittedEmail ? (
-            <div className="space-y-3 rounded-2xl bg-emerald-50 p-5 text-emerald-900">
-              <div className="flex items-center gap-2 font-bold">
-                <CheckCircle2 className="h-5 w-5" />
-                <span>تم استلام طلبك بنجاح!</span>
-              </div>
-              <p className="flex items-center gap-2 text-sm">
-                <Mail className="h-4 w-4 shrink-0" />
-                <span>
-                  تابع بريدك الإلكتروني (<strong dir="ltr">{submittedEmail}</strong>)، سيصلك التفعيل أو الدعوة فور
-                  مراجعة الإيصال واعتماده من الإدارة.
-                </span>
-              </p>
-            </div>
-          ) : (
-            <>
-              <div className="rounded-xl bg-navy-50 p-4 text-xs text-navy-800 space-y-1">
-                <p className="font-bold text-navy-900 mb-1">بيانات التحويل:</p>
-                {bank?.vodafone_cash && <p>فودافون كاش: <strong dir="ltr">{bank.vodafone_cash}</strong></p>}
-                {bank?.instapay && <p>إنستاباي: <strong dir="ltr">{bank.instapay}</strong></p>}
-                {bank?.bank_name && <p>البنك: {bank.bank_name} — {bank.account_number}</p>}
-              </div>
-
-              <form onSubmit={handleOrder} className="space-y-4">
-                <PromoCodeBox
-                  basePrice={selectedProduct.price_egp}
-                  target="product"
-                  applied={appliedPromo}
-                  onApply={(promo, disc) => {
-                    setAppliedPromo(promo)
-                    setDiscountEgp(disc)
-                    setAmountEgp(String(Math.max(0, selectedProduct.price_egp - disc)))
-                  }}
-                />
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Input
-                    label="الاسم"
-                    required
-                    value={buyerName}
-                    onChange={(e) => setBuyerName(e.target.value)}
-                  />
-                  <Input
-                    label="البريد الإلكتروني (الذي سيصلك عليه التفعيل)"
-                    type="email"
-                    required
-                    value={buyerEmail}
-                    onChange={(e) => setBuyerEmail(e.target.value)}
-                    dir="ltr"
-                  />
-                  <Input
-                    label="رقم الهاتف"
-                    type="tel"
-                    value={buyerPhone}
-                    onChange={(e) => setBuyerPhone(e.target.value)}
-                    dir="ltr"
-                  />
-                  <Input
-                    label="المبلغ المدفوع (ج.م)"
-                    type="number"
-                    min="1"
-                    step="0.01"
-                    required
-                    value={amountEgp}
-                    onChange={(e) => setAmountEgp(e.target.value)}
-                    dir="ltr"
-                  />
-                  <Select
-                    label="طريقة الدفع"
-                    value={method}
-                    onChange={(e) => setMethod(e.target.value as PaymentMethod)}
-                    options={Object.entries(paymentMethodLabels).map(([value, label]) => ({ value, label }))}
-                  />
-                  <Input
-                    label="الرقم المحول منه"
-                    value={senderNumber}
-                    onChange={(e) => setSenderNumber(e.target.value)}
-                    dir="ltr"
-                  />
+      <AnimatePresence>
+        {selectedProduct && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setSearchParams({})}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/60 p-4 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 12 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              onClick={(e) => e.stopPropagation()}
+              className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl shadow-2xl"
+            >
+              <Card className="space-y-5 border-gold-300 bg-white">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-xl font-bold text-navy-900">طلب شراء: {selectedProduct.title_ar}</h2>
+                    {selectedProduct.delivery_note_ar && (
+                      <p className="mt-1 text-xs text-navy-600">{selectedProduct.delivery_note_ar}</p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="إغلاق"
+                    onClick={() => setSearchParams({})}
+                    className="rounded-xl p-1.5 text-navy-500 transition hover:bg-navy-50 hover:text-navy-900"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
                 </div>
 
-                <Input
-                  label="تاريخ ووقت التحويل"
-                  type="datetime-local"
-                  value={transferredAt}
-                  onChange={(e) => setTransferredAt(e.target.value)}
-                  dir="ltr"
-                />
+                {submittedEmail ? (
+                  <div className="space-y-3 rounded-2xl bg-emerald-50 p-5 text-emerald-900">
+                    <div className="flex items-center gap-2 font-bold">
+                      <CheckCircle2 className="h-5 w-5" />
+                      <span>تم استلام طلبك بنجاح!</span>
+                    </div>
+                    <p className="flex items-center gap-2 text-sm">
+                      <Mail className="h-4 w-4 shrink-0" />
+                      <span>
+                        تابع بريدك الإلكتروني (<strong dir="ltr">{submittedEmail}</strong>)، سيصلك التفعيل أو الدعوة فور
+                        مراجعة الإيصال واعتماده من الإدارة.
+                      </span>
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="space-y-1 rounded-xl bg-navy-50 p-4 text-xs text-navy-800">
+                      <p className="mb-1 font-bold text-navy-900">بيانات التحويل:</p>
+                      {bank?.vodafone_cash && (
+                        <p>
+                          فودافون كاش: <strong dir="ltr">{bank.vodafone_cash}</strong>
+                        </p>
+                      )}
+                      {bank?.instapay && (
+                        <p>
+                          إنستاباي: <strong dir="ltr">{bank.instapay}</strong>
+                        </p>
+                      )}
+                      {bank?.bank_name && (
+                        <p>
+                          البنك: {bank.bank_name} — {bank.account_number}
+                        </p>
+                      )}
+                    </div>
 
-                <FileInput
-                  label="صورة إيصال التحويل"
-                  required
-                  accept="image/*,application/pdf"
-                  file={receiptFile}
-                  onChange={setReceiptFile}
-                />
+                    <form onSubmit={handleOrder} className="space-y-4">
+                      <PromoCodeBox
+                        basePrice={selectedProduct.price_egp}
+                        target="product"
+                        applied={appliedPromo}
+                        onApply={(promo, disc) => {
+                          setAppliedPromo(promo)
+                          setDiscountEgp(disc)
+                          setAmountEgp(String(Math.max(0, selectedProduct.price_egp - disc)))
+                        }}
+                      />
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <Input
+                          label="الاسم"
+                          required
+                          value={buyerName}
+                          onChange={(e) => setBuyerName(e.target.value)}
+                        />
+                        <Input
+                          label="البريد الإلكتروني (الذي سيصلك عليه التفعيل)"
+                          type="email"
+                          required
+                          value={buyerEmail}
+                          onChange={(e) => setBuyerEmail(e.target.value)}
+                          dir="ltr"
+                        />
+                        <Input
+                          label="رقم الهاتف"
+                          type="tel"
+                          value={buyerPhone}
+                          onChange={(e) => setBuyerPhone(e.target.value)}
+                          dir="ltr"
+                        />
+                        <Input
+                          label="المبلغ المدفوع (ج.م)"
+                          type="number"
+                          min="1"
+                          step="0.01"
+                          required
+                          value={amountEgp}
+                          onChange={(e) => setAmountEgp(e.target.value)}
+                          dir="ltr"
+                        />
+                        <Select
+                          label="طريقة الدفع"
+                          value={method}
+                          onChange={(e) => setMethod(e.target.value as PaymentMethod)}
+                          options={Object.entries(paymentMethodLabels).map(([value, label]) => ({ value, label }))}
+                        />
+                        <Input
+                          label="الرقم المحول منه"
+                          value={senderNumber}
+                          onChange={(e) => setSenderNumber(e.target.value)}
+                          dir="ltr"
+                        />
+                      </div>
 
-                <Textarea label="ملاحظة (اختياري)" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+                      <Input
+                        label="تاريخ ووقت التحويل"
+                        type="datetime-local"
+                        value={transferredAt}
+                        onChange={(e) => setTransferredAt(e.target.value)}
+                        dir="ltr"
+                      />
 
-                {error && <p className="text-sm text-rose-600">{error}</p>}
+                      <FileInput
+                        label="صورة إيصال التحويل"
+                        required
+                        accept="image/*,application/pdf"
+                        file={receiptFile}
+                        onChange={setReceiptFile}
+                      />
 
-                <Button type="submit" variant="gold" size="lg" className="w-full" loading={placeOrder.isPending}>
-                  إرسال طلب الشراء والإيصال
-                </Button>
-              </form>
-            </>
-          )}
-        </Card>
-      )}
+                      <Textarea label="ملاحظة (اختياري)" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+
+                      {error && <p className="text-sm text-rose-600">{error}</p>}
+
+                      <Button type="submit" variant="gold" size="lg" className="w-full" loading={placeOrder.isPending}>
+                        إرسال طلب الشراء والإيصال
+                      </Button>
+                    </form>
+                  </>
+                )}
+              </Card>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }
