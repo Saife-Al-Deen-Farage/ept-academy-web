@@ -58,7 +58,7 @@ CREATE OR REPLACE FUNCTION public.submit_certificate_fee_payment(
   p_amount_egp numeric,
   p_method text,
   p_sender_number text,
-  p_transferred_at timestamptz,
+  p_transferred_at timestamptz DEFAULT NULL,
   p_receipt_path text,
   p_note text DEFAULT ''
 )

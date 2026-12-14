@@ -1460,7 +1460,7 @@ export interface Database {
           p_amount_egp: number
           p_method: PaymentMethod
           p_sender_number: string
-          p_transferred_at?: string
+          p_transferred_at?: string | null
           p_receipt_path: string
           p_note?: string
         }

@@ -290,7 +290,7 @@ export function useSubmitCertificateFeePayment() {
         p_amount_egp: params.amountEgp,
         p_method: params.method,
         p_sender_number: params.senderNumber,
-        p_transferred_at: params.transferredAt ?? undefined,
+        p_transferred_at: params.transferredAt ?? null,
         p_receipt_path: receiptPath,
         p_note: params.note ?? '',
       })
