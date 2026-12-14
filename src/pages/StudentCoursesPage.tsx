@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import { Bell, Copy, Gift, MessageCircle } from 'lucide-react'
+import { Award, Bell, Copy, Gift, MessageCircle } from 'lucide-react'
+import { CertificateCard } from '@/components/CertificateCard'
 import { Pill, StatusBadge } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { useAuth } from '@/features/auth/useAuth'
 import { useMyEnrollments } from '@/features/enrollments/useEnrollments'
+import { useMyCertificates } from '@/features/exams/useExams'
 import { useMyNotices } from '@/features/notices/useNotices'
 import { formatDateAr, formatEgp, safeUrl } from '@/lib/utils'
 
@@ -13,6 +15,7 @@ export function StudentCoursesPage() {
   const { user, profile } = useAuth()
   const { data: enrollments = [], isLoading } = useMyEnrollments(user?.id)
   const { data: notices = [] } = useMyNotices(Boolean(user))
+  const { data: myCerts = [] } = useMyCertificates(user?.id)
   const [copied, setCopied] = useState(false)
 
   const refUrl = profile?.referral_code
@@ -86,6 +89,26 @@ export function StudentCoursesPage() {
                 </Card>
               )
             })}
+          </div>
+        </section>
+      )}
+
+      {/* Student Certificates & Pending Fees */}
+      {myCerts.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Award className="h-4 w-4 text-gold-600" />
+              <h2 className="text-base font-bold text-navy-900">شهاداتي ورسوم الشهادات ({myCerts.length})</h2>
+            </div>
+            <ButtonLink to="/certificates" size="sm" variant="outline">
+              صفحة الامتحانات والشهادات
+            </ButtonLink>
+          </div>
+          <div className="space-y-4">
+            {myCerts.map((cert) => (
+              <CertificateCard key={cert.id} cert={cert} />
+            ))}
           </div>
         </section>
       )}

@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
-import { uploadReceipt } from '@/lib/storage'
-import type { Certificate, CertificateStatus, Exam, ExamAttempt, ExamQuestion, TableInsert } from '@/types/db'
+import { uploadPublicMedia, uploadReceipt } from '@/lib/storage'
+import type { Certificate, CertificateStatus, CertificateTemplate, Exam, ExamAttempt, ExamQuestion, PaymentMethod, TableInsert } from '@/types/db'
+import type { CertificateLayoutConfig } from './certificateTemplates'
 
 export function usePublishedExams(enabled: boolean) {
   return useQuery({
@@ -136,6 +137,7 @@ export function useRequestCertificate() {
         issued_at: autoIssue ? new Date().toISOString() : null,
         template_bg_color: savedBg,
         template_accent_color: savedAccent,
+        template_id: params.exam.template_id ?? null,
         rights_text: params.exam.certificate_rights_ar,
       })
       if (error) throw error
@@ -269,6 +271,103 @@ export function useShuffleSavedQuestions() {
   })
 }
 
+export function useSubmitCertificateFeePayment() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (params: {
+      certificateId: string
+      studentId: string
+      amountEgp: number
+      method: PaymentMethod
+      senderNumber: string
+      transferredAt: string | null
+      receiptFile: File
+      note?: string
+    }) => {
+      const receiptPath = await uploadReceipt(params.receiptFile, params.studentId)
+      const { error } = await supabase.rpc('submit_certificate_fee_payment', {
+        p_certificate_id: params.certificateId,
+        p_amount_egp: params.amountEgp,
+        p_method: params.method,
+        p_sender_number: params.senderNumber,
+        p_transferred_at: params.transferredAt ?? undefined,
+        p_receipt_path: receiptPath,
+        p_note: params.note ?? '',
+      })
+      if (error) throw error
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['certificates'] })
+      queryClient.invalidateQueries({ queryKey: ['payments'] })
+    },
+  })
+}
+
+export function useCertificateTemplates() {
+  return useQuery({
+    queryKey: ['certificate-templates'],
+    queryFn: async (): Promise<CertificateTemplate[]> => {
+      const { data, error } = await supabase
+        .from('certificate_templates')
+        .select('*')
+        .order('created_at', { ascending: false })
+      if (error) throw error
+      return data
+    },
+  })
+}
+
+export function useSaveCertificateTemplate() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (params: {
+      id?: string
+      nameAr: string
+      bgImageFile?: File | null
+      existingBgImagePath?: string | null
+      bgColor: string
+      accentColor: string
+      layout: CertificateLayoutConfig
+      isDefault?: boolean
+    }) => {
+      let bgImagePath = params.existingBgImagePath ?? null
+      if (params.bgImageFile) {
+        bgImagePath = await uploadPublicMedia(params.bgImageFile, 'cert-templates')
+      }
+      if (params.isDefault) {
+        await supabase.from('certificate_templates').update({ is_default: false }).neq('id', params.id ?? '')
+      }
+      const payload = {
+        name_ar: params.nameAr.trim(),
+        bg_image_path: bgImagePath,
+        bg_color: params.bgColor,
+        accent_color: params.accentColor,
+        layout: params.layout as unknown as Record<string, unknown>,
+        is_default: Boolean(params.isDefault),
+      }
+      if (params.id) {
+        const { error } = await supabase.from('certificate_templates').update(payload).eq('id', params.id)
+        if (error) throw error
+        return
+      }
+      const { error } = await supabase.from('certificate_templates').insert(payload)
+      if (error) throw error
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['certificate-templates'] }),
+  })
+}
+
+export function useDeleteCertificateTemplate() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from('certificate_templates').delete().eq('id', id)
+      if (error) throw error
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['certificate-templates'] }),
+  })
+}
+
 export function useCertificatesAdmin() {
   return useQuery({
     queryKey: ['certificates', 'admin'],
@@ -292,6 +391,7 @@ export function useDecideCertificate() {
       feePaid?: boolean
       bgColor?: string
       accentColor?: string
+      templateId?: string | null
     }) => {
       const { error } = await supabase
         .from('certificates')
@@ -300,6 +400,7 @@ export function useDecideCertificate() {
           ...(params.feePaid !== undefined ? { fee_paid: params.feePaid } : {}),
           ...(params.bgColor ? { template_bg_color: params.bgColor } : {}),
           ...(params.accentColor ? { template_accent_color: params.accentColor } : {}),
+          ...(params.templateId !== undefined ? { template_id: params.templateId } : {}),
           issued_at: params.status === 'issued' ? new Date().toISOString() : null,
         })
         .eq('id', params.id)
@@ -312,7 +413,7 @@ export function useDecideCertificate() {
 export function useBulkIssueCertificates() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (params: { ids: string[]; bgColor?: string; accentColor?: string }) => {
+    mutationFn: async (params: { ids: string[]; bgColor?: string; accentColor?: string; templateId?: string | null }) => {
       if (params.ids.length === 0) return 0
       const { error } = await supabase
         .from('certificates')
@@ -321,6 +422,7 @@ export function useBulkIssueCertificates() {
           fee_paid: true,
           ...(params.bgColor ? { template_bg_color: params.bgColor } : {}),
           ...(params.accentColor ? { template_accent_color: params.accentColor } : {}),
+          ...(params.templateId !== undefined ? { template_id: params.templateId } : {}),
           issued_at: new Date().toISOString(),
         })
         .in('id', params.ids)

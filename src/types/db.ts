@@ -7,7 +7,7 @@ export type DepartmentSlug = 'english' | 'technology'
 export type EnrollmentStatus = 'pending' | 'approved' | 'rejected' | 'cancelled'
 export type PaymentMethod = 'bank_transfer' | 'cash' | 'vodafone_cash' | 'instapay'
 export type PaymentStatus = 'pending' | 'approved' | 'rejected'
-export type PaymentPurpose = 'course' | 'scholarship'
+export type PaymentPurpose = 'course' | 'scholarship' | 'certificate'
 export type Occupation = 'school_student' | 'university_student' | 'teacher' | 'graduate' | 'other'
 export type EducationStage = 'primary' | 'preparatory' | 'secondary'
 export type ScholarshipEnrollmentStatus =
@@ -267,6 +267,7 @@ export interface Database {
           note: string | null
           purpose: PaymentPurpose
           scholarship_enrollment_id: string | null
+          certificate_id: string | null
           installment_number: number | null
           sender_number: string
           transferred_at: string | null
@@ -288,6 +289,7 @@ export interface Database {
           note?: string | null
           purpose?: PaymentPurpose
           scholarship_enrollment_id?: string | null
+          certificate_id?: string | null
           installment_number?: number | null
           sender_number?: string
           transferred_at?: string | null
@@ -309,6 +311,7 @@ export interface Database {
           note?: string | null
           purpose?: PaymentPurpose
           scholarship_enrollment_id?: string | null
+          certificate_id?: string | null
           installment_number?: number | null
           sender_number?: string
           transferred_at?: string | null
@@ -945,6 +948,7 @@ export interface Database {
           passing_score: number
           points_reward: number
           duration_minutes: number
+          template_id: string | null
           is_published: boolean
           created_by: string | null
           created_at: string
@@ -964,6 +968,7 @@ export interface Database {
           passing_score?: number
           points_reward?: number
           duration_minutes?: number
+          template_id?: string | null
           is_published?: boolean
           created_by?: string | null
           created_at?: string
@@ -983,6 +988,7 @@ export interface Database {
           passing_score?: number
           points_reward?: number
           duration_minutes?: number
+          template_id?: string | null
           is_published?: boolean
           created_by?: string | null
           created_at?: string
@@ -1059,6 +1065,7 @@ export interface Database {
           rights_text: string
           template_bg_color: string
           template_accent_color: string
+          template_id: string | null
           issued_at: string | null
           created_at: string
         }
@@ -1077,6 +1084,7 @@ export interface Database {
           rights_text?: string
           template_bg_color?: string
           template_accent_color?: string
+          template_id?: string | null
           issued_at?: string | null
           created_at?: string
         }
@@ -1095,7 +1103,41 @@ export interface Database {
           rights_text?: string
           template_bg_color?: string
           template_accent_color?: string
+          template_id?: string | null
           issued_at?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      certificate_templates: {
+        Row: {
+          id: string
+          name_ar: string
+          bg_image_path: string | null
+          bg_color: string
+          accent_color: string
+          layout: Record<string, unknown>
+          is_default: boolean
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          name_ar: string
+          bg_image_path?: string | null
+          bg_color?: string
+          accent_color?: string
+          layout?: Record<string, unknown>
+          is_default?: boolean
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          name_ar?: string
+          bg_image_path?: string | null
+          bg_color?: string
+          accent_color?: string
+          layout?: Record<string, unknown>
+          is_default?: boolean
           created_at?: string
         }
         Relationships: []
@@ -1412,6 +1454,18 @@ export interface Database {
         Args: { p_student: string; p_points: number; p_reason: string; p_ref_key?: string | null }
         Returns: undefined
       }
+      submit_certificate_fee_payment: {
+        Args: {
+          p_certificate_id: string
+          p_amount_egp: number
+          p_method: PaymentMethod
+          p_sender_number: string
+          p_transferred_at?: string
+          p_receipt_path: string
+          p_note?: string
+        }
+        Returns: string
+      }
     }
     Enums: Record<string, never>
     CompositeTypes: Record<string, never>
@@ -1446,6 +1500,7 @@ export type Exam = TableRow<'exams'>
 export type ExamQuestion = TableRow<'exam_questions'>
 export type ExamAttempt = TableRow<'exam_attempts'>
 export type Certificate = TableRow<'certificates'>
+export type CertificateTemplate = TableRow<'certificate_templates'>
 export type InstructorApplication = TableRow<'instructor_applications'>
 export type LiveRoom = TableRow<'live_rooms'>
 export type RoomRegistration = TableRow<'room_registrations'>

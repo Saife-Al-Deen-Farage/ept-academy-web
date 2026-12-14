@@ -4,10 +4,15 @@ import { CertificateCard } from '@/components/CertificateCard'
 import { StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
-import { Checkbox, Input, Select, Textarea } from '@/components/ui/Input'
+import { Checkbox, FileInput, Input, Select, Textarea } from '@/components/ui/Input'
 import { Table } from '@/components/ui/Table'
 import { useAuth } from '@/features/auth/useAuth'
 import { useCourses } from '@/features/courses/useCourses'
+import {
+  DEFAULT_CERT_LAYOUT,
+  parseCertLayout,
+  type CertificateLayoutConfig,
+} from '@/features/exams/certificateTemplates'
 import {
   AI_MCQ_PROMPT,
   formatQuestionsForExport,
@@ -19,9 +24,12 @@ import {
   useAllExamsAdmin,
   useBulkIssueCertificates,
   useCertificatesAdmin,
+  useCertificateTemplates,
   useDecideCertificate,
+  useDeleteCertificateTemplate,
   useDeleteQuestion,
   useExamQuestions,
+  useSaveCertificateTemplate,
   useSaveExam,
   useSaveQuestion,
   useSaveQuestionsBulk,
@@ -38,6 +46,7 @@ export function AdminExamsCertsPage() {
   const { data: exams = [] } = useAllExamsAdmin()
   const { data: courses = [] } = useCourses(true)
   const { data: certs = [] } = useCertificatesAdmin()
+  const { data: templates = [] } = useCertificateTemplates()
 
   const saveExam = useSaveExam()
   const saveQuestion = useSaveQuestion()
@@ -48,6 +57,8 @@ export function AdminExamsCertsPage() {
   const deleteQuestion = useDeleteQuestion()
   const decideCert = useDecideCertificate()
   const bulkIssueCerts = useBulkIssueCertificates()
+  const saveTemplate = useSaveCertificateTemplate()
+  const deleteTemplate = useDeleteCertificateTemplate()
 
   // Exam form
   const [titleAr, setTitleAr] = useState('')
@@ -61,19 +72,22 @@ export function AdminExamsCertsPage() {
   const [passingScore, setPassingScore] = useState('60')
   const [pointsReward, setPointsReward] = useState('30')
   const [durationMinutes, setDurationMinutes] = useState('0')
+  const [examTemplateId, setExamTemplateId] = useState('')
   const [isPublished, setIsPublished] = useState(true)
 
   // Question form
   const [selectedExamId, setSelectedExamId] = useState('')
   const currentExam = exams.find((ex) => ex.id === (selectedExamId || exams[0]?.id))
   const [editDurationMinutes, setEditDurationMinutes] = useState('0')
+  const [editExamTemplateId, setEditExamTemplateId] = useState('')
   const [durationSavedMsg, setDurationSavedMsg] = useState('')
   const { data: questions = [] } = useExamQuestions(selectedExamId || exams[0]?.id)
 
   useEffect(() => {
     setEditDurationMinutes(String(currentExam?.duration_minutes ?? 0))
+    setEditExamTemplateId(currentExam?.template_id ?? '')
     setDurationSavedMsg('')
-  }, [currentExam?.id, currentExam?.duration_minutes])
+  }, [currentExam?.id, currentExam?.duration_minutes, currentExam?.template_id])
   const [qText, setQText] = useState('')
   const [opt0, setOpt0] = useState('')
   const [opt1, setOpt1] = useState('')
@@ -103,7 +117,13 @@ export function AdminExamsCertsPage() {
     setEditingDraftIdx(null)
   }, [parsedBulk.questions])
 
-  // Certificate template colors & bulk selection
+  // Certificate template designer & bulk selection
+  const [editingTemplateId, setEditingTemplateId] = useState<string>('')
+  const [tplName, setTplName] = useState('التصميم الافتراضي للأكاديمية')
+  const [tplBgFile, setTplBgFile] = useState<File | null>(null)
+  const [tplExistingBgPath, setTplExistingBgPath] = useState<string | null>(null)
+  const [tplLayout, setTplLayout] = useState<CertificateLayoutConfig>(DEFAULT_CERT_LAYOUT)
+  const [tplIsDefault, setTplIsDefault] = useState(true)
   const [bgColor, setBgColor] = useState(() =>
     typeof window !== 'undefined' ? localStorage.getItem('ept_cert_bg') || '#0B2C71' : '#0B2C71',
   )
@@ -113,6 +133,28 @@ export function AdminExamsCertsPage() {
   const [designSavedMsg, setDesignSavedMsg] = useState('')
   const [selectedCertIds, setSelectedCertIds] = useState<string[]>([])
   const pendingCerts = useMemo(() => certs.filter((c) => c.status !== 'issued'), [certs])
+
+  const previewBgDataUrl = useMemo(() => (tplBgFile ? URL.createObjectURL(tplBgFile) : null), [tplBgFile])
+
+  function loadTemplateIntoEditor(id: string) {
+    setEditingTemplateId(id)
+    setTplBgFile(null)
+    if (!id) {
+      setTplName('تصميم شهادة جديد')
+      setTplExistingBgPath(null)
+      setTplLayout(DEFAULT_CERT_LAYOUT)
+      setTplIsDefault(templates.length === 0)
+      return
+    }
+    const found = templates.find((t) => t.id === id)
+    if (!found) return
+    setTplName(found.name_ar)
+    setTplExistingBgPath(found.bg_image_path)
+    setBgColor(found.bg_color)
+    setAccentColor(found.accent_color)
+    setTplLayout(parseCertLayout(found.layout))
+    setTplIsDefault(found.is_default)
+  }
 
   async function handleCreateExam(e: FormEvent) {
     e.preventDefault()
@@ -128,6 +170,7 @@ export function AdminExamsCertsPage() {
       passing_score: Number(passingScore) || 60,
       points_reward: Number(pointsReward) || 30,
       duration_minutes: Math.max(0, Number(durationMinutes) || 0),
+      template_id: examTemplateId || null,
       is_published: isPublished,
       created_by: user?.id ?? null,
     })
@@ -137,6 +180,7 @@ export function AdminExamsCertsPage() {
     setExtProvider('')
     setExtUrl('')
     setDurationMinutes('0')
+    setExamTemplateId('')
   }
 
   async function handleAddQuestion(e: FormEvent) {
@@ -307,6 +351,15 @@ export function AdminExamsCertsPage() {
               onChange={(e) => setDurationMinutes(e.target.value)}
               dir="ltr"
             />
+            {isAdmin && templates.length > 0 && (
+              <Select
+                label="قالب تصميم الشهادة (اختياري)"
+                placeholder="استخدام التصميم الافتراضي"
+                value={examTemplateId}
+                onChange={(e) => setExamTemplateId(e.target.value)}
+                options={templates.map((t) => ({ value: t.id, label: t.name_ar }))}
+              />
+            )}
             {examKind === 'international_prep' && (
               <>
                 <Input label="الجهة الدولية (مثل Google أو Amazon)" value={extProvider} onChange={(e) => setExtProvider(e.target.value)} />
@@ -379,6 +432,15 @@ export function AdminExamsCertsPage() {
                   onChange={(e) => setEditDurationMinutes(e.target.value)}
                   dir="ltr"
                 />
+                {isAdmin && templates.length > 0 && (
+                  <Select
+                    label="تصميم الشهادة"
+                    placeholder="الافتراضي"
+                    value={editExamTemplateId}
+                    onChange={(e) => setEditExamTemplateId(e.target.value)}
+                    options={templates.map((t) => ({ value: t.id, label: t.name_ar }))}
+                  />
+                )}
                 <Button
                   type="button"
                   size="sm"
@@ -389,12 +451,13 @@ export function AdminExamsCertsPage() {
                       id: currentExam.id,
                       title_ar: currentExam.title_ar,
                       duration_minutes: Math.max(0, Number(editDurationMinutes) || 0),
+                      template_id: editExamTemplateId || null,
                     })
-                    setDurationSavedMsg('تم حفظ المدة ✓')
+                    setDurationSavedMsg('تم حفظ الإعدادات ✓')
                     setTimeout(() => setDurationSavedMsg(''), 2500)
                   }}
                 >
-                  حفظ المدة
+                  حفظ إعدادات الامتحان
                 </Button>
                 {durationSavedMsg && <span className="text-xs font-semibold text-emerald-700">{durationSavedMsg}</span>}
               </div>
@@ -792,30 +855,84 @@ export function AdminExamsCertsPage() {
       {/* Certificate Designer & Bulk Approval */}
       {isAdmin && (
         <section className="space-y-6">
-          <Card className="space-y-4 border-gold-200">
+          <Card className="space-y-5 border-gold-200">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <Palette className="h-5 w-5 text-gold-600" />
                 <div>
-                  <h2 className="text-lg font-bold text-navy-900">محرر تصميم الشهادات</h2>
+                  <h2 className="text-lg font-bold text-navy-900">محرر تصميم وقوالب الشهادات</h2>
                   <p className="text-xs text-navy-600">
-                    صمّم شكل الشهادة الموحد للأكاديمية وشاهد المعاينة المباشرة قبل إصدار الشهادات.
+                    ارفع إسطمبة/خلفية الشهادة أو اختر الألوان، وحدد أماكن وأحجام العناصر المتغيرة لكل طالب (الاسم، التاريخ، الـ ID، والـ QR)، واحفظ أكثر من نسخة لربط كل امتحان بتصميمه الخاص.
                   </p>
                 </div>
               </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="gold"
-                onClick={() => {
-                  localStorage.setItem('ept_cert_bg', bgColor)
-                  localStorage.setItem('ept_cert_accent', accentColor)
-                  setDesignSavedMsg('تم حفظ التصميم كقالب افتراضي للشهادات المجانية والمعتمدة ✓')
-                  setTimeout(() => setDesignSavedMsg(''), 3000)
-                }}
-              >
-                حفظ التصميم الافتراضي
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                {editingTemplateId && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="danger"
+                    loading={deleteTemplate.isPending}
+                    onClick={async () => {
+                      await deleteTemplate.mutateAsync(editingTemplateId)
+                      loadTemplateIntoEditor('')
+                    }}
+                  >
+                    حذف القالب
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="gold"
+                  loading={saveTemplate.isPending}
+                  onClick={async () => {
+                    if (!tplName.trim()) return
+                    await saveTemplate.mutateAsync({
+                      id: editingTemplateId || undefined,
+                      nameAr: tplName,
+                      bgImageFile: tplBgFile,
+                      existingBgImagePath: tplExistingBgPath,
+                      bgColor,
+                      accentColor,
+                      layout: tplLayout,
+                      isDefault: tplIsDefault,
+                    })
+                    localStorage.setItem('ept_cert_bg', bgColor)
+                    localStorage.setItem('ept_cert_accent', accentColor)
+                    setTplBgFile(null)
+                    setDesignSavedMsg('تم حفظ قالب الشهادة في قاعدة البيانات بنجاح ✓')
+                    setTimeout(() => setDesignSavedMsg(''), 3500)
+                  }}
+                >
+                  {editingTemplateId ? 'تحديث القالب المحفوظ' : 'حفظ كقالب شهادة جديد'}
+                </Button>
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <Select
+                label="القوالب المحفوظة"
+                placeholder="+ إنشاء قالب شهادة جديد"
+                value={editingTemplateId}
+                onChange={(e) => loadTemplateIntoEditor(e.target.value)}
+                options={templates.map((t) => ({
+                  value: t.id,
+                  label: `${t.name_ar}${t.is_default ? ' (الافتراضي)' : ''}`,
+                }))}
+              />
+              <Input
+                label="اسم التصميم / النسخة"
+                value={tplName}
+                onChange={(e) => setTplName(e.target.value)}
+                placeholder="مثال: شهادة البرمجة الرسمية"
+              />
+              <FileInput
+                label="رفع إسطمبة / خلفية الشهادة (صورة)"
+                accept="image/*"
+                file={tplBgFile}
+                onChange={setTplBgFile}
+              />
             </div>
 
             <div className="flex flex-wrap items-center gap-4 text-xs">
@@ -827,8 +944,22 @@ export function AdminExamsCertsPage() {
                 اللون الذهبي / الإطار
                 <input type="color" value={accentColor} onChange={(e) => setAccentColor(e.target.value)} />
               </label>
+              <Checkbox
+                label="تعيين كتصميم افتراضي"
+                checked={tplIsDefault}
+                onChange={(e) => setTplIsDefault(e.target.checked)}
+              />
+              {tplExistingBgPath && (
+                <button
+                  type="button"
+                  onClick={() => setTplExistingBgPath(null)}
+                  className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 font-semibold text-rose-700 hover:bg-rose-100"
+                >
+                  إزالة الخلفية المرفوعة
+                </button>
+              )}
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-navy-500">قوالب جاهزة:</span>
+                <span className="text-navy-500">ألوان سريعة:</span>
                 {[
                   { label: 'كحلي ملكي', bg: '#0B2C71', accent: '#F6BC33' },
                   { label: 'زمردي فاخر', bg: '#064E3B', accent: '#FBBF24' },
@@ -850,31 +981,267 @@ export function AdminExamsCertsPage() {
               </div>
             </div>
 
+            {(tplBgFile || tplExistingBgPath) && (
+              <div className="space-y-3 rounded-xl border border-navy-100 bg-navy-50/50 p-3 text-xs">
+                <p className="font-bold text-navy-900">
+                  ضبط أماكن وأحجام العناصر المتغيرة فوق إسطمبة الشهادة:
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {(
+                    [
+                      { key: 'holderName', label: 'اسم الطالب' },
+                      { key: 'titleAr', label: 'اسم الشهادة' },
+                      { key: 'issuedAt', label: 'التاريخ' },
+                      { key: 'certCode', label: 'كود / ID الشهادة' },
+                    ] as const
+                  ).map((field) => {
+                    const cfg = tplLayout[field.key]
+                    return (
+                      <div key={field.key} className="space-y-1.5 rounded-lg border border-navy-100 bg-white p-2.5">
+                        <div className="flex items-center justify-between">
+                          <label className="flex items-center gap-1.5 font-bold text-navy-900">
+                            <input
+                              type="checkbox"
+                              checked={cfg.visible}
+                              onChange={(e) =>
+                                setTplLayout((prev) => ({
+                                  ...prev,
+                                  [field.key]: { ...cfg, visible: e.target.checked },
+                                }))
+                              }
+                            />
+                            {field.label}
+                          </label>
+                          <input
+                            type="color"
+                            value={cfg.color}
+                            onChange={(e) =>
+                              setTplLayout((prev) => ({
+                                ...prev,
+                                [field.key]: { ...cfg, color: e.target.value },
+                              }))
+                            }
+                          />
+                        </div>
+                        <div className="grid grid-cols-3 gap-1.5 text-[11px]">
+                          <label>
+                            أفقي ({cfg.x}%)
+                            <input
+                              type="range"
+                              min="5"
+                              max="95"
+                              value={cfg.x}
+                              onChange={(e) =>
+                                setTplLayout((prev) => ({
+                                  ...prev,
+                                  [field.key]: { ...cfg, x: Number(e.target.value) },
+                                }))
+                              }
+                              className="w-full"
+                            />
+                          </label>
+                          <label>
+                            رأسي ({cfg.y}%)
+                            <input
+                              type="range"
+                              min="5"
+                              max="95"
+                              value={cfg.y}
+                              onChange={(e) =>
+                                setTplLayout((prev) => ({
+                                  ...prev,
+                                  [field.key]: { ...cfg, y: Number(e.target.value) },
+                                }))
+                              }
+                              className="w-full"
+                            />
+                          </label>
+                          <label>
+                            الحجم ({cfg.size}px)
+                            <input
+                              type="range"
+                              min="10"
+                              max="48"
+                              value={cfg.size}
+                              onChange={(e) =>
+                                setTplLayout((prev) => ({
+                                  ...prev,
+                                  [field.key]: { ...cfg, size: Number(e.target.value) },
+                                }))
+                              }
+                              className="w-full"
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    )
+                  })}
+                  <div className="space-y-1.5 rounded-lg border border-navy-100 bg-white p-2.5">
+                    <label className="flex items-center gap-1.5 font-bold text-navy-900">
+                      <input
+                        type="checkbox"
+                        checked={tplLayout.qr.visible}
+                        onChange={(e) =>
+                          setTplLayout((prev) => ({
+                            ...prev,
+                            qr: { ...prev.qr, visible: e.target.checked },
+                          }))
+                        }
+                      />
+                      رمز QR للتحقق
+                    </label>
+                    <div className="grid grid-cols-3 gap-1.5 text-[11px]">
+                      <label>
+                        أفقي ({tplLayout.qr.x}%)
+                        <input
+                          type="range"
+                          min="5"
+                          max="95"
+                          value={tplLayout.qr.x}
+                          onChange={(e) =>
+                            setTplLayout((prev) => ({
+                              ...prev,
+                              qr: { ...prev.qr, x: Number(e.target.value) },
+                            }))
+                          }
+                          className="w-full"
+                        />
+                      </label>
+                      <label>
+                        رأسي ({tplLayout.qr.y}%)
+                        <input
+                          type="range"
+                          min="5"
+                          max="95"
+                          value={tplLayout.qr.y}
+                          onChange={(e) =>
+                            setTplLayout((prev) => ({
+                              ...prev,
+                              qr: { ...prev.qr, y: Number(e.target.value) },
+                            }))
+                          }
+                          className="w-full"
+                        />
+                      </label>
+                      <label>
+                        المقاس ({tplLayout.qr.size}px)
+                        <input
+                          type="range"
+                          min="48"
+                          max="140"
+                          value={tplLayout.qr.size}
+                          onChange={(e) =>
+                            setTplLayout((prev) => ({
+                              ...prev,
+                              qr: { ...prev.qr, size: Number(e.target.value) },
+                            }))
+                          }
+                          className="w-full"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {designSavedMsg && (
               <p className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">{designSavedMsg}</p>
             )}
 
-            <CertificateCard
-              showActions={false}
-              cert={{
-                id: 'preview',
-                cert_code: 'EPT-2026-PREVIEW',
-                student_id: 'preview',
-                exam_id: null,
-                title_ar: 'شهادة إتمام دبلومة البرمجة والذكاء الاصطناعي',
-                holder_name: 'اسم الطالب المعتمد',
-                provider_name: 'أكاديمية EPT',
-                external_proof_path: null,
-                fee_egp: 0,
-                fee_paid: true,
-                status: 'issued',
-                rights_text: 'هذه الشهادة صادرة وموثقة من أكاديمية EPT ويمكن التحقق منها عبر رمز QR.',
-                template_bg_color: bgColor,
-                template_accent_color: accentColor,
-                issued_at: new Date().toISOString(),
-                created_at: new Date().toISOString(),
-              }}
-            />
+            {previewBgDataUrl ? (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-navy-700">معاينة حية للإسطمبة المرفوعة قبل الحفظ:</p>
+                <div
+                  className="relative aspect-[1.414/1] w-full overflow-hidden rounded-3xl border-4 shadow-lift"
+                  style={{ borderColor: accentColor, backgroundColor: bgColor }}
+                >
+                  <img src={previewBgDataUrl} alt="معاينة الشهادة" className="h-full w-full object-cover" />
+                  {tplLayout.holderName.visible && (
+                    <div
+                      className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 font-bold whitespace-nowrap"
+                      style={{
+                        left: `${tplLayout.holderName.x}%`,
+                        top: `${tplLayout.holderName.y}%`,
+                        fontSize: `${tplLayout.holderName.size}px`,
+                        color: tplLayout.holderName.color,
+                      }}
+                    >
+                      اسم الطالب المعتمد
+                    </div>
+                  )}
+                  {tplLayout.titleAr.visible && (
+                    <div
+                      className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 text-center font-bold max-w-[80%]"
+                      style={{
+                        left: `${tplLayout.titleAr.x}%`,
+                        top: `${tplLayout.titleAr.y}%`,
+                        fontSize: `${tplLayout.titleAr.size}px`,
+                        color: tplLayout.titleAr.color,
+                      }}
+                    >
+                      شهادة إتمام دبلومة البرمجة والذكاء الاصطناعي
+                    </div>
+                  )}
+                  {tplLayout.issuedAt.visible && (
+                    <div
+                      className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 font-semibold whitespace-nowrap"
+                      style={{
+                        left: `${tplLayout.issuedAt.x}%`,
+                        top: `${tplLayout.issuedAt.y}%`,
+                        fontSize: `${tplLayout.issuedAt.size}px`,
+                        color: tplLayout.issuedAt.color,
+                      }}
+                    >
+                      15 ديسمبر 2026
+                    </div>
+                  )}
+                  {tplLayout.certCode.visible && (
+                    <div
+                      dir="ltr"
+                      className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 font-bold whitespace-nowrap"
+                      style={{
+                        left: `${tplLayout.certCode.x}%`,
+                        top: `${tplLayout.certCode.y}%`,
+                        fontSize: `${tplLayout.certCode.size}px`,
+                        color: tplLayout.certCode.color,
+                      }}
+                    >
+                      EPT-2026-PREVIEW
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <CertificateCard
+                showActions={false}
+                overrideTemplate={{
+                  bg_image_path: tplExistingBgPath,
+                  bg_color: bgColor,
+                  accent_color: accentColor,
+                  layout: tplLayout as unknown as Record<string, unknown>,
+                }}
+                cert={{
+                  id: 'preview',
+                  cert_code: 'EPT-2026-PREVIEW',
+                  student_id: 'preview',
+                  exam_id: null,
+                  title_ar: 'شهادة إتمام دبلومة البرمجة والذكاء الاصطناعي',
+                  holder_name: 'اسم الطالب المعتمد',
+                  provider_name: 'أكاديمية EPT',
+                  external_proof_path: null,
+                  fee_egp: 0,
+                  fee_paid: true,
+                  status: 'issued',
+                  rights_text: 'هذه الشهادة صادرة وموثقة من أكاديمية EPT ويمكن التحقق منها عبر رمز QR.',
+                  template_bg_color: bgColor,
+                  template_accent_color: accentColor,
+                  template_id: editingTemplateId || null,
+                  issued_at: new Date().toISOString(),
+                  created_at: new Date().toISOString(),
+                }}
+              />
+            )}
           </Card>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -903,7 +1270,12 @@ export function AdminExamsCertsPage() {
                       variant="gold"
                       loading={bulkIssueCerts.isPending}
                       onClick={async () => {
-                        await bulkIssueCerts.mutateAsync({ ids: selectedCertIds, bgColor, accentColor })
+                        await bulkIssueCerts.mutateAsync({
+                          ids: selectedCertIds,
+                          bgColor,
+                          accentColor,
+                          templateId: editingTemplateId || null,
+                        })
                         setSelectedCertIds([])
                       }}
                     >
@@ -920,6 +1292,7 @@ export function AdminExamsCertsPage() {
                       ids: pendingCerts.map((c) => c.id),
                       bgColor,
                       accentColor,
+                      templateId: editingTemplateId || null,
                     })
                     setSelectedCertIds([])
                   }}
@@ -993,6 +1366,7 @@ export function AdminExamsCertsPage() {
                             feePaid: true,
                             bgColor,
                             accentColor,
+                            templateId: c.template_id ?? (editingTemplateId || null),
                           })
                         }
                       >

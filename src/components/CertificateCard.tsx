@@ -1,99 +1,335 @@
+import { useState, type FormEvent } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
-import { Award, Download, ExternalLink, Lock, Mail, Share2 } from 'lucide-react'
+import { Award, CreditCard, Download, ExternalLink, Lock, Mail, Share2, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
-import { formatDateAr, formatEgp } from '@/lib/utils'
-import type { Certificate } from '@/types/db'
+import { Card } from '@/components/ui/Card'
+import { FileInput, Input, Select, Textarea } from '@/components/ui/Input'
+import { useAuth } from '@/features/auth/useAuth'
+import { parseCertLayout } from '@/features/exams/certificateTemplates'
+import { useCertificateTemplates, useSubmitCertificateFeePayment } from '@/features/exams/useExams'
+import { useBankSettings } from '@/features/settings/useSettings'
+import { paymentMethodLabels } from '@/lib/labels'
+import { publicMediaUrl } from '@/lib/storage'
+import { formatDateAr, formatEgp, fromDateTimeLocal, getErrorMessage } from '@/lib/utils'
+import type { Certificate, CertificateTemplate, PaymentMethod } from '@/types/db'
 
 export function CertificateCard({
   cert,
   showActions = true,
+  overrideTemplate,
 }: {
   cert: Certificate
   showActions?: boolean
+  overrideTemplate?: Partial<CertificateTemplate> | null
 }) {
+  const { user } = useAuth()
+  const { data: bank } = useBankSettings()
+  const { data: templates = [] } = useCertificateTemplates()
+  const submitFee = useSubmitCertificateFeePayment()
+
+  const [payOpen, setPayOpen] = useState(false)
+  const [method, setMethod] = useState<PaymentMethod>('vodafone_cash')
+  const [senderNumber, setSenderNumber] = useState('')
+  const [transferredAt, setTransferredAt] = useState('')
+  const [note, setNote] = useState('')
+  const [receiptFile, setReceiptFile] = useState<File | null>(null)
+  const [payErr, setPayErr] = useState('')
+  const [payDone, setPayDone] = useState(false)
+
   const verifyUrl = `${window.location.origin}/verify/${cert.cert_code}`
+
+  async function handlePayFee(e: FormEvent) {
+    e.preventDefault()
+    if (!user) return
+    if (!receiptFile) {
+      setPayErr('يرجى إرفاق صورة إيصال التحويل')
+      return
+    }
+    setPayErr('')
+    try {
+      await submitFee.mutateAsync({
+        certificateId: cert.id,
+        studentId: user.id,
+        amountEgp: cert.fee_egp,
+        method,
+        senderNumber,
+        transferredAt: fromDateTimeLocal(transferredAt),
+        receiptFile,
+        note,
+      })
+      setPayDone(true)
+      setPayOpen(false)
+      setReceiptFile(null)
+    } catch (err) {
+      setPayErr(getErrorMessage(err, 'تعذر إرسال إيصال السداد'))
+    }
+  }
 
   if (cert.status === 'pending_fee') {
     return (
-      <div className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-6 text-amber-950 space-y-2">
-        <div className="flex items-center gap-2 font-bold">
-          <Lock className="h-5 w-5 text-amber-700" />
-          <span>الشهادة محجوبة بسبب وجود رسوم غير مسددة</span>
+      <>
+        <div className="space-y-3 rounded-2xl border-2 border-amber-300 bg-amber-50 p-6 text-amber-950">
+          <div className="flex items-center gap-2 font-bold">
+            <Lock className="h-5 w-5 text-amber-700" />
+            <span>الشهادة محجوبة بسبب وجود رسوم غير مسددة</span>
+          </div>
+          <p className="text-sm">
+            الشهادة: <strong>{cert.title_ar}</strong>
+          </p>
+          <p className="text-sm">
+            الرسوم المطلوبة: <strong>{formatEgp(cert.fee_egp)}</strong>
+          </p>
+          {payDone ? (
+            <p className="rounded-xl bg-emerald-100 px-3 py-2 text-xs font-semibold text-emerald-900">
+              تم إرسال إيصال السداد بنجاح! طلبك قيد مراجعة الإدارة الآن.
+            </p>
+          ) : (
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              {showActions && user?.id === cert.student_id && (
+                <Button size="sm" variant="gold" onClick={() => setPayOpen(true)}>
+                  <CreditCard className="h-4 w-4" />
+                  سداد رسوم الشهادة ورفع الإيصال
+                </Button>
+              )}
+              <span className="text-xs text-amber-800">
+                بعد مراجعة الإيصال واعتماده من الإدارة ستظهر شهادتك ورمز التحقق QR فوراً.
+              </span>
+            </div>
+          )}
         </div>
-        <p className="text-sm">الشهادة: <strong>{cert.title_ar}</strong></p>
-        <p className="text-sm">الرسوم المطلوبة: <strong>{formatEgp(cert.fee_egp)}</strong></p>
-        <p className="text-xs text-amber-800">
-          تواصل مع الإدارة أو سدّد الرسوم لتفعيل الشهادة وظهور رمز التحقق QR.
-        </p>
-      </div>
+
+        {payOpen && (
+          <div
+            onClick={() => setPayOpen(false)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/60 p-4 backdrop-blur-sm"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl shadow-2xl"
+            >
+              <Card className="space-y-4 border-gold-300 bg-white">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="text-lg font-bold text-navy-900">سداد رسوم الشهادة</h3>
+                    <p className="text-xs text-navy-600">
+                      {cert.title_ar} — المطلوب: <strong>{formatEgp(cert.fee_egp)}</strong>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPayOpen(false)}
+                    className="rounded-lg p-1 text-navy-500 hover:bg-navy-50"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+
+                <div className="space-y-1 rounded-xl bg-navy-50 p-3 text-xs text-navy-800">
+                  <p className="font-bold text-navy-900">بيانات التحويل:</p>
+                  {bank?.vodafone_cash && (
+                    <p>
+                      فودافون كاش: <strong dir="ltr">{bank.vodafone_cash}</strong>
+                    </p>
+                  )}
+                  {bank?.instapay && (
+                    <p>
+                      إنستاباي: <strong dir="ltr">{bank.instapay}</strong>
+                    </p>
+                  )}
+                  {bank?.bank_name && (
+                    <p>
+                      البنك: {bank.bank_name} — {bank.account_number}
+                    </p>
+                  )}
+                </div>
+
+                <form onSubmit={handlePayFee} className="space-y-3">
+                  <Select
+                    label="طريقة الدفع"
+                    value={method}
+                    onChange={(e) => setMethod(e.target.value as PaymentMethod)}
+                    options={Object.entries(paymentMethodLabels).map(([value, label]) => ({ value, label }))}
+                  />
+                  <Input
+                    label="الرقم المحول منه"
+                    value={senderNumber}
+                    onChange={(e) => setSenderNumber(e.target.value)}
+                    dir="ltr"
+                  />
+                  <Input
+                    label="تاريخ ووقت التحويل"
+                    type="datetime-local"
+                    value={transferredAt}
+                    onChange={(e) => setTransferredAt(e.target.value)}
+                    dir="ltr"
+                  />
+                  <FileInput
+                    label="صورة إيصال التحويل"
+                    required
+                    accept="image/*,application/pdf"
+                    file={receiptFile}
+                    onChange={setReceiptFile}
+                  />
+                  <Textarea label="ملاحظة (اختياري)" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+                  {payErr && <p className="text-xs text-rose-600">{payErr}</p>}
+                  <Button type="submit" variant="gold" className="w-full" loading={submitFee.isPending}>
+                    إرسال الإيصال للاعتماد
+                  </Button>
+                </form>
+              </Card>
+            </div>
+          </div>
+        )}
+      </>
     )
   }
 
   if (cert.status !== 'issued') {
     return (
-      <div className="rounded-2xl border border-navy-200 bg-white p-6 space-y-1">
+      <div className="space-y-1 rounded-2xl border border-navy-200 bg-white p-6">
         <p className="font-bold text-navy-900">{cert.title_ar}</p>
         <p className="text-xs text-navy-500">
-          الحالة: {cert.status === 'pending_review' ? 'قيد مراجعة الإدارة' : 'مرفوضة'}
+          الحالة: {cert.status === 'pending_review' ? 'تم رفع الإيصال — قيد مراجعة الإدارة' : 'مرفوضة'}
         </p>
       </div>
     )
   }
 
+  const matchedTemplate =
+    overrideTemplate ??
+    templates.find((t) => t.id === cert.template_id) ??
+    templates.find((t) => t.is_default) ??
+    null
+  const bgImgUrl = matchedTemplate?.bg_image_path ? publicMediaUrl(matchedTemplate.bg_image_path) : null
+  const layout = parseCertLayout(matchedTemplate?.layout)
+  const bgColor = matchedTemplate?.bg_color || cert.template_bg_color || '#0B2C71'
+  const accentColor = matchedTemplate?.accent_color || cert.template_accent_color || '#F6BC33'
+
   const issuedDate = cert.issued_at ? new Date(cert.issued_at) : new Date()
   const linkedInUrl = `https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=${encodeURIComponent(
-    cert.title_ar
+    cert.title_ar,
   )}&organizationName=${encodeURIComponent('EPT Academy')}&issueYear=${issuedDate.getFullYear()}&issueMonth=${
     issuedDate.getMonth() + 1
   }&certId=${encodeURIComponent(cert.cert_code)}&certUrl=${encodeURIComponent(verifyUrl)}`
 
   const facebookUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(verifyUrl)}`
   const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(
-    `حصلت على شهادة "${cert.title_ar}" من أكاديمية EPT! يمكنك التحقق منها عبر الرابط:\n${verifyUrl}`
+    `حصلت على شهادة "${cert.title_ar}" من أكاديمية EPT! يمكنك التحقق منها عبر الرابط:\n${verifyUrl}`,
   )}`
   const emailUrl = `mailto:?subject=${encodeURIComponent(
-    `شهادة معتمدة من أكاديمية EPT: ${cert.title_ar}`
+    `شهادة معتمدة من أكاديمية EPT: ${cert.title_ar}`,
   )}&body=${encodeURIComponent(
-    `مرحباً ${cert.holder_name}،\n\nتهانينا! تم إصدار شهادتك المعتمدة من أكاديمية EPT:\nالشهادة: ${cert.title_ar}\nكود التحقق: ${cert.cert_code}\n\nيمكنك عرض الشهادة وتحميلها PDF أو التحقق منها عبر الرابط التالي:\n${verifyUrl}`
+    `مرحباً ${cert.holder_name}،\n\nتهانينا! تم إصدار شهادتك المعتمدة من أكاديمية EPT:\nالشهادة: ${cert.title_ar}\nكود التحقق: ${cert.cert_code}\n\nيمكنك عرض الشهادة وتحميلها PDF أو التحقق منها عبر الرابط التالي:\n${verifyUrl}`,
   )}`
 
   return (
     <div className="space-y-4">
-      <div
-        className="relative overflow-hidden rounded-3xl border-4 p-6 text-white shadow-lift print:shadow-none sm:p-8"
-        style={{
-          backgroundColor: cert.template_bg_color || '#0B2C71',
-          borderColor: cert.template_accent_color || '#F6BC33',
-        }}
-      >
-        <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
-          <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <Award className="h-6 w-6" style={{ color: cert.template_accent_color || '#F6BC33' }} />
-              <span className="text-xs font-bold tracking-wider uppercase" style={{ color: cert.template_accent_color || '#F6BC33' }}>
-                EPT ACADEMY CERTIFICATE
+      {bgImgUrl ? (
+        <div
+          className="relative aspect-[1.414/1] w-full overflow-hidden rounded-3xl border-4 shadow-lift print:shadow-none"
+          style={{ borderColor: accentColor, backgroundColor: bgColor }}
+        >
+          <img src={bgImgUrl} alt={cert.title_ar} className="h-full w-full object-cover" />
+          {layout.holderName.visible && (
+            <div
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 text-center font-bold whitespace-nowrap"
+              style={{
+                left: `${layout.holderName.x}%`,
+                top: `${layout.holderName.y}%`,
+                fontSize: `${layout.holderName.size}px`,
+                color: layout.holderName.color,
+              }}
+            >
+              {cert.holder_name}
+            </div>
+          )}
+          {layout.titleAr.visible && (
+            <div
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 text-center font-bold max-w-[80%]"
+              style={{
+                left: `${layout.titleAr.x}%`,
+                top: `${layout.titleAr.y}%`,
+                fontSize: `${layout.titleAr.size}px`,
+                color: layout.titleAr.color,
+              }}
+            >
+              {cert.title_ar}
+            </div>
+          )}
+          {layout.issuedAt.visible && (
+            <div
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 text-center font-semibold whitespace-nowrap"
+              style={{
+                left: `${layout.issuedAt.x}%`,
+                top: `${layout.issuedAt.y}%`,
+                fontSize: `${layout.issuedAt.size}px`,
+                color: layout.issuedAt.color,
+              }}
+            >
+              {formatDateAr(cert.issued_at)}
+            </div>
+          )}
+          {layout.certCode.visible && (
+            <div
+              dir="ltr"
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 text-center font-bold whitespace-nowrap"
+              style={{
+                left: `${layout.certCode.x}%`,
+                top: `${layout.certCode.y}%`,
+                fontSize: `${layout.certCode.size}px`,
+                color: layout.certCode.color,
+              }}
+            >
+              {cert.cert_code}
+            </div>
+          )}
+          {layout.qr.visible && (
+            <div
+              className="absolute -translate-x-1/2 -translate-y-1/2 rounded-xl bg-white p-1.5 shadow"
+              style={{ left: `${layout.qr.x}%`, top: `${layout.qr.y}%` }}
+            >
+              <QRCodeSVG value={verifyUrl} size={layout.qr.size} />
+            </div>
+          )}
+        </div>
+      ) : (
+        <div
+          className="relative overflow-hidden rounded-3xl border-4 p-6 text-white shadow-lift print:shadow-none sm:p-8"
+          style={{ backgroundColor: bgColor, borderColor: accentColor }}
+        >
+          <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <Award className="h-6 w-6" style={{ color: accentColor }} />
+                <span className="text-xs font-bold tracking-wider uppercase" style={{ color: accentColor }}>
+                  EPT ACADEMY CERTIFICATE
+                </span>
+              </div>
+              <p className="text-xs text-white/80">تُمنح هذه الشهادة المعتمدة إلى:</p>
+              <h3 className="text-2xl font-bold sm:text-3xl">{cert.holder_name}</h3>
+              <p className="text-sm text-white/90">لاجتيازه بنجاح برنامج / اختبار:</p>
+              <p className="text-lg font-bold" style={{ color: accentColor }}>
+                {cert.title_ar}
+              </p>
+              <div className="flex flex-wrap gap-4 pt-2 text-xs text-white/75">
+                <span>
+                  رقم الشهادة: <strong dir="ltr">{cert.cert_code}</strong>
+                </span>
+                <span>التاريخ: {formatDateAr(cert.issued_at)}</span>
+                <span>الجهة: {cert.provider_name}</span>
+              </div>
+              {cert.rights_text && <p className="pt-1 text-[11px] text-white/60">{cert.rights_text}</p>}
+            </div>
+
+            <div className="flex shrink-0 flex-col items-center gap-2 self-start rounded-2xl bg-white p-3 text-navy-950 sm:self-center">
+              <QRCodeSVG value={verifyUrl} size={110} />
+              <span className="text-[10px] font-bold" dir="ltr">
+                {cert.cert_code}
               </span>
             </div>
-            <p className="text-xs text-white/80">تُمنح هذه الشهادة المعتمدة إلى:</p>
-            <h3 className="text-2xl font-bold sm:text-3xl">{cert.holder_name}</h3>
-            <p className="text-sm text-white/90">لاجتيازه بنجاح برنامج / اختبار:</p>
-            <p className="text-lg font-bold" style={{ color: cert.template_accent_color || '#F6BC33' }}>
-              {cert.title_ar}
-            </p>
-            <div className="flex flex-wrap gap-4 pt-2 text-xs text-white/75">
-              <span>رقم الشهادة: <strong dir="ltr">{cert.cert_code}</strong></span>
-              <span>التاريخ: {formatDateAr(cert.issued_at)}</span>
-              <span>الجهة: {cert.provider_name}</span>
-            </div>
-            {cert.rights_text && <p className="text-[11px] text-white/60 pt-1">{cert.rights_text}</p>}
-          </div>
-
-          <div className="flex flex-col items-center gap-2 rounded-2xl bg-white p-3 text-navy-950 shrink-0 self-start sm:self-center">
-            <QRCodeSVG value={verifyUrl} size={110} />
-            <span className="text-[10px] font-bold" dir="ltr">{cert.cert_code}</span>
           </div>
         </div>
-      </div>
+      )}
 
       {showActions && (
         <div className="flex flex-wrap gap-2 print:hidden">

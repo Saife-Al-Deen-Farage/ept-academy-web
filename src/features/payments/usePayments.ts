@@ -119,7 +119,7 @@ export function useDecidePayment() {
       decidedBy: string
       reason?: string
     }) => {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('payments')
         .update({
           status: params.status,
@@ -128,11 +128,25 @@ export function useDecidePayment() {
           decision_reason: params.reason?.trim() || null,
         })
         .eq('id', params.id)
+        .select('purpose, certificate_id')
+        .single()
       if (error) throw error
+
+      if (data?.certificate_id) {
+        await supabase
+          .from('certificates')
+          .update(
+            params.status === 'approved'
+              ? { status: 'issued', fee_paid: true, issued_at: new Date().toISOString() }
+              : { status: 'pending_fee' },
+          )
+          .eq('id', data.certificate_id)
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['payments'] })
       queryClient.invalidateQueries({ queryKey: ['scholarship-enrollments'] })
+      queryClient.invalidateQueries({ queryKey: ['certificates'] })
       queryClient.invalidateQueries({ queryKey: ['revenue'] })
       queryClient.invalidateQueries({ queryKey: ['admin-counts'] })
     },
