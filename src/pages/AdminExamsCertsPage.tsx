@@ -7,6 +7,7 @@ import { Table } from '@/components/ui/Table'
 import { useAuth } from '@/features/auth/useAuth'
 import { useCourses } from '@/features/courses/useCourses'
 import {
+  AI_MCQ_PROMPT,
   formatQuestionsForExport,
   parseBulkMcqQuestions,
   SAMPLE_MCQ_IMPORT_TEXT,
@@ -67,6 +68,8 @@ export function AdminExamsCertsPage() {
   const [questionMode, setQuestionMode] = useState<'single' | 'bulk'>('bulk')
   const [bulkRawText, setBulkRawText] = useState('')
   const [bulkFeedback, setBulkFeedback] = useState('')
+  const [promptCopied, setPromptCopied] = useState(false)
+  const [showAiPrompt, setShowAiPrompt] = useState(false)
   const [draftQuestions, setDraftQuestions] = useState<ParsedMcqQuestion[]>([])
   const [editingDraftIdx, setEditingDraftIdx] = useState<number | null>(null)
 
@@ -336,6 +339,41 @@ export function AdminExamsCertsPage() {
                     <input type="file" accept=".txt,.json,.csv" className="hidden" onChange={handleBulkFileUpload} />
                   </label>
                 </div>
+              </div>
+
+              <div className="rounded-xl border border-navy-200 bg-white p-3 text-xs text-navy-800 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-semibold text-navy-900">
+                    💡 لو حابب تجيب أسئلة من ChatGPT أو Gemini وتلصقها هنا بدون أي أخطاء، انسخ هذا البرومبت واديه لموقع الذكاء الاصطناعي:
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="gold"
+                      onClick={async () => {
+                        await navigator.clipboard.writeText(AI_MCQ_PROMPT)
+                        setPromptCopied(true)
+                        setTimeout(() => setPromptCopied(false), 2500)
+                      }}
+                    >
+                      {promptCopied ? 'تم نسخ البرومبت ✓' : 'نسخ برومبت الذكاء الاصطناعي'}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setShowAiPrompt((v) => !v)}
+                    >
+                      {showAiPrompt ? 'إخفاء البرومبت' : 'عرض البرومبت'}
+                    </Button>
+                  </div>
+                </div>
+                {showAiPrompt && (
+                  <pre className="overflow-x-auto whitespace-pre-wrap rounded-lg border border-navy-100 bg-navy-50/70 p-3 text-[11px] leading-relaxed text-navy-800">
+                    {AI_MCQ_PROMPT}
+                  </pre>
+                )}
               </div>
 
               <Textarea
