@@ -179,6 +179,19 @@ export function useSaveQuestion() {
   })
 }
 
+export function useSaveQuestionsBulk() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: TableInsert<'exam_questions'>[]) => {
+      if (payload.length === 0) return 0
+      const { error } = await supabase.from('exam_questions').insert(payload)
+      if (error) throw error
+      return payload.length
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['exam-questions'] }),
+  })
+}
+
 export function useDeleteQuestion() {
   const queryClient = useQueryClient()
   return useMutation({
