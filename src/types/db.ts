@@ -1075,6 +1075,7 @@ export interface Database {
           fee_paid: boolean
           status: CertificateStatus
           rights_text: string
+          block_reason: string
           template_bg_color: string
           template_accent_color: string
           template_id: string | null
@@ -1095,6 +1096,7 @@ export interface Database {
           fee_paid?: boolean
           status?: CertificateStatus
           rights_text?: string
+          block_reason?: string
           template_bg_color?: string
           template_accent_color?: string
           template_id?: string | null
@@ -1115,6 +1117,7 @@ export interface Database {
           fee_paid?: boolean
           status?: CertificateStatus
           rights_text?: string
+          block_reason?: string
           template_bg_color?: string
           template_accent_color?: string
           template_id?: string | null

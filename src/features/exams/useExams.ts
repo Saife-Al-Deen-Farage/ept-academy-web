@@ -502,6 +502,7 @@ export function useDecideCertificate() {
       bgColor?: string
       accentColor?: string
       templateId?: string | null
+      blockReason?: string
     }) => {
       const { error } = await supabase
         .from('certificates')
@@ -511,7 +512,8 @@ export function useDecideCertificate() {
           ...(params.bgColor ? { template_bg_color: params.bgColor } : {}),
           ...(params.accentColor ? { template_accent_color: params.accentColor } : {}),
           ...(params.templateId !== undefined ? { template_id: params.templateId } : {}),
-          issued_at: params.status === 'issued' ? new Date().toISOString() : null,
+          ...(params.blockReason !== undefined ? { block_reason: params.blockReason } : {}),
+          ...(params.status === 'issued' ? { block_reason: '', issued_at: new Date().toISOString() } : { issued_at: null }),
         })
         .eq('id', params.id)
       if (error) throw error

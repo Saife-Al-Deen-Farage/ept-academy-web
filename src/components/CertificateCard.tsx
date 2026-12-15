@@ -221,8 +221,13 @@ export function CertificateCard({
   }
 
   if (cert.status !== 'issued') {
+    const isBlocked = cert.status === 'rejected'
     return (
-      <div className="relative space-y-1 rounded-2xl border border-navy-200 bg-white p-6">
+      <div
+        className={`relative space-y-2 rounded-2xl border p-6 ${
+          isBlocked ? 'border-rose-200 bg-rose-50 text-rose-950' : 'border-navy-200 bg-white'
+        }`}
+      >
         {showActions && (
           <button
             type="button"
@@ -234,10 +239,18 @@ export function CertificateCard({
             <X className="h-4 w-4" />
           </button>
         )}
-        <p className="font-bold text-navy-900">{cert.title_ar}</p>
-        <p className="text-xs text-navy-500">
-          الحالة: {cert.status === 'pending_review' ? 'تم رفع الإيصال — قيد مراجعة الإدارة' : 'مرفوضة'}
+        <p className="font-bold">{cert.title_ar}</p>
+        <p className={`text-xs font-semibold ${isBlocked ? 'text-rose-700' : 'text-navy-500'}`}>
+          الحالة:{' '}
+          {cert.status === 'pending_review'
+            ? 'تم رفع الإيصال — قيد مراجعة الإدارة'
+            : 'الشهادة محجوبة من الإدارة'}
         </p>
+        {isBlocked && cert.block_reason && (
+          <p className="rounded-xl border border-rose-200 bg-white/80 px-3 py-2 text-xs text-rose-900">
+            <strong>السبب:</strong> {cert.block_reason}
+          </p>
+        )}
       </div>
     )
   }
@@ -284,32 +297,41 @@ export function CertificateCard({
           style={{ borderColor: accentColor, backgroundColor: bgColor, containerType: 'inline-size' }}
         >
           <img src={bgImgUrl} alt={cert.title_ar} className="h-full w-full object-cover" />
-          {layout.holderName.visible && (
-            <div
-              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 text-center font-bold whitespace-nowrap"
-              style={{
-                left: `${layout.holderName.x}%`,
-                top: `${layout.holderName.y}%`,
-                fontSize: `${(layout.holderName.size / 720) * 100}cqw`,
-                color: layout.holderName.color,
-              }}
-            >
-              {cert.holder_name}
-            </div>
-          )}
-          {layout.titleAr.visible && (
-            <div
-              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 text-center font-bold max-w-[80%]"
-              style={{
-                left: `${layout.titleAr.x}%`,
-                top: `${layout.titleAr.y}%`,
-                fontSize: `${(layout.titleAr.size / 720) * 100}cqw`,
-                color: layout.titleAr.color,
-              }}
-            >
-              {cert.title_ar}
-            </div>
-          )}
+          {layout.holderName.visible && (() => {
+            const nameFactor = cert.holder_name.length > 28 ? 0.78 : cert.holder_name.length > 20 ? 0.88 : 1
+            return (
+              <div
+                className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 text-center font-bold whitespace-nowrap max-w-[68%] truncate"
+                style={{
+                  left: `${layout.holderName.x}%`,
+                  top: `${layout.holderName.y}%`,
+                  fontSize: `${((layout.holderName.size * nameFactor) / 720) * 100}cqw`,
+                  color: layout.holderName.color,
+                  lineHeight: 1.15,
+                }}
+              >
+                {cert.holder_name}
+              </div>
+            )
+          })()}
+          {layout.titleAr.visible && (() => {
+            const titleLen = cert.title_ar.length
+            const titleFactor = titleLen > 44 ? 0.58 : titleLen > 32 ? 0.7 : titleLen > 22 ? 0.84 : 1
+            return (
+              <div
+                className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 text-center font-bold max-w-[66%] whitespace-nowrap truncate"
+                style={{
+                  left: `${layout.titleAr.x}%`,
+                  top: `${layout.titleAr.y}%`,
+                  fontSize: `${((layout.titleAr.size * titleFactor) / 720) * 100}cqw`,
+                  color: layout.titleAr.color,
+                  lineHeight: 1.15,
+                }}
+              >
+                {cert.title_ar}
+              </div>
+            )
+          })()}
           {layout.issuedAt.visible && (
             <div
               className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 text-center font-semibold whitespace-nowrap"

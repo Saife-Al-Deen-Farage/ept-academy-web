@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
-import { Award, BookOpen, ChevronDown, ChevronUp, Eye, EyeOff, FilePlus2, Mail, Palette, Pencil, Plus, Shuffle, Trash2, X } from 'lucide-react'
+import { Award, BookOpen, ChevronDown, ChevronUp, Eye, EyeOff, FilePlus2, Lock, Mail, Palette, Pencil, Plus, Shuffle, Trash2, X } from 'lucide-react'
 import { CertificateCard } from '@/components/CertificateCard'
 import { StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -147,6 +147,9 @@ export function AdminExamsCertsPage() {
   )
   const [designSavedMsg, setDesignSavedMsg] = useState('')
   const [selectedCertIds, setSelectedCertIds] = useState<string[]>([])
+  const [viewStudentCert, setViewStudentCert] = useState<Certificate | null>(null)
+  const [blockTargetCert, setBlockTargetCert] = useState<Certificate | null>(null)
+  const [blockReasonText, setBlockReasonText] = useState('')
   const pendingCerts = useMemo(() => certs.filter((c) => c.status !== 'issued'), [certs])
 
   const previewBgDataUrl = useMemo(() => (tplBgFile ? URL.createObjectURL(tplBgFile) : null), [tplBgFile])
@@ -1464,6 +1467,7 @@ export function AdminExamsCertsPage() {
                 fee_paid: true,
                 status: 'issued',
                 rights_text: 'هذه الشهادة صادرة وموثقة من أكاديمية EPT ويمكن التحقق منها عبر رمز QR.',
+                block_reason: '',
                 template_bg_color: bgColor,
                 template_accent_color: accentColor,
                 template_id: editingTemplateId || null,
@@ -1582,7 +1586,15 @@ export function AdminExamsCertsPage() {
                 render: (c) => (
                   <StatusBadge
                     status={c.status === 'issued' ? 'approved' : c.status === 'rejected' ? 'rejected' : 'pending'}
-                    label={c.status === 'issued' ? 'صادرة' : c.status === 'pending_fee' ? 'بانتظار الرسوم' : 'قيد المراجعة'}
+                    label={
+                      c.status === 'issued'
+                        ? 'صادرة'
+                        : c.status === 'pending_fee'
+                          ? 'بانتظار الرسوم'
+                          : c.status === 'rejected'
+                            ? 'محجوبة'
+                            : 'قيد المراجعة'
+                    }
                   />
                 ),
               },
@@ -1591,31 +1603,30 @@ export function AdminExamsCertsPage() {
                 header: 'الإجراء',
                 render: (c) => (
                   <div className="flex flex-wrap items-center gap-1.5">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setViewStudentCert(c)}
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      عرض الشهادة
+                    </Button>
                     {c.status !== 'issued' ? (
-                      <>
-                        <Button
-                          size="sm"
-                          onClick={() =>
-                            decideCert.mutate({
-                              id: c.id,
-                              status: 'issued',
-                              feePaid: true,
-                              bgColor,
-                              accentColor,
-                              templateId: c.template_id ?? (editingTemplateId || null),
-                            })
-                          }
-                        >
-                          تأكيد الرسوم وإصدار
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="danger"
-                          onClick={() => decideCert.mutate({ id: c.id, status: 'rejected' })}
-                        >
-                          رفض
-                        </Button>
-                      </>
+                      <Button
+                        size="sm"
+                        onClick={() =>
+                          decideCert.mutate({
+                            id: c.id,
+                            status: 'issued',
+                            feePaid: true,
+                            bgColor,
+                            accentColor,
+                            templateId: c.template_id ?? (editingTemplateId || null),
+                          })
+                        }
+                      >
+                        {c.status === 'rejected' ? 'رفع الحجب وإصدار' : 'تأكيد الرسوم وإصدار'}
+                      </Button>
                     ) : (
                       <a
                         href={`mailto:?subject=${encodeURIComponent(`شهادة معتمدة: ${c.title_ar}`)}&body=${encodeURIComponent(
@@ -1626,6 +1637,19 @@ export function AdminExamsCertsPage() {
                         <Mail className="h-3.5 w-3.5" />
                         إرسال للإيميل
                       </a>
+                    )}
+                    {c.status !== 'rejected' && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setBlockTargetCert(c)
+                          setBlockReasonText(c.block_reason || '')
+                        }}
+                      >
+                        <Lock className="h-3.5 w-3.5" />
+                        حجب الشهادة
+                      </Button>
                     )}
                     <Button
                       size="sm"
@@ -1646,6 +1670,90 @@ export function AdminExamsCertsPage() {
             ]}
           />
         </section>
+      )}
+
+      {/* View Student Certificate Modal */}
+      {viewStudentCert && (
+        <div
+          onClick={() => setViewStudentCert(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/65 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[92vh] w-full max-w-3xl space-y-4 overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-navy-100 pb-3">
+              <h3 className="text-lg font-bold text-navy-900">
+                شهادة الطالب: {viewStudentCert.holder_name}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setViewStudentCert(null)}
+                className="rounded-lg p-1 text-navy-500 hover:bg-navy-50"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <CertificateCard cert={viewStudentCert} />
+          </div>
+        </div>
+      )}
+
+      {/* Block Certificate with Reason Modal */}
+      {blockTargetCert && (
+        <div
+          onClick={() => setBlockTargetCert(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/65 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md space-y-4 rounded-2xl bg-white p-5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-navy-100 pb-3">
+              <h3 className="flex items-center gap-2 text-base font-bold text-rose-800">
+                <Lock className="h-4 w-4" />
+                حجب شهادة: {blockTargetCert.holder_name}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setBlockTargetCert(null)}
+                className="rounded-lg p-1 text-navy-500 hover:bg-navy-50"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <Textarea
+              label="رسالة السبب التي ستظهر للطالب"
+              rows={3}
+              required
+              placeholder="مثال: يرجى مراجعة الإدارة أو استكمال الحضور العملي لتفعيل الشهادة"
+              value={blockReasonText}
+              onChange={(e) => setBlockReasonText(e.target.value)}
+            />
+            <div className="flex justify-end gap-2">
+              <Button type="button" size="sm" variant="outline" onClick={() => setBlockTargetCert(null)}>
+                إلغاء
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="danger"
+                loading={decideCert.isPending}
+                onClick={async () => {
+                  await decideCert.mutateAsync({
+                    id: blockTargetCert.id,
+                    status: 'rejected',
+                    blockReason: blockReasonText.trim() || 'تم حجب الشهادة مؤقتاً من الإدارة.',
+                  })
+                  setBlockTargetCert(null)
+                  setBlockReasonText('')
+                }}
+              >
+                تأكيد الحجب وإرسال الرسالة
+              </Button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Visual Certificate Template Picker Modal */}
