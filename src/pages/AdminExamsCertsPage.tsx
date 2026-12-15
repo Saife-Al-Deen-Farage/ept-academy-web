@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
-import { Award, BookOpen, ChevronDown, ChevronUp, Eye, EyeOff, FilePlus2, Mail, Palette, Pencil, Shuffle, Trash2 } from 'lucide-react'
+import { Award, BookOpen, ChevronDown, ChevronUp, Eye, EyeOff, FilePlus2, Mail, Palette, Pencil, Plus, Shuffle, Trash2, X } from 'lucide-react'
 import { CertificateCard } from '@/components/CertificateCard'
 import { StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -39,7 +39,7 @@ import {
   useSwapQuestionOrder,
   useUpdateQuestion,
 } from '@/features/exams/useExams'
-import { openReceipt } from '@/lib/storage'
+import { openReceipt, publicMediaUrl } from '@/lib/storage'
 import { formatEgp } from '@/lib/utils'
 import type { Certificate, ExamKind } from '@/types/db'
 
@@ -126,6 +126,7 @@ export function AdminExamsCertsPage() {
   }, [parsedBulk.questions])
 
   // Certificate template designer & bulk selection
+  const [templatePickerTarget, setTemplatePickerTarget] = useState<'editor' | 'examForm' | 'currentExam' | null>(null)
   const [editingTemplateId, setEditingTemplateId] = useState<string>('')
   const [tplName, setTplName] = useState('التصميم الافتراضي للأكاديمية')
   const [tplBgFile, setTplBgFile] = useState<File | null>(null)
@@ -492,13 +493,19 @@ export function AdminExamsCertsPage() {
               dir="ltr"
             />
             {isAdmin && templates.length > 0 && (
-              <Select
-                label="قالب تصميم الشهادة (اختياري)"
-                placeholder="استخدام التصميم الافتراضي"
-                value={examTemplateId}
-                onChange={(e) => setExamTemplateId(e.target.value)}
-                options={templates.map((t) => ({ value: t.id, label: t.name_ar }))}
-              />
+              <div className="space-y-1">
+                <label className="block text-xs font-semibold text-navy-800">قالب تصميم الشهادة (اختياري)</label>
+                <button
+                  type="button"
+                  onClick={() => setTemplatePickerTarget('examForm')}
+                  className="flex h-10 w-full items-center justify-between rounded-xl border border-navy-200 bg-white px-3 text-sm text-navy-900 hover:border-gold-400"
+                >
+                  <span className="truncate">
+                    {templates.find((t) => t.id === examTemplateId)?.name_ar ?? 'استخدام التصميم الافتراضي'}
+                  </span>
+                  <Palette className="h-4 w-4 shrink-0 text-gold-600" />
+                </button>
+              </div>
             )}
             {examKind === 'international_prep' && (
               <>
@@ -584,13 +591,19 @@ export function AdminExamsCertsPage() {
                   dir="ltr"
                 />
                 {isAdmin && templates.length > 0 && (
-                  <Select
-                    label="تصميم الشهادة"
-                    placeholder="الافتراضي"
-                    value={editExamTemplateId}
-                    onChange={(e) => setEditExamTemplateId(e.target.value)}
-                    options={templates.map((t) => ({ value: t.id, label: t.name_ar }))}
-                  />
+                  <div className="space-y-1">
+                    <label className="block text-xs font-semibold text-navy-800">تصميم الشهادة</label>
+                    <button
+                      type="button"
+                      onClick={() => setTemplatePickerTarget('currentExam')}
+                      className="flex h-10 min-w-[170px] items-center justify-between gap-2 rounded-xl border border-navy-200 bg-white px-3 text-xs font-semibold text-navy-900 hover:border-gold-400"
+                    >
+                      <span className="truncate">
+                        {templates.find((t) => t.id === editExamTemplateId)?.name_ar ?? 'الافتراضي'}
+                      </span>
+                      <Palette className="h-3.5 w-3.5 shrink-0 text-gold-600" />
+                    </button>
+                  </div>
                 )}
                 <Button
                   type="button"
@@ -1110,16 +1123,21 @@ export function AdminExamsCertsPage() {
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Select
-                label="القوالب المحفوظة"
-                placeholder="+ إنشاء قالب شهادة جديد"
-                value={editingTemplateId}
-                onChange={(e) => loadTemplateIntoEditor(e.target.value)}
-                options={templates.map((t) => ({
-                  value: t.id,
-                  label: `${t.name_ar}${t.is_default ? ' (الافتراضي)' : ''}`,
-                }))}
-              />
+              <div className="space-y-1">
+                <label className="block text-xs font-semibold text-navy-800">القوالب المحفوظة ({templates.length})</label>
+                <button
+                  type="button"
+                  onClick={() => setTemplatePickerTarget('editor')}
+                  className="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-navy-200 bg-white px-3 text-sm font-semibold text-navy-900 hover:border-gold-400"
+                >
+                  <span className="truncate">
+                    {editingTemplateId
+                      ? templates.find((t) => t.id === editingTemplateId)?.name_ar ?? 'قالب محدد'
+                      : '+ إنشاء قالب شهادة جديد'}
+                  </span>
+                  <Palette className="h-4 w-4 shrink-0 text-gold-600" />
+                </button>
+              </div>
               <Input
                 label="اسم التصميم / النسخة"
                 value={tplName}
@@ -1552,6 +1570,130 @@ export function AdminExamsCertsPage() {
             ]}
           />
         </section>
+      )}
+
+      {/* Visual Certificate Template Picker Modal */}
+      {templatePickerTarget && (
+        <div
+          onClick={() => setTemplatePickerTarget(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/60 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[88vh] w-full max-w-3xl space-y-4 overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-navy-100 pb-3">
+              <div>
+                <h3 className="flex items-center gap-2 text-lg font-bold text-navy-900">
+                  <Palette className="h-5 w-5 text-gold-600" />
+                  اختر تصميم الشهادة المناسب
+                </h3>
+                <p className="text-xs text-navy-500">
+                  اضغط على أي قالب لاختياره فوراً أو أنشئ قالباً جديداً.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTemplatePickerTarget(null)}
+                className="rounded-lg p-1 text-navy-500 hover:bg-navy-50"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
+              {/* Blank / Default option */}
+              <button
+                type="button"
+                onClick={() => {
+                  if (templatePickerTarget === 'editor') {
+                    loadTemplateIntoEditor('')
+                  } else if (templatePickerTarget === 'examForm') {
+                    setExamTemplateId('')
+                  } else {
+                    setEditExamTemplateId('')
+                  }
+                  setTemplatePickerTarget(null)
+                }}
+                className="flex aspect-[1.414/1] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-navy-200 bg-navy-50/40 p-4 text-center transition hover:border-gold-400 hover:bg-gold-50/40"
+              >
+                <Plus className="h-7 w-7 text-navy-700" />
+                <span className="text-xs font-bold text-navy-900">
+                  {templatePickerTarget === 'editor' ? 'إنشاء قالب شهادة جديد' : 'استخدام التصميم الافتراضي'}
+                </span>
+              </button>
+
+              {templates.map((tpl) => {
+                const thumbUrl = tpl.bg_image_path ? publicMediaUrl(tpl.bg_image_path) : null
+                const isSelected =
+                  (templatePickerTarget === 'editor' && editingTemplateId === tpl.id) ||
+                  (templatePickerTarget === 'examForm' && examTemplateId === tpl.id) ||
+                  (templatePickerTarget === 'currentExam' && editExamTemplateId === tpl.id)
+
+                return (
+                  <div
+                    key={tpl.id}
+                    className={`group relative overflow-hidden rounded-2xl border-2 transition ${
+                      isSelected ? 'border-gold-500 ring-2 ring-gold-300' : 'border-navy-100 hover:border-navy-300'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (templatePickerTarget === 'editor') {
+                          loadTemplateIntoEditor(tpl.id)
+                        } else if (templatePickerTarget === 'examForm') {
+                          setExamTemplateId(tpl.id)
+                        } else {
+                          setEditExamTemplateId(tpl.id)
+                        }
+                        setTemplatePickerTarget(null)
+                      }}
+                      className="w-full text-right"
+                    >
+                      <div
+                        className="relative aspect-[1.414/1] w-full overflow-hidden"
+                        style={{ backgroundColor: tpl.bg_color, borderBottom: `3px solid ${tpl.accent_color}` }}
+                      >
+                        {thumbUrl ? (
+                          <img src={thumbUrl} alt={tpl.name_ar} className="h-full w-full object-cover" />
+                        ) : (
+                          <div className="flex h-full w-full flex-col items-center justify-center gap-1 p-3 text-white">
+                            <Award className="h-6 w-6" style={{ color: tpl.accent_color }} />
+                            <span className="text-[11px] font-bold">EPT CERTIFICATE</span>
+                          </div>
+                        )}
+                        {tpl.is_default && (
+                          <span className="absolute top-2 right-2 rounded-full bg-gold-400 px-2 py-0.5 text-[10px] font-bold text-navy-950 shadow">
+                            الافتراضي
+                          </span>
+                        )}
+                      </div>
+                      <div className="bg-white p-2.5">
+                        <p className="truncate text-xs font-bold text-navy-900">{tpl.name_ar}</p>
+                      </div>
+                    </button>
+                    {templatePickerTarget === 'editor' && (
+                      <button
+                        type="button"
+                        title="حذف القالب"
+                        onClick={async (e) => {
+                          e.stopPropagation()
+                          if (!window.confirm(`هل تريد حذف قالب "${tpl.name_ar}"؟`)) return
+                          await deleteTemplate.mutateAsync(tpl.id)
+                          if (editingTemplateId === tpl.id) loadTemplateIntoEditor('')
+                        }}
+                        className="absolute top-2 left-2 rounded-lg bg-rose-600/90 p-1.5 text-white opacity-90 hover:bg-rose-700"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )
