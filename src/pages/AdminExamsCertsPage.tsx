@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
-import { ChevronDown, ChevronUp, Eye, EyeOff, Mail, Palette, Pencil, Shuffle, Trash2 } from 'lucide-react'
+import { Award, BookOpen, ChevronDown, ChevronUp, Eye, EyeOff, FilePlus2, Mail, Palette, Pencil, Shuffle, Trash2 } from 'lucide-react'
 import { CertificateCard } from '@/components/CertificateCard'
 import { StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -63,6 +63,9 @@ export function AdminExamsCertsPage() {
   const bulkIssueCerts = useBulkIssueCertificates()
   const saveTemplate = useSaveCertificateTemplate()
   const deleteTemplate = useDeleteCertificateTemplate()
+
+  // Active tab/section switcher
+  const [activeSection, setActiveSection] = useState<'exam' | 'questions' | 'designer' | 'certs'>('exam')
 
   // Exam form
   const [editingExamId, setEditingExamId] = useState<string | null>(null)
@@ -193,6 +196,7 @@ export function AdminExamsCertsPage() {
     setDurationMinutes(String(exam.duration_minutes))
     setExamTemplateId(exam.template_id ?? '')
     setIsPublished(exam.is_published)
+    setActiveSection('exam')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -344,10 +348,102 @@ export function AdminExamsCertsPage() {
   }
 
   return (
-    <div className="space-y-10">
-      <h1 className="text-2xl font-bold text-navy-900">إدارة الامتحانات والشهادات</h1>
+    <div className="space-y-6">
+      <div className="space-y-1">
+        <h1 className="text-2xl font-bold text-navy-900">إدارة الامتحانات والشهادات</h1>
+        <p className="text-xs text-navy-600">اختر القسم المطلوب لفتحه والعمل عليه بشكل منظم.</p>
+      </div>
+
+      {/* Section Switcher Cards */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <button
+          type="button"
+          onClick={() => setActiveSection('exam')}
+          className={`flex items-start gap-3 rounded-2xl border p-4 text-right transition-all ${
+            activeSection === 'exam'
+              ? 'border-gold-400 bg-gold-50/70 shadow-sm ring-2 ring-gold-300'
+              : 'border-navy-100 bg-white hover:border-navy-200 hover:bg-navy-50/40'
+          }`}
+        >
+          <div className="rounded-xl bg-navy-900 p-2 text-gold-400">
+            <FilePlus2 className="h-5 w-5" />
+          </div>
+          <div className="space-y-0.5">
+            <p className="text-sm font-bold text-navy-950">
+              {editingExamId ? 'تعديل الاختبار الحالي' : 'إضافة اختبار وشهادة'}
+            </p>
+            <p className="text-[11px] text-navy-600">إنشاء اختبار جديد أو تعديل بياناته</p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveSection('questions')}
+          className={`flex items-start gap-3 rounded-2xl border p-4 text-right transition-all ${
+            activeSection === 'questions'
+              ? 'border-gold-400 bg-gold-50/70 shadow-sm ring-2 ring-gold-300'
+              : 'border-navy-100 bg-white hover:border-navy-200 hover:bg-navy-50/40'
+          }`}
+        >
+          <div className="rounded-xl bg-navy-900 p-2 text-gold-400">
+            <BookOpen className="h-5 w-5" />
+          </div>
+          <div className="space-y-0.5">
+            <p className="text-sm font-bold text-navy-950">بنك الأسئلة (MCQ)</p>
+            <p className="text-[11px] text-navy-600">{exams.length} امتحان • استيراد وتعديل وترتيب</p>
+          </div>
+        </button>
+
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={() => setActiveSection('designer')}
+            className={`flex items-start gap-3 rounded-2xl border p-4 text-right transition-all ${
+              activeSection === 'designer'
+                ? 'border-gold-400 bg-gold-50/70 shadow-sm ring-2 ring-gold-300'
+                : 'border-navy-100 bg-white hover:border-navy-200 hover:bg-navy-50/40'
+            }`}
+          >
+            <div className="rounded-xl bg-navy-900 p-2 text-gold-400">
+              <Palette className="h-5 w-5" />
+            </div>
+            <div className="space-y-0.5">
+              <p className="text-sm font-bold text-navy-950">محرر قوالب الشهادات</p>
+              <p className="text-[11px] text-navy-600">{templates.length} قالب محفوظ • رفع الإسطمبة</p>
+            </div>
+          </button>
+        )}
+
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={() => setActiveSection('certs')}
+            className={`flex items-start gap-3 rounded-2xl border p-4 text-right transition-all ${
+              activeSection === 'certs'
+                ? 'border-gold-400 bg-gold-50/70 shadow-sm ring-2 ring-gold-300'
+                : 'border-navy-100 bg-white hover:border-navy-200 hover:bg-navy-50/40'
+            }`}
+          >
+            <div className="rounded-xl bg-navy-900 p-2 text-gold-400">
+              <Award className="h-5 w-5" />
+            </div>
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-1.5">
+                <p className="text-sm font-bold text-navy-950">مراجعة وإصدار الشهادات</p>
+                {pendingCerts.length > 0 && (
+                  <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                    {pendingCerts.length}
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] text-navy-600">{certs.length} شهادة • اعتماد وحذف</p>
+            </div>
+          </button>
+        )}
+      </div>
 
       {/* Create / Edit Exam */}
+      {activeSection === 'exam' && (
       <Card className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-bold text-navy-900">
@@ -425,9 +521,11 @@ export function AdminExamsCertsPage() {
           </div>
         </form>
       </Card>
+      )}
 
       {/* Questions */}
-      {exams.length > 0 && (
+      {activeSection === 'questions' && (
+      exams.length > 0 ? (
         <Card className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-bold text-navy-900">بنك الأسئلة (MCQ)</h2>
@@ -946,10 +1044,15 @@ export function AdminExamsCertsPage() {
             )}
           </div>
         </Card>
+      ) : (
+        <Card className="p-6 text-center text-sm text-navy-600">
+          لا توجد امتحانات بعد. أضف أول اختبار من تبويب <strong>إضافة اختبار وشهادة</strong>.
+        </Card>
+      )
       )}
 
-      {/* Certificate Designer & Bulk Approval */}
-      {isAdmin && (
+      {/* Certificate Designer */}
+      {isAdmin && activeSection === 'designer' && (
         <section className="space-y-6">
           <Card className="space-y-5 border-gold-200">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1276,7 +1379,12 @@ export function AdminExamsCertsPage() {
               }}
             />
           </Card>
+        </section>
+      )}
 
+      {/* Certificates Review & Bulk Approval */}
+      {isAdmin && activeSection === 'certs' && (
+        <section className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-xl font-bold text-navy-900">مراجعة وإصدار الشهادات</h2>
