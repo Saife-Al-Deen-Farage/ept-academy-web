@@ -6,6 +6,7 @@ import { Countdown } from '@/components/Countdown'
 import { Pill } from '@/components/ui/Badge'
 import { ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
+import { PartnersStrip } from '@/components/PartnersStrip'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { InteractiveCard, Reveal } from '@/components/ui/Motion'
 import { useAnnouncements, useHonors, usePartners } from '@/features/content/useContent'
@@ -508,6 +509,10 @@ export function HomePage() {
             </div>
           </div>
         </section>
+      </Reveal>
+
+      <Reveal>
+        <PartnersStrip />
       </Reveal>
 
       {lightboxSrc && (
