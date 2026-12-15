@@ -61,6 +61,7 @@ export const revenueSourceLabels: Record<RevenueSource, string> = {
   course: 'الكورسات',
   scholarship: 'المنحة الشاملة',
   product: 'المنتجات الرقمية',
+  certificate: 'الشهادات',
 }
 
 export const scholarshipStatusLabels: Record<ScholarshipEnrollmentStatus, string> = {

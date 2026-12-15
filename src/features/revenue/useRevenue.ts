@@ -60,6 +60,7 @@ export function summarizeRevenue(entries: RevenueEntry[]): RevenueSummary {
     course: { total: 0, count: 0 },
     scholarship: { total: 0, count: 0 },
     product: { total: 0, count: 0 },
+    certificate: { total: 0, count: 0 },
   }
   let total = 0
   for (const entry of entries) {

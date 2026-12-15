@@ -18,7 +18,7 @@ import {
 } from '@/features/revenue/useRevenue'
 import { useSchedules } from '@/features/schedule/useSchedule'
 import { useBankSettings } from '@/features/settings/useSettings'
-import { downloadCsv } from '@/lib/csv'
+import { downloadExcel } from '@/lib/csv'
 import { paymentMethodLabels, revenueSourceLabels } from '@/lib/labels'
 import { formatDateTimeAr, formatEgp } from '@/lib/utils'
 import type { RevenueEntry } from '@/types/db'
@@ -58,20 +58,21 @@ export function AdminDashboardPage() {
   const items = revenueByItem(entries)
 
   function exportExcel() {
-    downloadCsv(
+    downloadExcel(
       `ept-revenue-${range}`,
       ['المصدر', 'البند', 'المبلغ (ج.م)', 'الطريقة', 'الاسم', 'الهاتف', 'البريد', 'الرقم المحول منه', 'تاريخ الاعتماد'],
       entries.map((e) => [
-        revenueSourceLabels[e.source],
-        e.installment_number ? `${e.item_title} (قسط ${e.installment_number})` : e.item_title,
-        e.amount_egp,
-        paymentMethodLabels[e.method],
-        e.payer_name,
-        e.payer_phone,
-        e.payer_email ?? '',
-        e.sender_number,
-        e.decided_at ?? e.submitted_at,
-      ])
+        revenueSourceLabels[e.source] ?? e.source,
+        e.installment_number ? `${e.item_title} (قسط ${e.installment_number})` : e.item_title || '—',
+        Number(e.amount_egp) || 0,
+        paymentMethodLabels[e.method] ?? e.method,
+        e.payer_name || '—',
+        e.payer_phone || '—',
+        e.payer_email ?? '—',
+        e.sender_number || '—',
+        formatDateTimeAr(e.decided_at ?? e.submitted_at),
+      ]),
+      'إيرادات أكاديمية EPT',
     )
   }
 
