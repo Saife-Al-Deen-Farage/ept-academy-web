@@ -6,14 +6,15 @@ export type ButtonVariant = 'primary' | 'gold' | 'outline' | 'ghost' | 'danger' 
 export type ButtonSize = 'sm' | 'md' | 'lg'
 
 const variantClasses: Record<ButtonVariant, string> = {
-  primary: 'bg-navy-700 text-white hover:bg-navy-800 active:bg-navy-900 disabled:bg-navy-300',
-  gold: 'bg-gold-400 text-navy-950 hover:bg-gold-300 active:bg-gold-500 disabled:bg-gold-200 disabled:text-navy-400',
+  primary:
+    'bg-navy-700 text-white hover:bg-navy-800 hover:shadow-[0_10px_22px_-8px_rgba(11,44,113,0.5)] active:bg-navy-900 disabled:bg-navy-300',
+  gold: 'bg-gold-400 text-navy-950 hover:bg-gold-300 hover:shadow-[0_10px_24px_-6px_rgba(246,188,51,0.55)] active:bg-gold-500 disabled:bg-gold-200 disabled:text-navy-400',
   outline:
-    'border border-navy-200 bg-white text-navy-800 hover:border-navy-300 hover:bg-navy-50 disabled:opacity-50',
+    'border border-navy-200 bg-white text-navy-800 hover:border-gold-400 hover:bg-navy-50/60 hover:shadow-[0_6px_16px_-6px_rgba(11,44,113,0.18)] disabled:opacity-50',
   ghost: 'text-navy-700 hover:bg-navy-50 disabled:opacity-50',
-  danger: 'bg-rose-600 text-white hover:bg-rose-700 disabled:bg-rose-300',
-  success: 'bg-emerald-600 text-white hover:bg-emerald-700 disabled:bg-emerald-300',
-  light: 'bg-white/10 text-white ring-1 ring-white/25 hover:bg-white/20 disabled:opacity-50',
+  danger: 'bg-rose-600 text-white hover:bg-rose-700 hover:shadow-[0_8px_20px_-6px_rgba(225,29,72,0.45)] disabled:opacity-50',
+  success: 'bg-emerald-600 text-white hover:bg-emerald-700 hover:shadow-[0_8px_20px_-6px_rgba(5,150,105,0.45)] disabled:opacity-50',
+  light: 'bg-white/10 text-white ring-1 ring-white/25 hover:bg-white/20 hover:ring-gold-300/60 disabled:opacity-50',
 }
 
 const sizeClasses: Record<ButtonSize, string> = {
@@ -24,7 +25,7 @@ const sizeClasses: Record<ButtonSize, string> = {
 
 export function buttonClasses(variant: ButtonVariant = 'primary', size: ButtonSize = 'md', className?: string) {
   return cn(
-    'inline-flex select-none items-center justify-center gap-2 whitespace-nowrap font-semibold transition-colors duration-150 disabled:cursor-not-allowed',
+    'inline-flex select-none items-center justify-center gap-2 whitespace-nowrap font-semibold transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97] disabled:pointer-events-none disabled:cursor-not-allowed',
     variantClasses[variant],
     sizeClasses[size],
     className

@@ -3,6 +3,7 @@ import { Download, Send, Video } from 'lucide-react'
 import { Pill, StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
+import { CollapsibleSection } from '@/components/ui/CollapsibleSection'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Checkbox, FileInput, Input, Textarea } from '@/components/ui/Input'
 import { useAuth } from '@/features/auth/useAuth'
@@ -111,8 +112,12 @@ export function LiveRoomsPage() {
       </div>
 
       {isStaff && (
-        <Card className="space-y-4">
-          <h2 className="text-lg font-bold text-navy-900">إنشاء غرفة محاضرة جديدة (للمدرب والإدارة)</h2>
+        <CollapsibleSection
+          title="إنشاء غرفة محاضرة جديدة (للمدرب والإدارة)"
+          subtitle="اضغط هنا لفتح نموذج إضافة غرفة محاضرة ورابط Google Meet / Teams"
+          icon={<Video className="h-5 w-5" />}
+          defaultOpen={false}
+        >
           <form onSubmit={handleCreateRoom} className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <Input label="عنوان الغرفة / المحاضرة" required value={titleAr} onChange={(e) => setTitleAr(e.target.value)} />
@@ -127,7 +132,7 @@ export function LiveRoomsPage() {
             <Checkbox label="محاضرة مدفوعة (تخضع لموافقة الأدمن وتحديد رسوم الخدمة)" checked={isPaid} onChange={(e) => setIsPaid(e.target.checked)} />
             <Button type="submit" variant="gold" loading={createRoom.isPending}>إنشاء الغرفة</Button>
           </form>
-        </Card>
+        </CollapsibleSection>
       )}
 
       {selectedRoom && (

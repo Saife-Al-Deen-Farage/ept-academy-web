@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
+import { CollapsibleSection } from '@/components/ui/CollapsibleSection'
 import { Checkbox, FileInput, Input, Select, Textarea } from '@/components/ui/Input'
 import { Table } from '@/components/ui/Table'
 import {
@@ -18,6 +18,7 @@ export function AdminCoursesPage() {
   const { data: departments = [] } = useDepartments()
   const saveCourse = useSaveCourse()
 
+  const [formOpen, setFormOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | undefined>(undefined)
   const [departmentId, setDepartmentId] = useState('')
   const [titleAr, setTitleAr] = useState('')
@@ -79,11 +80,16 @@ export function AdminCoursesPage() {
     <div className="space-y-6">
       <h1 className="text-2xl font-bold text-navy-900">إدارة الدورات</h1>
 
-      <Card>
+      <CollapsibleSection
+        title={editingId ? 'تعديل دورة' : 'إضافة دورة جديدة'}
+        subtitle="اضغط هنا لفتح نموذج إضافة أو تعديل الدورة"
+        open={formOpen || Boolean(editingId)}
+        onToggle={(next) => {
+          setFormOpen(next)
+          if (!next && editingId) setEditingId(undefined)
+        }}
+      >
         <form onSubmit={handleSubmit} className="space-y-4">
-          <h2 className="text-lg font-bold text-navy-900">
-            {editingId ? 'تعديل دورة' : 'إضافة دورة جديدة'}
-          </h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <Select
               label="القسم"
@@ -115,7 +121,7 @@ export function AdminCoursesPage() {
             {editingId && <Button variant="outline" onClick={resetForm}>إلغاء</Button>}
           </div>
         </form>
-      </Card>
+      </CollapsibleSection>
 
       {isLoading ? (
         <p className="text-sm text-navy-500">جاري تحميل الدورات...</p>

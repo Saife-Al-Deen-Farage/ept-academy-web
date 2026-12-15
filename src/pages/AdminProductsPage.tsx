@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { TargetAudienceFields } from '@/components/TargetAudienceFields'
 import { StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
+import { CollapsibleSection } from '@/components/ui/CollapsibleSection'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Checkbox, FileInput, Input, Select, Textarea } from '@/components/ui/Input'
 import { Table } from '@/components/ui/Table'
@@ -23,6 +23,7 @@ import type { EducationStage, PaymentStatus, Product, TargetAudience } from '@/t
 export function AdminProductsPage() {
   const { user } = useAuth()
   const { data: products = [] } = useProducts(true)
+  const [formOpen, setFormOpen] = useState(false)
   const [orderFilter, setOrderFilter] = useState<PaymentStatus | 'all'>('pending')
   const { data: orders = [], isLoading: loadingOrders } = useProductOrdersAdmin(orderFilter)
   const saveProduct = useSaveProduct()
@@ -100,9 +101,16 @@ export function AdminProductsPage() {
     <div className="space-y-8">
       <h1 className="text-2xl font-bold text-navy-900">إدارة المنتجات الرقمية والطلبات</h1>
 
-      <Card>
+      <CollapsibleSection
+        title={editingId ? 'تعديل منتج' : 'إضافة منتج جديد'}
+        subtitle="اضغط هنا لفتح نموذج إضافة أو تعديل المنتج الرقمي"
+        open={formOpen || Boolean(editingId)}
+        onToggle={(next) => {
+          setFormOpen(next)
+          if (!next && editingId) setEditingId(undefined)
+        }}
+      >
         <form onSubmit={handleSaveProduct} className="space-y-4">
-          <h2 className="text-lg font-bold text-navy-900">{editingId ? 'تعديل منتج' : 'إضافة منتج جديد'}</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <Input label="اسم المنتج (مثل: حساب Canva Pro)" required value={titleAr} onChange={(e) => setTitleAr(e.target.value)} />
             <Input label="السعر الحالي (ج.م)" type="number" min="0" step="0.01" required value={priceEgp} onChange={(e) => setPriceEgp(e.target.value)} dir="ltr" />
@@ -137,7 +145,7 @@ export function AdminProductsPage() {
             {editingId && <Button variant="outline" onClick={resetForm}>إلغاء</Button>}
           </div>
         </form>
-      </Card>
+      </CollapsibleSection>
 
       {products.length > 0 && (
         <Table<Product>

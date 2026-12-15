@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
+import { CollapsibleSection } from '@/components/ui/CollapsibleSection'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { FileInput, Input, Select } from '@/components/ui/Input'
 import { Table } from '@/components/ui/Table'
@@ -72,9 +72,12 @@ export function AdminSchedulePage() {
     <div className="space-y-8">
       <h1 className="text-2xl font-bold text-navy-900">إدارة جدول الأكاديمية (مع كشف التعارض)</h1>
 
-      <Card>
+      <CollapsibleSection
+        title="إضافة حصة للجدول"
+        subtitle="اضغط هنا لفتح نموذج إضافة حصة أسبوعية جديدة مع كشف التعارض"
+        defaultOpen={false}
+      >
         <form onSubmit={handleSave} className="space-y-4">
-          <h2 className="text-lg font-bold text-navy-900">إضافة حصة للجدول</h2>
           <div className="grid gap-4 sm:grid-cols-3">
             <Select
               label="الدورة"
@@ -123,7 +126,7 @@ export function AdminSchedulePage() {
             حفظ الموعد في الجدول
           </Button>
         </form>
-      </Card>
+      </CollapsibleSection>
 
       {schedules.length === 0 ? (
         <EmptyState title="لا توجد مواعيد في الجدول بعد" />
