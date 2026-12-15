@@ -40,7 +40,8 @@ import {
   useUpdateQuestion,
 } from '@/features/exams/useExams'
 import { openReceipt, publicMediaUrl } from '@/lib/storage'
-import { formatEgp } from '@/lib/utils'
+import { supabase } from '@/lib/supabase'
+import { formatEgp, fromDateTimeLocal, toDateTimeLocal } from '@/lib/utils'
 import type { Certificate, ExamKind } from '@/types/db'
 
 export function AdminExamsCertsPage() {
@@ -77,6 +78,11 @@ export function AdminExamsCertsPage() {
   const [extUrl, setExtUrl] = useState('')
   const [certTitle, setCertTitle] = useState('')
   const [certFee, setCertFee] = useState('0')
+  const [promoFee, setPromoFee] = useState('')
+  const [promoLabel, setPromoLabel] = useState('')
+  const [promoStartsAt, setPromoStartsAt] = useState('')
+  const [promoEndsAt, setPromoEndsAt] = useState('')
+  const [notifyStudents, setNotifyStudents] = useState(false)
   const [passingScore, setPassingScore] = useState('60')
   const [pointsReward, setPointsReward] = useState('30')
   const [durationMinutes, setDurationMinutes] = useState('0')
@@ -175,6 +181,11 @@ export function AdminExamsCertsPage() {
     setExtUrl('')
     setCertTitle('')
     setCertFee('0')
+    setPromoFee('')
+    setPromoLabel('')
+    setPromoStartsAt('')
+    setPromoEndsAt('')
+    setNotifyStudents(false)
     setPassingScore('60')
     setPointsReward('30')
     setDurationMinutes('0')
@@ -192,6 +203,11 @@ export function AdminExamsCertsPage() {
     setExtUrl(exam.external_url)
     setCertTitle(exam.certificate_title_ar)
     setCertFee(String(exam.certificate_fee_egp))
+    setPromoFee(exam.promo_fee_egp !== null && exam.promo_fee_egp !== undefined ? String(exam.promo_fee_egp) : '')
+    setPromoLabel(exam.promo_label_ar ?? '')
+    setPromoStartsAt(toDateTimeLocal(exam.promo_starts_at))
+    setPromoEndsAt(toDateTimeLocal(exam.promo_ends_at))
+    setNotifyStudents(false)
     setPassingScore(String(exam.passing_score))
     setPointsReward(String(exam.points_reward))
     setDurationMinutes(String(exam.duration_minutes))
@@ -213,6 +229,10 @@ export function AdminExamsCertsPage() {
       external_url: extUrl.trim(),
       certificate_title_ar: certTitle.trim() || titleAr.trim(),
       certificate_fee_egp: Number(certFee) || 0,
+      promo_fee_egp: promoFee.trim() !== '' ? Math.max(0, Number(promoFee) || 0) : null,
+      promo_label_ar: promoLabel.trim(),
+      promo_starts_at: fromDateTimeLocal(promoStartsAt),
+      promo_ends_at: fromDateTimeLocal(promoEndsAt),
       passing_score: Number(passingScore) || 60,
       points_reward: Number(pointsReward) || 30,
       duration_minutes: Math.max(0, Number(durationMinutes) || 0),
@@ -220,6 +240,17 @@ export function AdminExamsCertsPage() {
       is_published: isPublished,
       ...(editingExamId ? {} : { created_by: user?.id ?? null }),
     })
+    if (notifyStudents && promoFee.trim() !== '') {
+      const pVal = Math.max(0, Number(promoFee) || 0)
+      const origVal = Number(certFee) || 0
+      const priceText = pVal === 0 ? 'مجانية لفترة محدودة!' : `${formatEgp(pVal)} بدلاً من ${formatEgp(origVal)}`
+      await supabase.from('student_notices').insert({
+        title_ar: `${promoLabel.trim() || 'عرض خاص على الشهادة'}: ${certTitle.trim() || titleAr.trim()}`,
+        body_ar: `الرسوم الآن ${priceText}${promoEndsAt ? ` — ينتهي العرض في ${promoEndsAt.replace('T', ' ')}` : ''}. ادخل لقسم الشهادات للاستفادة من العرض!`,
+        target_kind: 'all',
+        created_by: user?.id ?? null,
+      })
+    }
     resetExamForm()
   }
 
@@ -515,6 +546,51 @@ export function AdminExamsCertsPage() {
             )}
           </div>
           <Textarea label="الوصف" rows={2} value={descriptionAr} onChange={(e) => setDescriptionAr(e.target.value)} />
+          {isAdmin && (
+            <div className="space-y-3 rounded-xl border border-gold-200 bg-gold-50/40 p-3.5">
+              <p className="text-xs font-bold text-navy-900">
+                تخفيض وعرض محدود على رسوم الشهادة (اختياري)
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <Input
+                  label="سعر العرض (0 = مجاني مؤقتاً)"
+                  type="number"
+                  min="0"
+                  placeholder="اتركه فارغاً بدون عرض"
+                  value={promoFee}
+                  onChange={(e) => setPromoFee(e.target.value)}
+                  dir="ltr"
+                />
+                <Input
+                  label="نص/شارة العرض"
+                  placeholder="مثال: عرض لفترة محدودة"
+                  value={promoLabel}
+                  onChange={(e) => setPromoLabel(e.target.value)}
+                />
+                <Input
+                  label="بداية العرض"
+                  type="datetime-local"
+                  value={promoStartsAt}
+                  onChange={(e) => setPromoStartsAt(e.target.value)}
+                  dir="ltr"
+                />
+                <Input
+                  label="نهاية العرض (التايمر)"
+                  type="datetime-local"
+                  value={promoEndsAt}
+                  onChange={(e) => setPromoEndsAt(e.target.value)}
+                  dir="ltr"
+                />
+              </div>
+              {promoFee.trim() !== '' && (
+                <Checkbox
+                  label="إرسال إشعار لجميع الطلاب بهذا العرض والتخفيض"
+                  checked={notifyStudents}
+                  onChange={(e) => setNotifyStudents(e.target.checked)}
+                />
+              )}
+            </div>
+          )}
           <Checkbox label="منشور للطلاب" checked={isPublished} onChange={(e) => setIsPublished(e.target.checked)} />
           <div className="flex flex-wrap gap-2">
             <Button type="submit" loading={saveExam.isPending}>

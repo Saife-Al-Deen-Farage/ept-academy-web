@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Award, CheckCircle2, Clock, ExternalLink, FileCheck2, Lock } from 'lucide-react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { Award, CheckCircle2, Clock, ExternalLink, FileCheck2, Globe2, GraduationCap, Lock, Sparkles, X } from 'lucide-react'
 import { CertificateCard } from '@/components/CertificateCard'
 import { Pill } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
@@ -9,6 +10,7 @@ import { FileInput } from '@/components/ui/Input'
 import { useAuth } from '@/features/auth/useAuth'
 import {
   deduplicateStudentCerts,
+  getEffectiveCertFee,
   useExamQuestions,
   useMyAttempts,
   useMyCertificates,
@@ -32,6 +34,8 @@ export function ExamsAndCertsPage() {
   const requestCert = useRequestCertificate()
 
   const [answers, setAnswers] = useState<Record<string, number>>({})
+  const [activePortal, setActivePortal] = useState<'international' | 'academy' | 'my_certs' | null>(null)
+  const [nowTick, setNowTick] = useState(() => Date.now())
   const [result, setResult] = useState<{ score: number; passed: boolean; correct: number; total: number } | null>(null)
   const [proofFile, setProofFile] = useState<File | null>(null)
   const [msg, setMsg] = useState('')
@@ -80,6 +84,27 @@ export function ExamsAndCertsPage() {
     const s = secs % 60
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
   }
+
+  useEffect(() => {
+    const t = window.setInterval(() => setNowTick(Date.now()), 30000)
+    return () => window.clearInterval(t)
+  }, [])
+
+  function formatPromoRemaining(endsAt: Date | null) {
+    if (!endsAt) return null
+    const diffMs = endsAt.getTime() - nowTick
+    if (diffMs <= 0) return null
+    const totalMins = Math.floor(diffMs / 60000)
+    const days = Math.floor(totalMins / (60 * 24))
+    const hours = Math.floor((totalMins % (60 * 24)) / 60)
+    const mins = totalMins % 60
+    if (days > 0) return `${days} يوم و ${hours} ساعة`
+    if (hours > 0) return `${hours} ساعة و ${mins} دقيقة`
+    return `${mins} دقيقة`
+  }
+
+  const internationalExams = exams.filter((e) => e.exam_kind === 'international_prep')
+  const academyExams = exams.filter((e) => e.exam_kind !== 'international_prep')
 
   if (!user) {
     return (
@@ -232,119 +257,271 @@ export function ExamsAndCertsPage() {
         </Card>
       )}
 
-      {/* Available Exams */}
-      <section className="space-y-4">
-        <h2 className="text-xl font-bold text-navy-900">الاختبارات والشهادات المتاحة</h2>
-        {isLoading ? (
-          <p className="text-sm text-navy-500">جاري التحميل...</p>
-        ) : exams.length === 0 ? (
-          <EmptyState title="لا توجد اختبارات منشورة حالياً" />
-        ) : (
-          <div className="grid gap-4 md:grid-cols-2">
-            {exams.map((exam) => {
-              const extUrl = safeUrl(exam.external_url)
-              const passedBefore = attempts.some((a) => a.exam_id === exam.id && a.passed)
-              return (
-                <Card key={exam.id} className="flex flex-col justify-between gap-4">
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <Pill tone={exam.exam_kind === 'international_prep' ? 'gold' : 'neutral'}>
-                        {exam.exam_kind === 'international_prep' ? `شهادة دولية: ${exam.external_provider}` : 'اختبار الأكاديمية'}
-                      </Pill>
-                      {passedBefore && (
-                        <Pill tone="approved">
-                          <CheckCircle2 className="h-3 w-3" />
-                          ناجح
-                        </Pill>
-                      )}
+      {/* 3 Cinematic Interactive Portals */}
+      {!activeExam && (
+        <div className="grid gap-5 md:grid-cols-3">
+          {[
+            {
+              key: 'international' as const,
+              title: 'الشهادات والامتحانات الدولية',
+              subtitle: 'مسارات Google و Amazon المعتمدة ورفع شهاداتك الدولية',
+              count: `${internationalExams.length} مسار متاح`,
+              icon: Globe2,
+              accent: 'from-sky-400 via-gold-400 to-navy-600',
+            },
+            {
+              key: 'academy' as const,
+              title: 'الاختبارات والشهادات المتاحة',
+              subtitle: 'اختبارات الدورات والمسابقات المعتمدة بالأكاديمية',
+              count: `${academyExams.length} اختبار متاح`,
+              icon: GraduationCap,
+              accent: 'from-gold-400 via-amber-300 to-navy-600',
+            },
+            {
+              key: 'my_certs' as const,
+              title: 'شهاداتي',
+              subtitle: 'عرض وتحميل شهاداتك الصادرة ورمز QR وسداد الرسوم',
+              count: `${myCerts.length} شهادة`,
+              icon: Award,
+              accent: 'from-emerald-400 via-gold-400 to-navy-600',
+            },
+          ].map((portal) => {
+            const Icon = portal.icon
+            return (
+              <motion.button
+                key={portal.key}
+                type="button"
+                whileHover={{ y: -6, scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                onClick={() => setActivePortal(portal.key)}
+                className="group relative overflow-hidden rounded-3xl p-[2px] text-right shadow-md transition-shadow duration-300 hover:shadow-[0_18px_45px_-12px_rgba(246,188,51,0.45)]"
+              >
+                {/* Animated Glowing Edge Aura */}
+                <span
+                  aria-hidden="true"
+                  className={`absolute inset-0 bg-gradient-to-br ${portal.accent} opacity-35 transition-opacity duration-300 group-hover:opacity-100`}
+                />
+                <div className="relative flex h-full flex-col justify-between gap-5 rounded-[22px] bg-gradient-to-br from-navy-950 via-navy-900 to-navy-800 p-6 text-white">
+                  {/* Sweeping Light Sheen */}
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -top-20 -right-20 h-44 w-44 rounded-full bg-gold-400/15 blur-2xl transition-transform duration-500 group-hover:scale-150"
+                  />
+                  <div className="relative flex items-start justify-between gap-3">
+                    <div className="rounded-2xl border border-gold-400/30 bg-white/10 p-3 text-gold-300 transition-transform duration-300 group-hover:scale-110 group-hover:border-gold-300">
+                      <Icon className="h-6 w-6" />
                     </div>
-                    <h3 className="text-base font-bold text-navy-950">{exam.title_ar}</h3>
-                    {exam.description_ar && <p className="text-xs text-navy-600">{exam.description_ar}</p>}
-                    <p className="text-xs text-navy-500">
-                      رسوم الشهادة: <strong>{exam.certificate_fee_egp > 0 ? formatEgp(exam.certificate_fee_egp) : 'مجانية'}</strong> • المكافأة: <strong>{exam.points_reward} نقطة</strong>
-                    </p>
-                    <p className="text-[11px] text-navy-400">{exam.certificate_rights_ar}</p>
+                    <span className="rounded-full border border-gold-400/40 bg-gold-400/15 px-3 py-1 text-xs font-bold text-gold-200">
+                      {portal.count}
+                    </span>
                   </div>
-
-                  {exam.exam_kind === 'international_prep' ? (
-                    <div className="space-y-3 border-t border-navy-50 pt-3">
-                      {extUrl && (
-                        <a
-                          href={extUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 text-xs font-bold text-navy-700 underline"
-                        >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                          الانتقال إلى منصة الامتحان ({exam.external_provider})
-                        </a>
-                      )}
-                      <FileInput
-                        label="ارفع صورة/PDF شهادة Google أو Amazon بعد اجتيازها"
-                        accept="image/*,application/pdf"
-                        file={proofFile}
-                        onChange={setProofFile}
-                      />
-                      <Button
-                        size="sm"
-                        variant="gold"
-                        disabled={!proofFile}
-                        loading={requestCert.isPending}
-                        onClick={() => handleRequestCertificate(exam, proofFile)}
-                      >
-                        <FileCheck2 className="h-4 w-4" />
-                        إرسال الشهادة للحصول على شهادة الأكاديمية
-                      </Button>
-                    </div>
-                  ) : (
-                    <div className="flex flex-wrap items-center gap-2 border-t border-navy-50 pt-3">
-                      <Button size="sm" variant="primary" onClick={() => { setActiveExam(exam); setResult(null); setAnswers({}) }}>
-                        بدء الاختبار
-                      </Button>
-                      {passedBefore && (() => {
-                        const existing = myCerts.find((c) => c.exam_id === exam.id && c.status !== 'rejected')
-                        if (!existing) {
-                          return (
-                            <Button size="sm" variant="gold" loading={requestCert.isPending} onClick={() => handleRequestCertificate(exam)}>
-                              طلب الشهادة
-                            </Button>
-                          )
-                        }
-                        return (
-                          <span className="rounded-lg bg-navy-50 px-2.5 py-1 text-xs font-semibold text-navy-700">
-                            {existing.status === 'issued'
-                              ? 'تم إصدار الشهادة ✓'
-                              : existing.status === 'pending_review'
-                                ? 'الشهادة قيد المراجعة'
-                                : 'بانتظار سداد الرسوم (أدناه)'}
-                          </span>
-                        )
-                      })()}
-                    </div>
-                  )}
-                </Card>
-              )
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* My Certificates */}
-      <section className="space-y-4">
-        <div className="flex items-center gap-2">
-          <Award className="h-5 w-5 text-gold-600" />
-          <h2 className="text-xl font-bold text-navy-900">شهاداتي</h2>
+                  <div className="relative space-y-1.5">
+                    <h2 className="text-lg font-bold text-white transition-colors group-hover:text-gold-300">
+                      {portal.title}
+                    </h2>
+                    <p className="text-xs leading-relaxed text-navy-200">{portal.subtitle}</p>
+                  </div>
+                  <div className="relative flex items-center gap-1.5 text-xs font-bold text-gold-300">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>اضغط للدخول</span>
+                  </div>
+                </div>
+              </motion.button>
+            )
+          })}
         </div>
-        {myCerts.length === 0 ? (
-          <EmptyState title="لم تصدر لك شهادات بعد" />
-        ) : (
-          <div className="space-y-6">
-            {myCerts.map((cert) => (
-              <CertificateCard key={cert.id} cert={cert} />
-            ))}
-          </div>
+      )}
+
+      {/* Portal Modal */}
+      <AnimatePresence>
+        {activePortal && !activeExam && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setActivePortal(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/65 p-4 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94, y: 16 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.94, y: 16 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              onClick={(e) => e.stopPropagation()}
+              className="max-h-[90vh] w-full max-w-4xl space-y-5 overflow-y-auto rounded-3xl border border-gold-300/60 bg-white p-6 shadow-2xl"
+            >
+              <div className="flex items-center justify-between gap-3 border-b border-navy-100 pb-3">
+                <h2 className="text-xl font-bold text-navy-950">
+                  {activePortal === 'international'
+                    ? 'الشهادات والامتحانات الدولية'
+                    : activePortal === 'academy'
+                      ? 'الاختبارات والشهادات المتاحة'
+                      : 'شهاداتي'}
+                </h2>
+                <button
+                  type="button"
+                  aria-label="إغلاق"
+                  onClick={() => setActivePortal(null)}
+                  className="rounded-xl p-1.5 text-navy-500 hover:bg-navy-50 hover:text-navy-900"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              {activePortal === 'my_certs' ? (
+                myCerts.length === 0 ? (
+                  <EmptyState title="لم تصدر لك شهادات بعد" />
+                ) : (
+                  <div className="space-y-6">
+                    {myCerts.map((cert) => (
+                      <CertificateCard key={cert.id} cert={cert} />
+                    ))}
+                  </div>
+                )
+              ) : (
+                (() => {
+                  const list = activePortal === 'international' ? internationalExams : academyExams
+                  if (isLoading) return <p className="text-sm text-navy-500">جاري التحميل...</p>
+                  if (list.length === 0) return <EmptyState title="لا توجد اختبارات منشورة في هذا القسم حالياً" />
+                  return (
+                    <div className="grid gap-4 md:grid-cols-2">
+                      {list.map((exam) => {
+                        const extUrl = safeUrl(exam.external_url)
+                        const passedBefore = attempts.some((a) => a.exam_id === exam.id && a.passed)
+                        const eff = getEffectiveCertFee(exam, new Date(nowTick))
+                        const promoRemaining = eff.isPromoActive ? formatPromoRemaining(eff.endsAt) : null
+                        return (
+                          <Card
+                            key={exam.id}
+                            className="group relative flex flex-col justify-between gap-4 border-navy-100 transition-all duration-300 hover:-translate-y-1 hover:border-gold-400 hover:shadow-[0_14px_32px_-12px_rgba(246,188,51,0.4)]"
+                          >
+                            <div className="space-y-2">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <Pill tone={exam.exam_kind === 'international_prep' ? 'gold' : 'neutral'}>
+                                  {exam.exam_kind === 'international_prep'
+                                    ? `شهادة دولية: ${exam.external_provider}`
+                                    : 'اختبار الأكاديمية'}
+                                </Pill>
+                                {passedBefore && (
+                                  <Pill tone="approved">
+                                    <CheckCircle2 className="h-3 w-3" />
+                                    ناجح
+                                  </Pill>
+                                )}
+                              </div>
+
+                              {eff.isPromoActive && (
+                                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-[11px] font-bold text-rose-800">
+                                  <span>🔥 {exam.promo_label_ar || 'عرض محدود على الشهادة'}</span>
+                                  {promoRemaining && <span>ينتهي خلال: {promoRemaining}</span>}
+                                </div>
+                              )}
+
+                              <h3 className="text-base font-bold text-navy-950 transition-colors group-hover:text-navy-700">
+                                {exam.title_ar}
+                              </h3>
+                              {exam.description_ar && <p className="text-xs text-navy-600">{exam.description_ar}</p>}
+                              <p className="text-xs text-navy-500">
+                                رسوم الشهادة:{' '}
+                                {eff.isPromoActive ? (
+                                  <>
+                                    <span className="text-navy-400 line-through">{formatEgp(eff.originalFee)}</span>{' '}
+                                    <strong className="text-emerald-700">
+                                      {eff.fee > 0 ? formatEgp(eff.fee) : 'مجانية الآن!'}
+                                    </strong>
+                                  </>
+                                ) : (
+                                  <strong>{eff.fee > 0 ? formatEgp(eff.fee) : 'مجانية'}</strong>
+                                )}{' '}
+                                • المكافأة: <strong>{exam.points_reward} نقطة</strong>
+                                {exam.duration_minutes > 0 ? ` • المدة: ${exam.duration_minutes} د` : ''}
+                              </p>
+                              <p className="text-[11px] text-navy-400">{exam.certificate_rights_ar}</p>
+                            </div>
+
+                            {exam.exam_kind === 'international_prep' ? (
+                              <div className="space-y-3 border-t border-navy-50 pt-3">
+                                {extUrl && (
+                                  <a
+                                    href={extUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1.5 text-xs font-bold text-navy-700 underline"
+                                  >
+                                    <ExternalLink className="h-3.5 w-3.5" />
+                                    الانتقال إلى منصة الامتحان ({exam.external_provider})
+                                  </a>
+                                )}
+                                <FileInput
+                                  label="ارفع صورة/PDF شهادة Google أو Amazon بعد اجتيازها"
+                                  accept="image/*,application/pdf"
+                                  file={proofFile}
+                                  onChange={setProofFile}
+                                />
+                                <Button
+                                  size="sm"
+                                  variant="gold"
+                                  disabled={!proofFile}
+                                  loading={requestCert.isPending}
+                                  onClick={() => handleRequestCertificate(exam, proofFile)}
+                                >
+                                  <FileCheck2 className="h-4 w-4" />
+                                  إرسال الشهادة للحصول على شهادة الأكاديمية
+                                </Button>
+                              </div>
+                            ) : (
+                              <div className="flex flex-wrap items-center gap-2 border-t border-navy-50 pt-3">
+                                <Button
+                                  size="sm"
+                                  variant="primary"
+                                  onClick={() => {
+                                    setActivePortal(null)
+                                    setActiveExam(exam)
+                                    setResult(null)
+                                    setAnswers({})
+                                  }}
+                                >
+                                  بدء الاختبار
+                                </Button>
+                                {passedBefore &&
+                                  (() => {
+                                    const existing = myCerts.find((c) => c.exam_id === exam.id && c.status !== 'rejected')
+                                    if (!existing) {
+                                      return (
+                                        <Button
+                                          size="sm"
+                                          variant="gold"
+                                          loading={requestCert.isPending}
+                                          onClick={() => handleRequestCertificate(exam)}
+                                        >
+                                          طلب الشهادة
+                                        </Button>
+                                      )
+                                    }
+                                    return (
+                                      <span className="rounded-lg bg-navy-50 px-2.5 py-1 text-xs font-semibold text-navy-700">
+                                        {existing.status === 'issued'
+                                          ? 'تم إصدار الشهادة ✓'
+                                          : existing.status === 'pending_review'
+                                            ? 'الشهادة قيد المراجعة'
+                                            : 'بانتظار سداد الرسوم'}
+                                      </span>
+                                    )
+                                  })()}
+                              </div>
+                            )}
+                          </Card>
+                        )
+                      })}
+                    </div>
+                  )
+                })()
+              )}
+            </motion.div>
+          </motion.div>
         )}
-      </section>
+      </AnimatePresence>
     </div>
   )
 }

@@ -125,6 +125,32 @@ export function useCertificateByCode(certCode: string | undefined) {
   })
 }
 
+export function getEffectiveCertFee(exam: Exam, now = new Date()): {
+  fee: number
+  isPromoActive: boolean
+  originalFee: number
+  endsAt: Date | null
+} {
+  const originalFee = Number(exam.certificate_fee_egp) || 0
+  if (exam.promo_fee_egp === null || exam.promo_fee_egp === undefined) {
+    return { fee: originalFee, isPromoActive: false, originalFee, endsAt: null }
+  }
+  const start = exam.promo_starts_at ? new Date(exam.promo_starts_at) : null
+  const end = exam.promo_ends_at ? new Date(exam.promo_ends_at) : null
+  if (start && now < start) {
+    return { fee: originalFee, isPromoActive: false, originalFee, endsAt: null }
+  }
+  if (end && now >= end) {
+    return { fee: originalFee, isPromoActive: false, originalFee, endsAt: null }
+  }
+  return {
+    fee: Math.max(0, Number(exam.promo_fee_egp) || 0),
+    isPromoActive: true,
+    originalFee,
+    endsAt: end,
+  }
+}
+
 export function useRequestCertificate() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -149,7 +175,8 @@ export function useRequestCertificate() {
       if (params.proofFile) {
         proofPath = await uploadReceipt(params.proofFile, params.studentId)
       }
-      const needsFee = params.exam.certificate_fee_egp > 0
+      const effective = getEffectiveCertFee(params.exam)
+      const needsFee = effective.fee > 0
       const autoIssue = !needsFee && !params.exam.external_provider
       const savedBg = typeof window !== 'undefined' ? localStorage.getItem('ept_cert_bg') || '#0B2C71' : '#0B2C71'
       const savedAccent = typeof window !== 'undefined' ? localStorage.getItem('ept_cert_accent') || '#F6BC33' : '#F6BC33'
@@ -188,7 +215,7 @@ export function useRequestCertificate() {
         holder_name: params.holderName.trim(),
         provider_name: params.exam.external_provider || 'أكاديمية EPT',
         external_proof_path: proofPath,
-        fee_egp: params.exam.certificate_fee_egp,
+        fee_egp: effective.fee,
         fee_paid: !needsFee,
         status: autoIssue ? 'issued' : needsFee ? 'pending_fee' : 'pending_review',
         issued_at: autoIssue ? new Date().toISOString() : null,

@@ -943,6 +943,10 @@ export interface Database {
           external_url: string
           certificate_title_ar: string
           certificate_fee_egp: number
+          promo_fee_egp: number | null
+          promo_label_ar: string
+          promo_starts_at: string | null
+          promo_ends_at: string | null
           certificate_rights_ar: string
           certificate_sample_path: string | null
           passing_score: number
@@ -963,6 +967,10 @@ export interface Database {
           external_url?: string
           certificate_title_ar?: string
           certificate_fee_egp?: number
+          promo_fee_egp?: number | null
+          promo_label_ar?: string
+          promo_starts_at?: string | null
+          promo_ends_at?: string | null
           certificate_rights_ar?: string
           certificate_sample_path?: string | null
           passing_score?: number
@@ -983,6 +991,10 @@ export interface Database {
           external_url?: string
           certificate_title_ar?: string
           certificate_fee_egp?: number
+          promo_fee_egp?: number | null
+          promo_label_ar?: string
+          promo_starts_at?: string | null
+          promo_ends_at?: string | null
           certificate_rights_ar?: string
           certificate_sample_path?: string | null
           passing_score?: number
