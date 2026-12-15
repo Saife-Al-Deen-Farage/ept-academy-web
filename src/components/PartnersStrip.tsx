@@ -125,10 +125,11 @@ const FEATURED_PARTNERS: BrandItem[] = [
     subtitle: 'Learn • Build • Achieve',
     color: '#0B2C71',
     logo: (
-      <svg className="h-7 w-7" viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="12" r="10" fill="#0B2C71" />
-        <path d="M7 15l5-7 5 7" stroke="#F6BC33" strokeWidth="2.3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+      <img
+        src="/partners/upper-vibe.jpg"
+        alt="Upper Vibe"
+        className="h-11 w-11 rounded-xl object-cover"
+      />
     ),
   },
 ]
