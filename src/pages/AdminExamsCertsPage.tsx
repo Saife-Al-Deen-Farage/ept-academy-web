@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
-import { ChevronDown, ChevronUp, Eye, EyeOff, Mail, Palette, Shuffle, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronUp, Eye, EyeOff, Mail, Palette, Pencil, Shuffle, Trash2 } from 'lucide-react'
 import { CertificateCard } from '@/components/CertificateCard'
 import { StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -65,6 +65,7 @@ export function AdminExamsCertsPage() {
   const deleteTemplate = useDeleteCertificateTemplate()
 
   // Exam form
+  const [editingExamId, setEditingExamId] = useState<string | null>(null)
   const [titleAr, setTitleAr] = useState('')
   const [descriptionAr, setDescriptionAr] = useState('')
   const [courseId, setCourseId] = useState('')
@@ -160,9 +161,45 @@ export function AdminExamsCertsPage() {
     setTplIsDefault(found.is_default)
   }
 
+  function resetExamForm() {
+    setEditingExamId(null)
+    setTitleAr('')
+    setDescriptionAr('')
+    setCourseId('')
+    setExamKind('academy')
+    setExtProvider('')
+    setExtUrl('')
+    setCertTitle('')
+    setCertFee('0')
+    setPassingScore('60')
+    setPointsReward('30')
+    setDurationMinutes('0')
+    setExamTemplateId('')
+    setIsPublished(true)
+  }
+
+  function startEditExam(exam: (typeof exams)[number]) {
+    setEditingExamId(exam.id)
+    setTitleAr(exam.title_ar)
+    setDescriptionAr(exam.description_ar)
+    setCourseId(exam.course_id ?? '')
+    setExamKind(exam.exam_kind)
+    setExtProvider(exam.external_provider)
+    setExtUrl(exam.external_url)
+    setCertTitle(exam.certificate_title_ar)
+    setCertFee(String(exam.certificate_fee_egp))
+    setPassingScore(String(exam.passing_score))
+    setPointsReward(String(exam.points_reward))
+    setDurationMinutes(String(exam.duration_minutes))
+    setExamTemplateId(exam.template_id ?? '')
+    setIsPublished(exam.is_published)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
   async function handleCreateExam(e: FormEvent) {
     e.preventDefault()
     await saveExam.mutateAsync({
+      ...(editingExamId ? { id: editingExamId } : {}),
       title_ar: titleAr.trim(),
       description_ar: descriptionAr.trim(),
       course_id: courseId || null,
@@ -176,15 +213,9 @@ export function AdminExamsCertsPage() {
       duration_minutes: Math.max(0, Number(durationMinutes) || 0),
       template_id: examTemplateId || null,
       is_published: isPublished,
-      created_by: user?.id ?? null,
+      ...(editingExamId ? {} : { created_by: user?.id ?? null }),
     })
-    setTitleAr('')
-    setDescriptionAr('')
-    setCertTitle('')
-    setExtProvider('')
-    setExtUrl('')
-    setDurationMinutes('0')
-    setExamTemplateId('')
+    resetExamForm()
   }
 
   async function handleAddQuestion(e: FormEvent) {
@@ -316,9 +347,18 @@ export function AdminExamsCertsPage() {
     <div className="space-y-10">
       <h1 className="text-2xl font-bold text-navy-900">إدارة الامتحانات والشهادات</h1>
 
-      {/* Create Exam */}
+      {/* Create / Edit Exam */}
       <Card className="space-y-4">
-        <h2 className="text-lg font-bold text-navy-900">إضافة اختبار أو شهادة دولية</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-bold text-navy-900">
+            {editingExamId ? 'تعديل بيانات الاختبار / الشهادة' : 'إضافة اختبار أو شهادة دولية'}
+          </h2>
+          {editingExamId && (
+            <Button type="button" size="sm" variant="outline" onClick={resetExamForm}>
+              إلغاء التعديل
+            </Button>
+          )}
+        </div>
         <form onSubmit={handleCreateExam} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Input label="عنوان الاختبار" required value={titleAr} onChange={(e) => setTitleAr(e.target.value)} />
@@ -373,7 +413,16 @@ export function AdminExamsCertsPage() {
           </div>
           <Textarea label="الوصف" rows={2} value={descriptionAr} onChange={(e) => setDescriptionAr(e.target.value)} />
           <Checkbox label="منشور للطلاب" checked={isPublished} onChange={(e) => setIsPublished(e.target.checked)} />
-          <Button type="submit" loading={saveExam.isPending}>حفظ الاختبار</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" loading={saveExam.isPending}>
+              {editingExamId ? 'حفظ التعديلات' : 'حفظ الاختبار'}
+            </Button>
+            {editingExamId && (
+              <Button type="button" variant="outline" onClick={resetExamForm}>
+                إلغاء
+              </Button>
+            )}
+          </div>
         </form>
       </Card>
 
@@ -465,6 +514,15 @@ export function AdminExamsCertsPage() {
                 </Button>
                 {isAdmin && (
                   <>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => startEditExam(currentExam)}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      تعديل بيانات الامتحان والشهادة
+                    </Button>
                     <Button
                       type="button"
                       size="sm"

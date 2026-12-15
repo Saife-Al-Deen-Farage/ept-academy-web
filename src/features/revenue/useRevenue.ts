@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import type { RevenueEntry, RevenueSource } from '@/types/db'
 
@@ -35,16 +35,40 @@ export function rangeStart(range: RevenueRange, now = new Date()): Date | null {
 }
 
 /** Approved money only. The date used is when the admin approved it. */
-export function useRevenueEntries(range: RevenueRange) {
+export function useRevenueEntries(range: RevenueRange, specificMonth?: string) {
   return useQuery({
-    queryKey: ['revenue', range],
+    queryKey: ['revenue', range, specificMonth || ''],
     queryFn: async (): Promise<RevenueEntry[]> => {
       let query = supabase.from('revenue_entries').select('*').order('decided_at', { ascending: false })
-      const start = rangeStart(range)
-      if (start) query = query.gte('decided_at', start.toISOString())
+      if (specificMonth && /^\d{4}-\d{2}$/.test(specificMonth)) {
+        const [y, m] = specificMonth.split('-').map(Number)
+        const start = new Date(y, m - 1, 1)
+        const end = new Date(y, m, 1)
+        query = query.gte('decided_at', start.toISOString()).lt('decided_at', end.toISOString())
+      } else {
+        const start = rangeStart(range)
+        if (start) query = query.gte('decided_at', start.toISOString())
+      }
       const { data, error } = await query
       if (error) throw error
       return data
+    },
+  })
+}
+
+export function useDeleteRevenueEntry() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (params: { id: string; source: RevenueSource }) => {
+      const table = params.source === 'product' ? 'product_orders' : 'payments'
+      const { error } = await supabase.from(table).delete().eq('id', params.id)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['revenue'] })
+      queryClient.invalidateQueries({ queryKey: ['payments'] })
+      queryClient.invalidateQueries({ queryKey: ['product-orders'] })
+      queryClient.invalidateQueries({ queryKey: ['admin-counts'] })
     },
   })
 }

@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { AlertCircle, Download } from 'lucide-react'
+import { AlertCircle, Download, Trash2 } from 'lucide-react'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/EmptyState'
-import { Select } from '@/components/ui/Input'
+import { Input, Select } from '@/components/ui/Input'
 import { Table } from '@/components/ui/Table'
 import { useCourses } from '@/features/courses/useCourses'
 import { useAllExamsAdmin } from '@/features/exams/useExams'
@@ -13,6 +13,7 @@ import {
   revenueRangeLabels,
   summarizeRevenue,
   useAdminCounts,
+  useDeleteRevenueEntry,
   useRevenueEntries,
   type RevenueRange,
 } from '@/features/revenue/useRevenue'
@@ -25,8 +26,10 @@ import type { RevenueEntry } from '@/types/db'
 
 export function AdminDashboardPage() {
   const [range, setRange] = useState<RevenueRange>('30d')
+  const [selectedMonth, setSelectedMonth] = useState('')
   const { data: counts } = useAdminCounts()
-  const { data: entries = [], isLoading } = useRevenueEntries(range)
+  const { data: entries = [], isLoading } = useRevenueEntries(range, selectedMonth)
+  const deleteRevenue = useDeleteRevenueEntry()
   const { data: courses = [] } = useCourses(true)
   const { data: products = [] } = useProducts(true)
   const { data: exams = [] } = useAllExamsAdmin()
@@ -59,7 +62,7 @@ export function AdminDashboardPage() {
 
   function exportExcel() {
     downloadExcel(
-      `ept-revenue-${range}`,
+      selectedMonth ? `ept-revenue-${selectedMonth}` : `ept-revenue-${range}`,
       ['المصدر', 'البند', 'المبلغ (ج.م)', 'الطريقة', 'الاسم', 'الهاتف', 'البريد', 'الرقم المحول منه', 'تاريخ الاعتماد'],
       entries.map((e) => [
         revenueSourceLabels[e.source] ?? e.source,
@@ -152,13 +155,30 @@ export function AdminDashboardPage() {
       <section className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2 className="text-xl font-bold text-navy-900">تقرير الإيرادات المعتمدة</h2>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-end gap-2">
             <Select
+              label="الفترة"
               value={range}
-              onChange={(e) => setRange(e.target.value as RevenueRange)}
+              onChange={(e) => {
+                setRange(e.target.value as RevenueRange)
+                setSelectedMonth('')
+              }}
               options={Object.entries(revenueRangeLabels).map(([value, label]) => ({ value, label }))}
-              className="w-40"
+              className="w-36"
             />
+            <Input
+              label="أو اختر شهراً معيناً"
+              type="month"
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              dir="ltr"
+              className="w-44"
+            />
+            {selectedMonth && (
+              <Button size="sm" variant="outline" onClick={() => setSelectedMonth('')}>
+                إلغاء الشهر
+              </Button>
+            )}
             <Button size="md" variant="gold" onClick={exportExcel} disabled={entries.length === 0}>
               <Download className="h-4 w-4" />
               تصدير Excel
@@ -166,9 +186,11 @@ export function AdminDashboardPage() {
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <Card tone="gold" className="space-y-1">
-            <p className="text-xs text-navy-700">الإجمالي ({revenueRangeLabels[range]})</p>
+            <p className="text-xs text-navy-700">
+              الإجمالي ({selectedMonth || revenueRangeLabels[range]})
+            </p>
             <p className="text-2xl font-bold text-navy-950">{formatEgp(summary.total)}</p>
             <p className="text-xs text-navy-600">{summary.count} عملية</p>
           </Card>
@@ -186,6 +208,11 @@ export function AdminDashboardPage() {
             <p className="text-xs text-navy-500">المنتجات الرقمية</p>
             <p className="text-xl font-bold text-navy-950">{formatEgp(summary.bySource.product.total)}</p>
             <p className="text-xs text-navy-400">{summary.bySource.product.count} عملية</p>
+          </Card>
+          <Card className="space-y-1">
+            <p className="text-xs text-navy-500">الشهادات</p>
+            <p className="text-xl font-bold text-navy-950">{formatEgp(summary.bySource.certificate.total)}</p>
+            <p className="text-xs text-navy-400">{summary.bySource.certificate.count} عملية</p>
           </Card>
         </div>
 
@@ -226,6 +253,25 @@ export function AdminDashboardPage() {
               { key: 'method', header: 'الطريقة', render: (r) => paymentMethodLabels[r.method] },
               { key: 'sender', header: 'المحول منه', render: (r) => <span dir="ltr">{r.sender_number || '—'}</span> },
               { key: 'date', header: 'تاريخ الاعتماد', render: (r) => formatDateTimeAr(r.decided_at) },
+              {
+                key: 'actions',
+                header: 'حذف',
+                render: (r) => (
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    loading={deleteRevenue.isPending}
+                    onClick={() => {
+                      if (window.confirm(`هل تريد حذف هذه العملية (${r.item_title || revenueSourceLabels[r.source]} - ${formatEgp(r.amount_egp)}) من الحسابات؟`)) {
+                        deleteRevenue.mutate({ id: r.id, source: r.source })
+                      }
+                    }}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    حذف
+                  </Button>
+                ),
+              },
             ]}
           />
         )}
