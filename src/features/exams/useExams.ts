@@ -153,6 +153,34 @@ export function useRequestCertificate() {
       const autoIssue = !needsFee && !params.exam.external_provider
       const savedBg = typeof window !== 'undefined' ? localStorage.getItem('ept_cert_bg') || '#0B2C71' : '#0B2C71'
       const savedAccent = typeof window !== 'undefined' ? localStorage.getItem('ept_cert_accent') || '#F6BC33' : '#F6BC33'
+
+      // Snapshot the exam's template (or default template) at the moment the student earns it
+      let matchedTpl: CertificateTemplate | null = null
+      if (params.exam.template_id) {
+        const { data } = await supabase
+          .from('certificate_templates')
+          .select('*')
+          .eq('id', params.exam.template_id)
+          .maybeSingle()
+        matchedTpl = data
+      } else {
+        const { data } = await supabase
+          .from('certificate_templates')
+          .select('*')
+          .eq('is_default', true)
+          .maybeSingle()
+        matchedTpl = data
+      }
+
+      const templateSnapshot = matchedTpl
+        ? {
+            bg_image_path: matchedTpl.bg_image_path,
+            bg_color: matchedTpl.bg_color,
+            accent_color: matchedTpl.accent_color,
+            layout: matchedTpl.layout,
+          }
+        : null
+
       const { error } = await supabase.from('certificates').insert({
         student_id: params.studentId,
         exam_id: params.exam.id,
@@ -164,9 +192,10 @@ export function useRequestCertificate() {
         fee_paid: !needsFee,
         status: autoIssue ? 'issued' : needsFee ? 'pending_fee' : 'pending_review',
         issued_at: autoIssue ? new Date().toISOString() : null,
-        template_bg_color: savedBg,
-        template_accent_color: savedAccent,
-        template_id: params.exam.template_id ?? null,
+        template_bg_color: matchedTpl?.bg_color || savedBg,
+        template_accent_color: matchedTpl?.accent_color || savedAccent,
+        template_id: matchedTpl?.id ?? params.exam.template_id ?? null,
+        template_snapshot: templateSnapshot,
         rights_text: params.exam.certificate_rights_ar,
       })
       if (error) throw error
@@ -202,6 +231,31 @@ export function useSaveExam() {
       if (error) throw error
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['exams'] }),
+  })
+}
+
+export function useDeleteExam() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from('exams').delete().eq('id', id)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['exams'] })
+      queryClient.invalidateQueries({ queryKey: ['exam-questions'] })
+    },
+  })
+}
+
+export function useDeleteCertificate() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from('certificates').delete().eq('id', id)
+      if (error) throw error
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['certificates'] }),
   })
 }
 

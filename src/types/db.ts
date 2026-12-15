@@ -1066,6 +1066,7 @@ export interface Database {
           template_bg_color: string
           template_accent_color: string
           template_id: string | null
+          template_snapshot: Record<string, unknown> | null
           issued_at: string | null
           created_at: string
         }
@@ -1085,6 +1086,7 @@ export interface Database {
           template_bg_color?: string
           template_accent_color?: string
           template_id?: string | null
+          template_snapshot?: Record<string, unknown> | null
           issued_at?: string | null
           created_at?: string
         }
@@ -1104,6 +1106,7 @@ export interface Database {
           template_bg_color?: string
           template_accent_color?: string
           template_id?: string | null
+          template_snapshot?: Record<string, unknown> | null
           issued_at?: string | null
           created_at?: string
         }

@@ -242,8 +242,14 @@ export function CertificateCard({
     )
   }
 
+  const snapshot =
+    cert.template_snapshot && typeof cert.template_snapshot === 'object'
+      ? (cert.template_snapshot as Partial<CertificateTemplate>)
+      : null
+
   const matchedTemplate =
     overrideTemplate ??
+    snapshot ??
     templates.find((t) => t.id === cert.template_id) ??
     templates.find((t) => t.is_default) ??
     null

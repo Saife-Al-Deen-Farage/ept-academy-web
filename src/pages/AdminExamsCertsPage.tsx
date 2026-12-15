@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
-import { ChevronDown, ChevronUp, Mail, Palette, Shuffle } from 'lucide-react'
+import { ChevronDown, ChevronUp, Eye, EyeOff, Mail, Palette, Shuffle, Trash2 } from 'lucide-react'
 import { CertificateCard } from '@/components/CertificateCard'
 import { StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -26,7 +26,9 @@ import {
   useCertificatesAdmin,
   useCertificateTemplates,
   useDecideCertificate,
+  useDeleteCertificate,
   useDeleteCertificateTemplate,
+  useDeleteExam,
   useDeleteQuestion,
   useExamQuestions,
   useSaveCertificateTemplate,
@@ -49,6 +51,7 @@ export function AdminExamsCertsPage() {
   const { data: templates = [] } = useCertificateTemplates()
 
   const saveExam = useSaveExam()
+  const deleteExam = useDeleteExam()
   const saveQuestion = useSaveQuestion()
   const saveQuestionsBulk = useSaveQuestionsBulk()
   const shuffleSaved = useShuffleSavedQuestions()
@@ -56,6 +59,7 @@ export function AdminExamsCertsPage() {
   const swapQuestionOrder = useSwapQuestionOrder()
   const deleteQuestion = useDeleteQuestion()
   const decideCert = useDecideCertificate()
+  const deleteCert = useDeleteCertificate()
   const bulkIssueCerts = useBulkIssueCertificates()
   const saveTemplate = useSaveCertificateTemplate()
   const deleteTemplate = useDeleteCertificateTemplate()
@@ -459,6 +463,40 @@ export function AdminExamsCertsPage() {
                 >
                   حفظ إعدادات الامتحان
                 </Button>
+                {isAdmin && (
+                  <>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      loading={saveExam.isPending}
+                      onClick={() =>
+                        saveExam.mutate({
+                          id: currentExam.id,
+                          title_ar: currentExam.title_ar,
+                          is_published: !currentExam.is_published,
+                        })
+                      }
+                    >
+                      {currentExam.is_published ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                      {currentExam.is_published ? 'إخفاء للطلاب' : 'إظهار للطلاب'}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="danger"
+                      loading={deleteExam.isPending}
+                      onClick={async () => {
+                        if (!window.confirm(`هل أنت متأكد من حذف امتحان "${currentExam.title_ar}" نهائياً؟`)) return
+                        await deleteExam.mutateAsync(currentExam.id)
+                        setSelectedExamId('')
+                      }}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      حذف الامتحان
+                    </Button>
+                  </>
+                )}
                 {durationSavedMsg && <span className="text-xs font-semibold text-emerald-700">{durationSavedMsg}</span>}
               </div>
             )}
@@ -1174,6 +1212,7 @@ export function AdminExamsCertsPage() {
                 template_bg_color: bgColor,
                 template_accent_color: accentColor,
                 template_id: editingTemplateId || null,
+                template_snapshot: null,
                 issued_at: new Date().toISOString(),
                 created_at: new Date().toISOString(),
               }}
@@ -1290,43 +1329,59 @@ export function AdminExamsCertsPage() {
               {
                 key: 'actions',
                 header: 'الإجراء',
-                render: (c) =>
-                  c.status !== 'issued' ? (
-                    <div className="flex gap-1.5">
-                      <Button
-                        size="sm"
-                        onClick={() =>
-                          decideCert.mutate({
-                            id: c.id,
-                            status: 'issued',
-                            feePaid: true,
-                            bgColor,
-                            accentColor,
-                            templateId: c.template_id ?? (editingTemplateId || null),
-                          })
+                render: (c) => (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {c.status !== 'issued' ? (
+                      <>
+                        <Button
+                          size="sm"
+                          onClick={() =>
+                            decideCert.mutate({
+                              id: c.id,
+                              status: 'issued',
+                              feePaid: true,
+                              bgColor,
+                              accentColor,
+                              templateId: c.template_id ?? (editingTemplateId || null),
+                            })
+                          }
+                        >
+                          تأكيد الرسوم وإصدار
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          onClick={() => decideCert.mutate({ id: c.id, status: 'rejected' })}
+                        >
+                          رفض
+                        </Button>
+                      </>
+                    ) : (
+                      <a
+                        href={`mailto:?subject=${encodeURIComponent(`شهادة معتمدة: ${c.title_ar}`)}&body=${encodeURIComponent(
+                          `مرحباً ${c.holder_name}،\nتم إصدار شهادتك المعتمدة من أكاديمية EPT.\nكود التحقق: ${c.cert_code}\nرابط الشهادة: ${window.location.origin}/verify/${c.cert_code}`,
+                        )}`}
+                        className="inline-flex items-center gap-1 rounded-lg border border-navy-200 px-2.5 py-1 text-xs font-semibold text-navy-800 hover:bg-navy-50"
+                      >
+                        <Mail className="h-3.5 w-3.5" />
+                        إرسال للإيميل
+                      </a>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      loading={deleteCert.isPending}
+                      onClick={() => {
+                        if (window.confirm(`هل تريد حذف شهادة "${c.holder_name}" (${c.cert_code})؟`)) {
+                          deleteCert.mutate(c.id)
                         }
-                      >
-                        تأكيد الرسوم وإصدار
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="danger"
-                        onClick={() => decideCert.mutate({ id: c.id, status: 'rejected' })}
-                      >
-                        رفض
-                      </Button>
-                    </div>
-                  ) : (
-                    <a
-                      href={`mailto:?subject=${encodeURIComponent(`شهادة معتمدة: ${c.title_ar}`)}&body=${encodeURIComponent(
-                        `مرحباً ${c.holder_name}،\nتم إصدار شهادتك المعتمدة من أكاديمية EPT.\nكود التحقق: ${c.cert_code}\nرابط الشهادة: ${window.location.origin}/verify/${c.cert_code}`,
-                      )}`}
-                      className="inline-flex items-center gap-1 rounded-lg border border-navy-200 px-2.5 py-1 text-xs font-semibold text-navy-800 hover:bg-navy-50"
+                      }}
                     >
-                      <Mail className="h-3.5 w-3.5" />
-                      إرسال للإيميل
-                    </a>
-                  ),
+                      <Trash2 className="h-3.5 w-3.5" />
+                      حذف
+                    </Button>
+                  </div>
+                ),
               },
             ]}
           />
