@@ -51,11 +51,11 @@ export function OAuthButtons({
 }) {
   const prefix = mode === 'signin' ? 'الدخول عبر' : 'التسجيل عبر'
   return (
-    <div className="grid gap-2 sm:grid-cols-3">
+    <div className="grid grid-cols-1 gap-2.5">
       <Button
         type="button"
         variant="outline"
-        className="w-full justify-center gap-2 text-xs"
+        className="h-10 w-full justify-center gap-2.5 px-4 text-xs sm:text-sm"
         onClick={() => onSelect('google')}
       >
         <GoogleIcon />
@@ -64,7 +64,7 @@ export function OAuthButtons({
       <Button
         type="button"
         variant="outline"
-        className="w-full justify-center gap-2 text-xs"
+        className="h-10 w-full justify-center gap-2.5 px-4 text-xs sm:text-sm"
         onClick={() => onSelect('facebook')}
       >
         <FacebookIcon />
@@ -73,7 +73,7 @@ export function OAuthButtons({
       <Button
         type="button"
         variant="outline"
-        className="w-full justify-center gap-2 text-xs text-navy-950"
+        className="h-10 w-full justify-center gap-2.5 px-4 text-xs text-navy-950 sm:text-sm"
         onClick={() => onSelect('apple')}
       >
         <AppleIcon />
