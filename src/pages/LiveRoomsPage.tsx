@@ -14,6 +14,7 @@ import {
   useRoomAttendance,
   useRoomMessages,
   useSendRoomMessage,
+  useUpdateLiveRoom,
 } from '@/features/community/useCommunity'
 import { downloadCsv } from '@/lib/csv'
 import { publicMediaUrl } from '@/lib/storage'
@@ -26,6 +27,7 @@ export function LiveRoomsPage() {
   const createRoom = useCreateLiveRoom()
   const joinRoom = useJoinRoom()
   const sendMessage = useSendRoomMessage()
+  const updateRoom = useUpdateLiveRoom()
 
   const [selectedRoom, setSelectedRoom] = useState<LiveRoom | null>(null)
   const { data: attendance = [] } = useRoomAttendance(selectedRoom?.id)
@@ -157,6 +159,62 @@ export function LiveRoomsPage() {
             </div>
           </div>
 
+          {canManageSelected && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gold-200 bg-gold-50/50 p-3 text-xs">
+              <span className="font-bold text-navy-900">إدارة الغرفة:</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="cursor-pointer rounded-lg border border-navy-200 bg-white px-3 py-1.5 font-semibold text-navy-800 hover:bg-navy-50">
+                  تغيير / رفع صورة الغرفة
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0]
+                      if (f && selectedRoom) {
+                        await updateRoom.mutateAsync({ id: selectedRoom.id, coverFile: f })
+                      }
+                    }}
+                  />
+                </label>
+                {isAdmin && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={async () => {
+                      const nextTitle = window.prompt('تعديل اسم الغرفة:', selectedRoom.title_ar)
+                      if (nextTitle && nextTitle.trim()) {
+                        await updateRoom.mutateAsync({ id: selectedRoom.id, titleAr: nextTitle.trim() })
+                        setSelectedRoom({ ...selectedRoom, title_ar: nextTitle.trim() })
+                      }
+                    }}
+                  >
+                    تغيير الاسم
+                  </Button>
+                )}
+                {isAdmin && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={selectedRoom.is_active ? 'danger' : 'gold'}
+                    onClick={async () => {
+                      const nextActive = !selectedRoom.is_active
+                      await updateRoom.mutateAsync({
+                        id: selectedRoom.id,
+                        isActive: nextActive,
+                        priceStatus: 'approved',
+                      })
+                      setSelectedRoom({ ...selectedRoom, is_active: nextActive, price_status: 'approved' })
+                    }}
+                  >
+                    {selectedRoom.is_active ? 'إغلاق الغرفة' : 'اعتماد وفتح الغرفة'}
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
+
           {!joined && !canManageSelected ? (
             <form onSubmit={handleJoin} className="grid gap-3 rounded-xl bg-navy-50/70 p-4 sm:grid-cols-3 items-end">
               <Input label="الاسم الكامل" required value={attendeeName} onChange={(e) => setAttendeeName(e.target.value)} />
@@ -222,8 +280,17 @@ export function LiveRoomsPage() {
                     <Pill tone={room.is_paid ? 'gold' : 'approved'}>
                       {room.is_paid ? formatEgp(room.approved_price_egp || room.requested_price_egp) : 'مجانية'}
                     </Pill>
-                    {room.is_paid && room.price_status !== 'approved' && (
-                      <StatusBadge status="pending" label="بانتظار موافقة السعر" />
+                    {(!room.is_active || room.price_status !== 'approved') && (
+                      <StatusBadge
+                        status={room.price_status === 'rejected' ? 'rejected' : 'pending'}
+                        label={
+                          room.price_status !== 'approved'
+                            ? room.price_status === 'rejected'
+                              ? 'مرفوضة'
+                              : 'بانتظار اعتماد الإدارة'
+                            : 'مغلقة'
+                        }
+                      />
                     )}
                   </div>
                   <h3 className="text-base font-bold text-navy-950">{room.title_ar}</h3>

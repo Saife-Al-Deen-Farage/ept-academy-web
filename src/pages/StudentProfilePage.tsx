@@ -17,7 +17,7 @@ import { formatEgp, getErrorMessage } from '@/lib/utils'
 import type { EducationStage, Occupation } from '@/types/db'
 
 export function StudentProfilePage() {
-  const { user, profile } = useAuth()
+  const { user, profile, isStaff } = useAuth()
   const updateProfile = useUpdateMyProfile(user?.id)
   const changeAvatar = useChangeMyAvatar(user?.id)
   const { data: scholarships = [] } = useMyScholarshipEnrollments(user?.id)
@@ -110,7 +110,14 @@ export function StudentProfilePage() {
     <div className="mx-auto max-w-2xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-navy-900">الملف الشخصي</h1>
-        {hasGold && <GoldBadge />}
+        <div className="flex flex-wrap items-center gap-2">
+          {!isStaff && (
+            <ButtonLink to="/instructor/apply" size="sm" variant="outline">
+              التقديم كمدرب بالأكاديمية
+            </ButtonLink>
+          )}
+          {hasGold && <GoldBadge />}
+        </div>
       </div>
 
       {/* Achievements & Expenses Dashboard Cards */}

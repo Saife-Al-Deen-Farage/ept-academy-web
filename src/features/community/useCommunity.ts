@@ -139,7 +139,8 @@ export function useCreateLiveRoom() {
         is_paid: params.isPaid,
         requested_price_egp: params.isPaid ? params.requestedPriceEgp : 0,
         approved_price_egp: params.isPaid && params.isAdmin ? params.requestedPriceEgp : 0,
-        price_status: params.isPaid && !params.isAdmin ? 'pending' : 'approved',
+        price_status: params.isAdmin ? 'approved' : 'pending',
+        is_active: params.isAdmin,
         cover_path: coverPath,
       })
       if (error) throw error
@@ -161,10 +162,50 @@ export function useDecideRoomPrice() {
         .from('live_rooms')
         .update({
           price_status: params.status,
+          is_active: params.status === 'approved',
           approved_price_egp: params.approvedPrice,
           academy_fee_percent: params.academyFeePercent,
         })
         .eq('id', params.id)
+      if (error) throw error
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['live-rooms'] }),
+  })
+}
+
+export function useUpdateLiveRoom() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (params: {
+      id: string
+      titleAr?: string
+      descriptionAr?: string
+      meetingUrl?: string
+      isActive?: boolean
+      priceStatus?: 'pending' | 'approved' | 'rejected'
+      coverFile?: File | null
+    }) => {
+      const updates: Partial<LiveRoom> = {}
+      if (params.titleAr !== undefined) updates.title_ar = params.titleAr.trim()
+      if (params.descriptionAr !== undefined) updates.description_ar = params.descriptionAr.trim()
+      if (params.meetingUrl !== undefined) updates.meeting_url = params.meetingUrl.trim()
+      if (params.isActive !== undefined) updates.is_active = params.isActive
+      if (params.priceStatus !== undefined) updates.price_status = params.priceStatus
+      if (params.coverFile) {
+        updates.cover_path = await uploadPublicMedia(params.coverFile, 'rooms')
+      }
+      const { error } = await supabase.from('live_rooms').update(updates).eq('id', params.id)
+      if (error) throw error
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['live-rooms'] }),
+  })
+}
+
+export function useDeleteLiveRoom() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from('live_rooms').delete().eq('id', id)
       if (error) throw error
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['live-rooms'] }),
