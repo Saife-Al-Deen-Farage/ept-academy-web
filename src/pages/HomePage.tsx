@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Award, Building2, Calendar, ChevronLeft, ChevronRight, Crown, Flame, Handshake, Laptop, Maximize2, ShieldCheck, Sparkles, Users, X } from 'lucide-react'
+import { Award, Building2, Calendar, ChevronLeft, ChevronRight, Crown, Flame, Handshake, Laptop, Maximize2, ShieldCheck, Smartphone, Sparkles, Users, X } from 'lucide-react'
 import { Countdown } from '@/components/Countdown'
+import { InstallAppButton } from '@/components/InstallAppButton'
 import { Pill } from '@/components/ui/Badge'
 import { ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -507,6 +508,25 @@ export function HomePage() {
                 )
               })}
             </div>
+          </div>
+        </section>
+      </Reveal>
+
+      <Reveal>
+        <section className="relative overflow-hidden rounded-3xl border border-gold-300/60 bg-gradient-to-l from-navy-950 via-navy-900 to-navy-800 p-6 text-white shadow-lift sm:p-8">
+          <div className="flex flex-col items-start justify-between gap-5 sm:flex-row sm:items-center">
+            <div className="flex items-start gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gold-400/20 text-gold-300 ring-1 ring-gold-400/40">
+                <Smartphone className="h-6 w-6" />
+              </div>
+              <div className="space-y-1">
+                <h2 className="text-lg font-bold text-white sm:text-xl">حمّل تطبيق أكاديمية EPT على موبايلك</h2>
+                <p className="text-xs text-navy-200 sm:text-sm">
+                  متاح للتحميل الفوري لجميع الزوار والطلاب على Android و iPhone والكمبيوتر لمتابعة جدولك وامتحاناتك وشهاداتك بضغطة واحدة.
+                </p>
+              </div>
+            </div>
+            <InstallAppButton variant="gold" size="md" label="تحميل التطبيق الآن" className="shrink-0" />
           </div>
         </section>
       </Reveal>

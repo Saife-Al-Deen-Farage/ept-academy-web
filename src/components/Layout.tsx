@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { Bell, Crown, Menu, MessageCircle, X } from 'lucide-react'
 import { AcademyAssistant } from '@/components/AcademyAssistant'
+import { InstallAppButton } from '@/components/InstallAppButton'
 import { MascotBuddy } from '@/components/MascotBuddy'
 import { StudentSupportWidget } from '@/components/StudentSupportWidget'
 import { GoldBadge } from '@/components/ui/Badge'
@@ -149,6 +150,7 @@ export function Layout() {
           </nav>
 
           <div className="hidden items-center gap-2 lg:flex">
+            <InstallAppButton variant="outline" size="sm" label="تحميل التطبيق" />
             {isAdmin && (
               <Link
                 to="/admin/inbox"
@@ -215,7 +217,8 @@ export function Layout() {
               </>
             )}
 
-            <div className="mt-2 flex items-center gap-2 border-t border-navy-50 pt-3">
+            <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-navy-50 pt-3">
+              <InstallAppButton variant="gold" size="sm" label="تحميل التطبيق" />
               {user ? (
                 <>
                   {hasGold && <GoldBadge compact />}
