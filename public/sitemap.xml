@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>/</loc><priority>1.0</priority></url>
-  <url><loc>/courses</loc><priority>0.9</priority></url>
-  <url><loc>/scholarship</loc><priority>0.9</priority></url>
-  <url><loc>/products</loc><priority>0.8</priority></url>
-  <url><loc>/leaderboard</loc><priority>0.7</priority></url>
-  <url><loc>/rooms</loc><priority>0.7</priority></url>
-  <url><loc>/privacy</loc><priority>0.4</priority></url>
+  <url><loc>https://www.eptacademy.site/</loc><priority>1.0</priority></url>
+  <url><loc>https://www.eptacademy.site/courses</loc><priority>0.9</priority></url>
+  <url><loc>https://www.eptacademy.site/scholarship</loc><priority>0.9</priority></url>
+  <url><loc>https://www.eptacademy.site/products</loc><priority>0.8</priority></url>
+  <url><loc>https://www.eptacademy.site/leaderboard</loc><priority>0.7</priority></url>
+  <url><loc>https://www.eptacademy.site/rooms</loc><priority>0.7</priority></url>
+  <url><loc>https://www.eptacademy.site/privacy</loc><priority>0.4</priority></url>
 </urlset>

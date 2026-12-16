@@ -3,4 +3,4 @@ Allow: /
 Disallow: /admin/
 Disallow: /student/
 
-Sitemap: /sitemap.xml
+Sitemap: https://www.eptacademy.site/sitemap.xml
