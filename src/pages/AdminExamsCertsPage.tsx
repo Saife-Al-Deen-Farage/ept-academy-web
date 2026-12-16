@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
-import { Award, BookOpen, ChevronDown, ChevronUp, Eye, EyeOff, FilePlus2, Lock, Mail, Palette, Pencil, Plus, Shuffle, Trash2, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { Award, BookOpen, ChevronDown, ChevronUp, Eye, EyeOff, FilePlus2, Lock, Mail, Palette, Pencil, Plus, Shuffle, Sparkles, Trash2, X } from 'lucide-react'
 import { CertificateCard } from '@/components/CertificateCard'
 import { StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -108,7 +108,19 @@ export function AdminExamsCertsPage() {
   const [opt2, setOpt2] = useState('')
   const [opt3, setOpt3] = useState('')
   const [correctIdx, setCorrectIdx] = useState('0')
-  const [questionMode, setQuestionMode] = useState<'single' | 'bulk'>('bulk')
+  const [questionMode, setQuestionMode] = useState<'ai' | 'bulk' | 'single'>('ai')
+  const [aiTopic, setAiTopic] = useState('')
+  const [aiKeywords, setAiKeywords] = useState('')
+  const [aiGradeYear, setAiGradeYear] = useState('')
+  const [aiIntroInfo, setAiIntroInfo] = useState('')
+  const [aiCount, setAiCount] = useState('25')
+  const [aiDifficulty, setAiDifficulty] = useState('متنوع')
+  const [aiLanguage, setAiLanguage] = useState('العربية')
+  const [aiGenerating, setAiGenerating] = useState(false)
+  const [aiProgress, setAiProgress] = useState<{ done: number; total: number } | null>(null)
+  const [aiError, setAiError] = useState('')
+  const [aiCustomPromptCopied, setAiCustomPromptCopied] = useState(false)
+  const aiCancelRef = useRef(false)
   const [bulkRawText, setBulkRawText] = useState('')
   const [bulkFeedback, setBulkFeedback] = useState('')
   const [promptCopied, setPromptCopied] = useState(false)
@@ -300,6 +312,89 @@ export function AdminExamsCertsPage() {
     setBulkRawText('')
     setDraftQuestions([])
     setBulkFeedback(`تم اعتماد وإضافة ${count} سؤال MCQ إلى الامتحان بنجاح${shuffleOnImport ? ' (بترتيب عشوائي)' : ''}.`)
+  }
+
+  function buildCustomAiPrompt() {
+    const requestedCount = Math.min(1000, Math.max(1, Number(aiCount) || 25))
+    return [
+      `أنت خبير تربوي ومصمم اختبارات MCQ. اكتب لي ${requestedCount} سؤال اختيار من متعدد (MCQ) بدون تكرار.`,
+      aiTopic.trim() ? `عنوان الدرس / الموضوع: ${aiTopic.trim()}` : '',
+      aiKeywords.trim() ? `الكلمات المفتاحية: ${aiKeywords.trim()}` : '',
+      aiGradeYear.trim() ? `السنة / المرحلة الدراسية: ${aiGradeYear.trim()}` : '',
+      aiIntroInfo.trim() ? `معلومات افتتاحية: ${aiIntroInfo.trim()}` : '',
+      `مستوى الصعوبة: ${aiDifficulty} | اللغة: ${aiLanguage}`,
+      '',
+      AI_MCQ_PROMPT,
+    ]
+      .filter(Boolean)
+      .join('\n')
+  }
+
+  async function handleGenerateAiQuestions() {
+    const topic = aiTopic.trim()
+    if (!topic) {
+      setAiError('يرجى كتابة عنوان الدرس أو الموضوع الأساسي أولاً.')
+      return
+    }
+    const targetTotal = Math.min(1000, Math.max(1, Number(aiCount) || 25))
+    setAiError('')
+    setBulkFeedback('')
+    setAiGenerating(true)
+    aiCancelRef.current = false
+    setAiProgress({ done: 0, total: targetTotal })
+
+    const batchSize = 25
+    let collected: ParsedMcqQuestion[] = []
+    const seen = new Set<string>(questions.map((q) => q.question_ar.trim().toLowerCase()))
+
+    try {
+      while (collected.length < targetTotal && !aiCancelRef.current) {
+        const remaining = targetTotal - collected.length
+        const askCount = Math.min(batchSize, remaining)
+        const resp = await fetch('/api/generate-questions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            topic,
+            keywords: aiKeywords.trim(),
+            gradeYear: aiGradeYear.trim(),
+            introInfo: aiIntroInfo.trim(),
+            difficulty: aiDifficulty,
+            language: aiLanguage,
+            count: askCount,
+            avoidQuestions: collected.slice(-30).map((q) => q.question_ar),
+          }),
+        })
+        const data = await resp.json().catch(() => ({}))
+        if (!resp.ok) {
+          throw new Error(data?.error || 'تعذر توليد الأسئلة من السيرفر')
+        }
+        const batch: ParsedMcqQuestion[] = Array.isArray(data?.questions) ? data.questions : []
+        let addedInBatch = 0
+        for (const item of batch) {
+          const norm = String(item.question_ar || '').trim().toLowerCase()
+          if (!norm || seen.has(norm)) continue
+          seen.add(norm)
+          collected.push({
+            question_ar: item.question_ar.trim(),
+            options: item.options,
+            correct_index: item.correct_index,
+          })
+          addedInBatch++
+          if (collected.length >= targetTotal) break
+        }
+        setDraftQuestions([...collected])
+        setAiProgress({ done: collected.length, total: targetTotal })
+        if (addedInBatch === 0) break
+      }
+      if (collected.length > 0) {
+        setBulkFeedback(`تم توليد ${collected.length} سؤال بنجاح! راجعها بالأسفل ثم اضغط "اعتماد وإضافة".`)
+      }
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : 'حدث خطأ أثناء توليد الأسئلة')
+    } finally {
+      setAiGenerating(false)
+    }
   }
 
   function shuffleDraft() {
@@ -612,145 +707,359 @@ export function AdminExamsCertsPage() {
       {/* Questions */}
       {activeSection === 'questions' && (
       exams.length > 0 ? (
-        <Card className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-bold text-navy-900">بنك الأسئلة (MCQ)</h2>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant={questionMode === 'bulk' ? 'gold' : 'outline'}
-                onClick={() => setQuestionMode('bulk')}
-              >
-                استيراد أسئلة جاهزة (دفعة واحدة)
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={questionMode === 'single' ? 'gold' : 'outline'}
-                onClick={() => setQuestionMode('single')}
-              >
-                إضافة سؤال واحد
-              </Button>
+        <Card className="space-y-6 border-navy-100 p-5 sm:p-6">
+          {/* Top Exam Header & Quick Actions */}
+          <div className="flex flex-col gap-4 rounded-2xl border border-navy-100 bg-gradient-to-l from-navy-50/80 via-white to-gold-50/40 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-navy-900 text-gold-400 shadow-sm">
+                  <BookOpen className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold text-navy-950">بنك الأسئلة الذكي (MCQ)</h2>
+                  <p className="text-xs text-navy-600">
+                    اختر الامتحان ثم ولّد الأسئلة بالذكاء الاصطناعي أو استوردها دفعة واحدة وراجعها قبل الاعتماد.
+                  </p>
+                </div>
+              </div>
               {questions.length > 0 && (
-                <>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-xl bg-navy-900 px-3 py-1.5 text-xs font-bold text-gold-300">
+                    {questions.length} سؤال محفوظ
+                  </span>
                   <Button type="button" size="sm" variant="outline" onClick={() => handleExportQuestions('txt')}>
                     تصدير TXT
                   </Button>
                   <Button type="button" size="sm" variant="outline" onClick={() => handleExportQuestions('json')}>
                     تصدير JSON
                   </Button>
-                </>
+                </div>
+              )}
+            </div>
+
+            <div className="grid gap-3 lg:grid-cols-[1.2fr_auto] lg:items-end">
+              <Select
+                label="الامتحان المختار"
+                value={selectedExamId || exams[0]?.id || ''}
+                onChange={(e) => {
+                  setSelectedExamId(e.target.value)
+                  setBulkFeedback('')
+                }}
+                options={exams.map((ex) => ({
+                  value: ex.id,
+                  label: `${ex.title_ar}${ex.duration_minutes > 0 ? ` (${ex.duration_minutes} د)` : ''}`,
+                }))}
+              />
+              {currentExam && (
+                <div className="flex flex-wrap items-end gap-2">
+                  <Input
+                    label="التايمر (دقائق)"
+                    type="number"
+                    min="0"
+                    className="w-28"
+                    value={editDurationMinutes}
+                    onChange={(e) => setEditDurationMinutes(e.target.value)}
+                    dir="ltr"
+                  />
+                  {isAdmin && templates.length > 0 && (
+                    <div className="space-y-1">
+                      <label className="block text-xs font-semibold text-navy-800">قالب الشهادة</label>
+                      <button
+                        type="button"
+                        onClick={() => setTemplatePickerTarget('currentExam')}
+                        className="flex h-10 min-w-[155px] items-center justify-between gap-2 rounded-xl border border-navy-200 bg-white px-3 text-xs font-semibold text-navy-900 hover:border-gold-400"
+                      >
+                        <span className="truncate">
+                          {templates.find((t) => t.id === editExamTemplateId)?.name_ar ?? 'الافتراضي'}
+                        </span>
+                        <Palette className="h-3.5 w-3.5 shrink-0 text-gold-600" />
+                      </button>
+                    </div>
+                  )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    loading={saveExam.isPending}
+                    onClick={async () => {
+                      await saveExam.mutateAsync({
+                        id: currentExam.id,
+                        title_ar: currentExam.title_ar,
+                        duration_minutes: Math.max(0, Number(editDurationMinutes) || 0),
+                        template_id: editExamTemplateId || null,
+                      })
+                      setDurationSavedMsg('تم الحفظ ✓')
+                      setTimeout(() => setDurationSavedMsg(''), 2500)
+                    }}
+                  >
+                    حفظ الإعدادات
+                  </Button>
+                  {isAdmin && (
+                    <>
+                      <Button type="button" size="sm" variant="outline" onClick={() => startEditExam(currentExam)}>
+                        <Pencil className="h-3.5 w-3.5" />
+                        تعديل الامتحان
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        loading={saveExam.isPending}
+                        onClick={() =>
+                          saveExam.mutate({
+                            id: currentExam.id,
+                            title_ar: currentExam.title_ar,
+                            is_published: !currentExam.is_published,
+                          })
+                        }
+                      >
+                        {currentExam.is_published ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                        {currentExam.is_published ? 'إخفاء' : 'نشر'}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="danger"
+                        loading={deleteExam.isPending}
+                        onClick={async () => {
+                          if (!window.confirm(`هل أنت متأكد من حذف امتحان "${currentExam.title_ar}" نهائياً؟`)) return
+                          await deleteExam.mutateAsync(currentExam.id)
+                          setSelectedExamId('')
+                        }}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        حذف
+                      </Button>
+                    </>
+                  )}
+                  {durationSavedMsg && <span className="text-xs font-semibold text-emerald-700">{durationSavedMsg}</span>}
+                </div>
               )}
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
-            <Select
-              label="اختر الاختبار"
-              value={selectedExamId || exams[0]?.id || ''}
-              onChange={(e) => {
-                setSelectedExamId(e.target.value)
-                setBulkFeedback('')
-              }}
-              options={exams.map((ex) => ({
-                value: ex.id,
-                label: `${ex.title_ar}${ex.duration_minutes > 0 ? ` (${ex.duration_minutes} د)` : ''}`,
-              }))}
-            />
-            {currentExam && (
-              <div className="flex flex-wrap items-end gap-2">
-                <Input
-                  label="تايمر الامتحان (دقائق)"
-                  type="number"
-                  min="0"
-                  className="w-36"
-                  value={editDurationMinutes}
-                  onChange={(e) => setEditDurationMinutes(e.target.value)}
-                  dir="ltr"
-                />
-                {isAdmin && templates.length > 0 && (
-                  <div className="space-y-1">
-                    <label className="block text-xs font-semibold text-navy-800">تصميم الشهادة</label>
-                    <button
-                      type="button"
-                      onClick={() => setTemplatePickerTarget('currentExam')}
-                      className="flex h-10 min-w-[170px] items-center justify-between gap-2 rounded-xl border border-navy-200 bg-white px-3 text-xs font-semibold text-navy-900 hover:border-gold-400"
-                    >
-                      <span className="truncate">
-                        {templates.find((t) => t.id === editExamTemplateId)?.name_ar ?? 'الافتراضي'}
-                      </span>
-                      <Palette className="h-3.5 w-3.5 shrink-0 text-gold-600" />
-                    </button>
+          {/* 3 Clean Mode Tabs */}
+          <div className="grid gap-2.5 sm:grid-cols-3">
+            {[
+              {
+                key: 'ai' as const,
+                title: 'توليد بالذكاء الاصطناعي',
+                desc: 'اكتب عنوان الدرس والكلمات المفتاحية والعدد (حتى 1000 سؤال)',
+                icon: Sparkles,
+              },
+              {
+                key: 'bulk' as const,
+                title: 'استيراد جماعي (نسخ / ملف)',
+                desc: 'الصق أسئلة جاهزة أو ارفع ملف TXT / JSON',
+                icon: FilePlus2,
+              },
+              {
+                key: 'single' as const,
+                title: 'إضافة سؤال واحد يدوياً',
+                desc: 'أضف سؤالاً واحداً باختياراته بسرعة',
+                icon: Plus,
+              },
+            ].map((m) => {
+              const Icon = m.icon
+              const active = questionMode === m.key
+              return (
+                <button
+                  key={m.key}
+                  type="button"
+                  onClick={() => setQuestionMode(m.key)}
+                  className={`flex items-start gap-3 rounded-2xl border p-3.5 text-right transition-all ${
+                    active
+                      ? 'border-gold-400 bg-navy-900 text-white shadow-md ring-2 ring-gold-300/40'
+                      : 'border-navy-100 bg-white text-navy-800 hover:border-navy-300 hover:bg-navy-50/60'
+                  }`}
+                >
+                  <div
+                    className={`mt-0.5 rounded-xl p-2 ${
+                      active ? 'bg-gold-400 text-navy-950' : 'bg-navy-50 text-navy-700'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
                   </div>
-                )}
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold">{m.title}</p>
+                    <p className={`mt-0.5 text-[11px] leading-snug ${active ? 'text-navy-200' : 'text-navy-500'}`}>
+                      {m.desc}
+                    </p>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+
+          {questionMode === 'ai' && (
+            <div className="space-y-4 rounded-2xl border border-gold-300/70 bg-gradient-to-br from-navy-50/70 via-white to-gold-50/40 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-5 w-5 text-gold-600" />
+                  <div>
+                    <h3 className="text-sm font-bold text-navy-950">المولّد الذكي للأسئلة</h3>
+                    <p className="text-xs text-navy-600">
+                      حدّد تفاصيل الدرس وعدد الأسئلة المطلوب (يتم التوليد تلقائياً على دفعات ذكية لتفادي التكرار).
+                    </p>
+                  </div>
+                </div>
                 <Button
                   type="button"
                   size="sm"
                   variant="outline"
-                  loading={saveExam.isPending}
                   onClick={async () => {
-                    await saveExam.mutateAsync({
-                      id: currentExam.id,
-                      title_ar: currentExam.title_ar,
-                      duration_minutes: Math.max(0, Number(editDurationMinutes) || 0),
-                      template_id: editExamTemplateId || null,
-                    })
-                    setDurationSavedMsg('تم حفظ الإعدادات ✓')
-                    setTimeout(() => setDurationSavedMsg(''), 2500)
+                    await navigator.clipboard.writeText(buildCustomAiPrompt())
+                    setAiCustomPromptCopied(true)
+                    setTimeout(() => setAiCustomPromptCopied(false), 2500)
                   }}
                 >
-                  حفظ إعدادات الامتحان
+                  {aiCustomPromptCopied ? 'تم نسخ البرومبت المخصص ✓' : 'نسخ برومبت مخصص بهذه البيانات'}
                 </Button>
-                {isAdmin && (
-                  <>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => startEditExam(currentExam)}
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                      تعديل بيانات الامتحان والشهادة
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      loading={saveExam.isPending}
-                      onClick={() =>
-                        saveExam.mutate({
-                          id: currentExam.id,
-                          title_ar: currentExam.title_ar,
-                          is_published: !currentExam.is_published,
-                        })
-                      }
-                    >
-                      {currentExam.is_published ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                      {currentExam.is_published ? 'إخفاء للطلاب' : 'إظهار للطلاب'}
-                    </Button>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Input
+                  label="عنوان الدرس / الموضوع الأساسي *"
+                  placeholder="مثال: أساسيات البرمجة بلغة Python — الحلقات التكرارية"
+                  value={aiTopic}
+                  onChange={(e) => setAiTopic(e.target.value)}
+                />
+                <Input
+                  label="الكلمات المفتاحية (اختياري)"
+                  placeholder="مثال: for loop, while, range, break, continue"
+                  value={aiKeywords}
+                  onChange={(e) => setAiKeywords(e.target.value)}
+                />
+                <Input
+                  label="السنة / المرحلة الدراسية (اختياري)"
+                  placeholder="مثال: الصف الأول الثانوي (بكالوريا) 2026"
+                  value={aiGradeYear}
+                  onChange={(e) => setAiGradeYear(e.target.value)}
+                />
+                <div className="grid grid-cols-2 gap-3">
+                  <Select
+                    label="مستوى الصعوبة"
+                    value={aiDifficulty}
+                    onChange={(e) => setAiDifficulty(e.target.value)}
+                    options={[
+                      { value: 'متنوع', label: 'متنوع (سهل/متوسط/صعب)' },
+                      { value: 'سهل', label: 'سهل (مفاهيم أساسية)' },
+                      { value: 'متوسط', label: 'متوسط' },
+                      { value: 'متقدم', label: 'متقدم (قدرات عليا)' },
+                    ]}
+                  />
+                  <Select
+                    label="لغة الأسئلة"
+                    value={aiLanguage}
+                    onChange={(e) => setAiLanguage(e.target.value)}
+                    options={[
+                      { value: 'العربية', label: 'العربية' },
+                      { value: 'العربية مع مصطلحات إنجليزية', label: 'عربي + مصطلحات EN' },
+                      { value: 'الإنجليزية', label: 'الإنجليزية (English)' },
+                    ]}
+                  />
+                </div>
+              </div>
+
+              <Textarea
+                label="معلومات افتتاحية عامة / نقاط التركيز في الدرس (اختياري)"
+                rows={2}
+                placeholder="اكتب أي ملخص أو قواعد أو نقاط محددة تحب أن يركز عليها الذكاء الاصطناعي أثناء صياغة الأسئلة..."
+                value={aiIntroInfo}
+                onChange={(e) => setAiIntroInfo(e.target.value)}
+              />
+
+              <div className="flex flex-wrap items-end justify-between gap-4 rounded-xl border border-navy-100 bg-white p-3.5">
+                <div className="space-y-2">
+                  <label className="block text-xs font-bold text-navy-900">عدد الأسئلة المطلوب (من 1 إلى 1000 سؤال)</label>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {['10', '25', '50', '100', '200', '500', '1000'].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setAiCount(preset)}
+                        className={`rounded-lg border px-2.5 py-1 text-xs font-bold transition ${
+                          aiCount === preset
+                            ? 'border-navy-900 bg-navy-900 text-gold-300'
+                            : 'border-navy-200 bg-navy-50/60 text-navy-700 hover:bg-navy-100'
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                    <input
+                      type="number"
+                      min="1"
+                      max="1000"
+                      value={aiCount}
+                      onChange={(e) => setAiCount(e.target.value)}
+                      dir="ltr"
+                      className="h-8 w-20 rounded-lg border border-navy-200 bg-white px-2 text-center text-xs font-bold text-navy-900"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {aiGenerating && (
                     <Button
                       type="button"
                       size="sm"
                       variant="danger"
-                      loading={deleteExam.isPending}
-                      onClick={async () => {
-                        if (!window.confirm(`هل أنت متأكد من حذف امتحان "${currentExam.title_ar}" نهائياً؟`)) return
-                        await deleteExam.mutateAsync(currentExam.id)
-                        setSelectedExamId('')
+                      onClick={() => {
+                        aiCancelRef.current = true
                       }}
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      حذف الامتحان
+                      إيقاف التوليد
                     </Button>
-                  </>
-                )}
-                {durationSavedMsg && <span className="text-xs font-semibold text-emerald-700">{durationSavedMsg}</span>}
+                  )}
+                  <Button
+                    type="button"
+                    size="md"
+                    variant="gold"
+                    loading={aiGenerating}
+                    onClick={handleGenerateAiQuestions}
+                  >
+                    <Sparkles className="h-4 w-4" />
+                    {aiGenerating ? 'جاري التوليد...' : `توليد ${Math.min(1000, Math.max(1, Number(aiCount) || 25))} سؤال الآن`}
+                  </Button>
+                </div>
               </div>
-            )}
-          </div>
 
-          {questionMode === 'bulk' ? (
+              {aiProgress && aiGenerating && (
+                <div className="space-y-1.5 rounded-xl border border-gold-200 bg-gold-50/70 p-3">
+                  <div className="flex items-center justify-between text-xs font-bold text-navy-900">
+                    <span>جاري توليد الأسئلة على دفعات ذكية...</span>
+                    <span>
+                      {aiProgress.done} / {aiProgress.total} سؤال
+                    </span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-navy-100">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-navy-800 to-gold-500 transition-all duration-300"
+                      style={{ width: `${Math.min(100, Math.round((aiProgress.done / aiProgress.total) * 100))}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {aiError && (
+                <div className="space-y-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+                  <p className="font-bold">{aiError}</p>
+                  <p className="text-[11px] text-rose-700">
+                    تقدر مؤقتاً تضغط على زر <strong>"نسخ برومبت مخصص بهذه البيانات"</strong> بالأعلى، وتلصق النتيجة في تبويب <strong>استيراد جماعي</strong>.
+                  </p>
+                </div>
+              )}
+
+              {bulkFeedback && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">
+                  {bulkFeedback}
+                </div>
+              )}
+            </div>
+          )}
+
+          {questionMode === 'bulk' && (
             <div className="space-y-3 rounded-xl border border-gold-200 bg-gold-50/40 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -837,155 +1146,168 @@ export function AdminExamsCertsPage() {
                   ))}
                 </div>
               )}
+            </div>
+          )}
 
-              {draftQuestions.length > 0 && (
-                <div className="space-y-2 rounded-xl border border-navy-100 bg-white p-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-navy-900">
-                      معاينة الأسئلة الجاهزة للاعتماد ({draftQuestions.length} سؤال) — اضغط على أي اختيار لتحديده كإجابة صحيحة أو عدّل ورتّب:
-                    </span>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Checkbox
-                        label="ترتيب عشوائي عند الإضافة"
-                        checked={shuffleOnImport}
-                        onChange={(e) => setShuffleOnImport(e.target.checked)}
-                      />
-                      <Button type="button" size="sm" variant="outline" onClick={shuffleDraft}>
-                        <Shuffle className="h-3.5 w-3.5" />
-                        خلط الآن
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="gold"
-                        loading={saveQuestionsBulk.isPending}
-                        onClick={handleBulkImport}
-                      >
-                        اعتماد وإضافة {draftQuestions.length} سؤال للامتحان
-                      </Button>
+          {questionMode !== 'single' && draftQuestions.length > 0 && (
+            <div className="space-y-3 rounded-2xl border border-navy-200 bg-white p-4 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-navy-900">
+                  معاينة الأسئلة الجاهزة للاعتماد ({draftQuestions.length} سؤال) — اضغط على أي اختيار لتحديده كإجابة صحيحة أو عدّل ورتّب:
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Checkbox
+                    label="ترتيب عشوائي عند الإضافة"
+                    checked={shuffleOnImport}
+                    onChange={(e) => setShuffleOnImport(e.target.checked)}
+                  />
+                  <Button type="button" size="sm" variant="outline" onClick={shuffleDraft}>
+                    <Shuffle className="h-3.5 w-3.5" />
+                    خلط الآن
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setDraftQuestions([])
+                      setBulkRawText('')
+                    }}
+                  >
+                    مسح الكل
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="gold"
+                    loading={saveQuestionsBulk.isPending}
+                    onClick={handleBulkImport}
+                  >
+                    اعتماد وإضافة {draftQuestions.length} سؤال للامتحان
+                  </Button>
+                </div>
+              </div>
+              <div className="max-h-96 space-y-2 overflow-y-auto pr-1 text-xs">
+                {draftQuestions.map((pq, i) => (
+                  <div key={i} className="space-y-2 rounded-lg border border-navy-100 bg-navy-50/40 p-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      {editingDraftIdx === i ? (
+                        <input
+                          className="w-full rounded-lg border border-navy-200 bg-white px-2.5 py-1 text-xs font-bold text-navy-900"
+                          value={pq.question_ar}
+                          onChange={(e) =>
+                            setDraftQuestions((prev) =>
+                              prev.map((item, idx) => (idx === i ? { ...item, question_ar: e.target.value } : item)),
+                            )
+                          }
+                        />
+                      ) : (
+                        <p className="font-bold text-navy-900">
+                          {i + 1}. {pq.question_ar}
+                        </p>
+                      )}
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => moveDraft(i, -1)}
+                          disabled={i === 0}
+                          className="rounded border border-navy-200 bg-white px-1.5 py-0.5 text-[11px] hover:bg-navy-50 disabled:opacity-40"
+                          title="تحريك لأعلى"
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moveDraft(i, 1)}
+                          disabled={i === draftQuestions.length - 1}
+                          className="rounded border border-navy-200 bg-white px-1.5 py-0.5 text-[11px] hover:bg-navy-50 disabled:opacity-40"
+                          title="تحريك لأسفل"
+                        >
+                          ↓
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingDraftIdx(editingDraftIdx === i ? null : i)}
+                          className="rounded border border-navy-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-navy-700 hover:bg-navy-50"
+                        >
+                          {editingDraftIdx === i ? 'تم' : 'تعديل'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDraftQuestions((prev) => prev.filter((_, idx) => idx !== i))
+                          }
+                          className="rounded border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700 hover:bg-red-100"
+                        >
+                          حذف
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                  <div className="max-h-96 space-y-2 overflow-y-auto pr-1 text-xs">
-                    {draftQuestions.map((pq, i) => (
-                      <div key={i} className="space-y-2 rounded-lg border border-navy-100 bg-navy-50/40 p-2.5">
-                        <div className="flex items-start justify-between gap-2">
-                          {editingDraftIdx === i ? (
+
+                    {editingDraftIdx === i ? (
+                      <div className="grid gap-1.5 sm:grid-cols-2">
+                        {pq.options.map((opt, oIdx) => (
+                          <div key={oIdx} className="flex items-center gap-1">
                             <input
-                              className="w-full rounded-lg border border-navy-200 bg-white px-2.5 py-1 text-xs font-bold text-navy-900"
-                              value={pq.question_ar}
-                              onChange={(e) =>
+                              type="radio"
+                              name={`draft-correct-${i}`}
+                              checked={oIdx === pq.correct_index}
+                              onChange={() =>
                                 setDraftQuestions((prev) =>
-                                  prev.map((item, idx) => (idx === i ? { ...item, question_ar: e.target.value } : item)),
+                                  prev.map((item, idx) => (idx === i ? { ...item, correct_index: oIdx } : item)),
                                 )
                               }
                             />
-                          ) : (
-                            <p className="font-bold text-navy-900">
-                              {i + 1}. {pq.question_ar}
-                            </p>
-                          )}
-                          <div className="flex shrink-0 items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => moveDraft(i, -1)}
-                              disabled={i === 0}
-                              className="rounded border border-navy-200 bg-white px-1.5 py-0.5 text-[11px] hover:bg-navy-50 disabled:opacity-40"
-                              title="تحريك لأعلى"
-                            >
-                              ↑
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => moveDraft(i, 1)}
-                              disabled={i === draftQuestions.length - 1}
-                              className="rounded border border-navy-200 bg-white px-1.5 py-0.5 text-[11px] hover:bg-navy-50 disabled:opacity-40"
-                              title="تحريك لأسفل"
-                            >
-                              ↓
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setEditingDraftIdx(editingDraftIdx === i ? null : i)}
-                              className="rounded border border-navy-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-navy-700 hover:bg-navy-50"
-                            >
-                              {editingDraftIdx === i ? 'تم' : 'تعديل'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setDraftQuestions((prev) => prev.filter((_, idx) => idx !== i))
+                            <input
+                              className="w-full rounded border border-navy-200 bg-white px-2 py-1 text-xs"
+                              value={opt}
+                              onChange={(e) =>
+                                setDraftQuestions((prev) =>
+                                  prev.map((item, idx) =>
+                                    idx === i
+                                      ? {
+                                          ...item,
+                                          options: item.options.map((o, oi) => (oi === oIdx ? e.target.value : o)),
+                                        }
+                                      : item,
+                                  ),
+                                )
                               }
-                              className="rounded border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700 hover:bg-red-100"
-                            >
-                              حذف
-                            </button>
+                            />
                           </div>
-                        </div>
-
-                        {editingDraftIdx === i ? (
-                          <div className="grid gap-1.5 sm:grid-cols-2">
-                            {pq.options.map((opt, oIdx) => (
-                              <div key={oIdx} className="flex items-center gap-1">
-                                <input
-                                  type="radio"
-                                  name={`draft-correct-${i}`}
-                                  checked={oIdx === pq.correct_index}
-                                  onChange={() =>
-                                    setDraftQuestions((prev) =>
-                                      prev.map((item, idx) => (idx === i ? { ...item, correct_index: oIdx } : item)),
-                                    )
-                                  }
-                                />
-                                <input
-                                  className="w-full rounded border border-navy-200 bg-white px-2 py-1 text-xs"
-                                  value={opt}
-                                  onChange={(e) =>
-                                    setDraftQuestions((prev) =>
-                                      prev.map((item, idx) =>
-                                        idx === i
-                                          ? {
-                                              ...item,
-                                              options: item.options.map((o, oi) => (oi === oIdx ? e.target.value : o)),
-                                            }
-                                          : item,
-                                      ),
-                                    )
-                                  }
-                                />
-                              </div>
-                            ))}
-                          </div>
-                        ) : (
-                          <div className="flex flex-wrap gap-1.5">
-                            {pq.options.map((opt, oIdx) => (
-                              <button
-                                key={oIdx}
-                                type="button"
-                                onClick={() =>
-                                  setDraftQuestions((prev) =>
-                                    prev.map((item, idx) => (idx === i ? { ...item, correct_index: oIdx } : item)),
-                                  )
-                                }
-                                title="اضغط لتحديد هذا الاختيار كإجابة صحيحة"
-                                className={
-                                  oIdx === pq.correct_index
-                                    ? 'rounded-md bg-emerald-100 px-2 py-0.5 font-bold text-emerald-800 ring-1 ring-emerald-300'
-                                    : 'rounded-md bg-white px-2 py-0.5 text-navy-700 hover:bg-navy-100'
-                                }
-                              >
-                                {opt} {oIdx === pq.correct_index ? '✓' : ''}
-                              </button>
-                            ))}
-                          </div>
-                        )}
+                        ))}
                       </div>
-                    ))}
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {pq.options.map((opt, oIdx) => (
+                          <button
+                            key={oIdx}
+                            type="button"
+                            onClick={() =>
+                              setDraftQuestions((prev) =>
+                                prev.map((item, idx) => (idx === i ? { ...item, correct_index: oIdx } : item)),
+                              )
+                            }
+                            title="اضغط لتحديد هذا الاختيار كإجابة صحيحة"
+                            className={
+                              oIdx === pq.correct_index
+                                ? 'rounded-md bg-emerald-100 px-2 py-0.5 font-bold text-emerald-800 ring-1 ring-emerald-300'
+                                : 'rounded-md bg-white px-2 py-0.5 text-navy-700 hover:bg-navy-100'
+                            }
+                          >
+                            {opt} {oIdx === pq.correct_index ? '✓' : ''}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                </div>
-              )}
+                ))}
+              </div>
             </div>
-          ) : (
-            <form onSubmit={handleAddQuestion} className="space-y-3 rounded-xl bg-navy-50/60 p-4">
+          )}
+
+          {questionMode === 'single' && (
+            <form onSubmit={handleAddQuestion} className="space-y-3 rounded-2xl border border-navy-100 bg-navy-50/50 p-4">
               <Input label="نص السؤال" required value={qText} onChange={(e) => setQText(e.target.value)} />
               <div className="grid gap-3 sm:grid-cols-2">
                 <Input label="اختيار 1" required value={opt0} onChange={(e) => setOpt0(e.target.value)} />
