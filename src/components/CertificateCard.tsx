@@ -38,6 +38,7 @@ export function CertificateCard({
   const [receiptFile, setReceiptFile] = useState<File | null>(null)
   const [payErr, setPayErr] = useState('')
   const [payDone, setPayDone] = useState(false)
+  const [linkedInPostMsg, setLinkedInPostMsg] = useState('')
   const certRef = useRef<HTMLDivElement | null>(null)
 
   function handlePrintCertificate() {
@@ -304,9 +305,19 @@ export function CertificateCard({
   const issuedDate = cert.issued_at ? new Date(cert.issued_at) : new Date()
   const linkedInUrl = `https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=${encodeURIComponent(
     cert.title_ar,
-  )}&organizationName=${encodeURIComponent('EPT Academy')}&issueYear=${issuedDate.getFullYear()}&issueMonth=${
+  )}&organizationName=${encodeURIComponent('EPT Academy')}&organizationId=146195376&issueYear=${issuedDate.getFullYear()}&issueMonth=${
     issuedDate.getMonth() + 1
   }&certId=${encodeURIComponent(cert.cert_code)}&certUrl=${encodeURIComponent(verifyUrl)}`
+
+  const linkedInPostText = [
+    `سعيد جداً بحصولي على شهادة معتمدة في "${cert.title_ar}" من أكاديمية EPT! 🎓✨`,
+    `كل الشكر والتقدير لـ @EPT Academy على الدعم والتدريب العملي.`,
+    `🔗 صفحة الأكاديمية: https://www.linkedin.com/company/146195376/`,
+    `✅ كود التحقق: ${cert.cert_code}`,
+    `📄 رابط الشهادة: ${verifyUrl}`,
+    `#EPT_Academy #شهادة_معتمدة #تطوير_المهارات`,
+  ].join('\n\n')
+  const linkedInPostUrl = `https://www.linkedin.com/feed/?shareActive=true&text=${encodeURIComponent(linkedInPostText)}`
 
   const facebookUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(verifyUrl)}`
   const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(
@@ -478,7 +489,8 @@ export function CertificateCard({
       )}
 
       {showActions && (
-        <div className="flex flex-wrap gap-2 print:hidden">
+        <div className="space-y-2 print:hidden">
+        <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="primary" onClick={handlePrintCertificate}>
             <Download className="h-4 w-4" />
             تحميل PDF / طباعة
@@ -497,34 +509,52 @@ export function CertificateCard({
             <ExternalLink className="h-3.5 w-3.5" />
             إضافة إلى LinkedIn
           </a>
-          <a
-            href={whatsappUrl}
-            target="_blank"
-            rel="noopener noreferrer"
+          <button
+            type="button"
+            onClick={async () => {
+              if (user?.id === cert.student_id) {
+                trackCertAction.mutate({ certificateId: cert.id, action: 'share', platform: 'linkedin' })
+              }
+              try {
+                await navigator.clipboard.writeText(linkedInPostText)
+                setLinkedInPostMsg('تم نسخ نص البوست بالمنشن لـ EPT Academy ✓ الصقه في LinkedIn وأرفق الشهادة!')
+                window.setTimeout(() => setLinkedInPostMsg(''), 5000)
+              } catch {
+                // ignore clipboard error
+              }
+              window.open(linkedInPostUrl, '_blank', 'noopener,noreferrer')
+            }}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#0A66C2] bg-white px-3 text-xs font-semibold text-[#0A66C2] hover:bg-sky-50"
+          >
+            <Share2 className="h-3.5 w-3.5" />
+            بوست LinkedIn + منشن EPT
+          </button>
+          <button
+            type="button"
             onClick={() => {
               if (user?.id === cert.student_id) {
                 trackCertAction.mutate({ certificateId: cert.id, action: 'share', platform: 'whatsapp' })
               }
+              window.open(whatsappUrl, '_blank', 'noopener,noreferrer')
             }}
             className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-500"
           >
             <Share2 className="h-3.5 w-3.5" />
             مشاركة واتساب
-          </a>
-          <a
-            href={facebookUrl}
-            target="_blank"
-            rel="noopener noreferrer"
+          </button>
+          <button
+            type="button"
             onClick={() => {
               if (user?.id === cert.student_id) {
                 trackCertAction.mutate({ certificateId: cert.id, action: 'share', platform: 'facebook' })
               }
+              window.open(facebookUrl, '_blank', 'noopener,noreferrer')
             }}
             className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1877F2] px-3 text-xs font-semibold text-white hover:opacity-90"
           >
             <Share2 className="h-3.5 w-3.5" />
             مشاركة فيسبوك
-          </a>
+          </button>
           <a
             href={emailUrl}
             onClick={() => {
@@ -537,6 +567,12 @@ export function CertificateCard({
             <Mail className="h-3.5 w-3.5" />
             إرسال للإيميل
           </a>
+        </div>
+        {linkedInPostMsg && (
+          <p className="rounded-lg bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-900">
+            {linkedInPostMsg}
+          </p>
+        )}
         </div>
       )}
     </div>
