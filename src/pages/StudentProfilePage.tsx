@@ -7,7 +7,7 @@ import { Button, ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { FileInput, Input, Select } from '@/components/ui/Input'
 import { useAuth } from '@/features/auth/useAuth'
-import { deduplicateStudentCerts, useMyCertificates } from '@/features/exams/useExams'
+import { deduplicateStudentCerts, getBestAttemptScore, useMyAttempts, useMyCertificates } from '@/features/exams/useExams'
 import { useMyPayments } from '@/features/payments/usePayments'
 import { useChangeMyAvatar, useUpdateMyProfile } from '@/features/profile/useProfile'
 import { useMyScholarshipEnrollments } from '@/features/scholarship/useScholarship'
@@ -22,6 +22,7 @@ export function StudentProfilePage() {
   const changeAvatar = useChangeMyAvatar(user?.id)
   const { data: scholarships = [] } = useMyScholarshipEnrollments(user?.id)
   const { data: rawMyCerts = [] } = useMyCertificates(user?.id)
+  const { data: myAttempts = [] } = useMyAttempts(user?.id)
   const { data: myPayments = [] } = useMyPayments(user?.id)
 
   const myCerts = deduplicateStudentCerts(rawMyCerts)
@@ -123,6 +124,25 @@ export function StudentProfilePage() {
             <p className="text-xs text-navy-600">
               لديك <strong>{issuedCerts.length}</strong> شهادة معتمدة جاهزة للتحميل والمشاركة.
             </p>
+            {myCerts.length > 0 && (
+              <div className="space-y-1 pt-1">
+                {myCerts.map((cert) => {
+                  const score = getBestAttemptScore(myAttempts, cert.exam_id)
+                  if (score === null) return null
+                  return (
+                    <div
+                      key={cert.id}
+                      className="flex items-center justify-between gap-2 rounded-lg bg-white/80 px-2.5 py-1 text-[11px] font-semibold text-navy-800"
+                    >
+                      <span className="truncate">{cert.title_ar}</span>
+                      <span className="shrink-0 rounded bg-emerald-100 px-1.5 py-0.5 font-bold text-emerald-800">
+                        {score}%
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
           </div>
           <Button size="sm" variant="gold" onClick={() => setCertsModalOpen(true)}>
             عرض شهاداتي ({issuedCerts.length})
@@ -192,9 +212,22 @@ export function StudentProfilePage() {
               </p>
             ) : (
               <div className="space-y-6">
-                {issuedCerts.map((cert) => (
-                  <CertificateCard key={cert.id} cert={cert} />
-                ))}
+                {issuedCerts.map((cert) => {
+                  const score = getBestAttemptScore(myAttempts, cert.exam_id)
+                  return (
+                    <div key={cert.id} className="space-y-2">
+                      {score !== null && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gold-200 bg-gold-50/70 px-3 py-1.5 text-xs font-bold text-navy-900">
+                          <span>شهادة امتحان: {cert.title_ar}</span>
+                          <span className="rounded-lg bg-emerald-100 px-2.5 py-0.5 text-emerald-800">
+                            النتيجة: {score}%
+                          </span>
+                        </div>
+                      )}
+                      <CertificateCard cert={cert} />
+                    </div>
+                  )
+                })}
               </div>
             )}
           </div>

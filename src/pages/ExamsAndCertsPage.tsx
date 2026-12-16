@@ -10,6 +10,7 @@ import { FileInput } from '@/components/ui/Input'
 import { useAuth } from '@/features/auth/useAuth'
 import {
   deduplicateStudentCerts,
+  getBestAttemptScore,
   getEffectiveCertFee,
   useExamQuestions,
   useMyAttempts,
@@ -191,30 +192,77 @@ export function ExamsAndCertsPage() {
           </div>
 
           {result ? (
-            <div className={`space-y-3 rounded-2xl p-5 ${result.passed ? 'bg-emerald-50 text-emerald-950' : 'bg-rose-50 text-rose-950'}`}>
-              <p className="text-lg font-bold">
-                {result.passed ? 'مبروك! نجحت في الاختبار 🎉' : 'لم تصل لدرجة النجاح هذه المرة'}
-              </p>
-              <p className="text-sm">
-                النتيجة: <strong>{result.score}%</strong> ({result.correct} من {result.total})
-              </p>
-              {result.passed && (() => {
-                const existing = myCerts.find((c) => c.exam_id === activeExam.id && c.status !== 'rejected')
-                if (existing) {
+            <div className="space-y-4">
+              <div className={`space-y-3 rounded-2xl p-5 ${result.passed ? 'bg-emerald-50 text-emerald-950' : 'bg-rose-50 text-rose-950'}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-lg font-bold">
+                    {result.passed ? 'مبروك! نجحت في الاختبار 🎉' : 'لم تصل لدرجة النجاح هذه المرة'}
+                  </p>
+                  <span className="rounded-xl bg-white/90 px-3 py-1 text-base font-extrabold shadow-sm">
+                    {result.score}%
+                  </span>
+                </div>
+                <p className="text-sm">
+                  النتيجة: <strong>{result.score}%</strong> ({result.correct} إجابة صحيحة من {result.total})
+                </p>
+                {result.passed && (() => {
+                  const existing = myCerts.find((c) => c.exam_id === activeExam.id && c.status !== 'rejected')
+                  if (existing) {
+                    return (
+                      <p className="text-xs font-bold text-emerald-800">
+                        {existing.status === 'issued'
+                          ? 'تم إصدار شهادتك بالفعل ✓ يمكنك تحميلها من قسم شهاداتي أدناه.'
+                          : existing.status === 'pending_review'
+                            ? 'تم إرسال طلب الشهادة وإيصال السداد — قيد مراجعة الإدارة.'
+                            : 'تم تسجيل طلب الشهادة — يمكنك سداد الرسوم من قسم شهاداتي أدناه.'}
+                      </p>
+                    )
+                  }
                   return (
-                    <p className="text-xs font-bold text-emerald-800">
-                      {existing.status === 'issued'
-                        ? 'تم إصدار شهادتك بالفعل ✓ يمكنك تحميلها من قسم شهاداتي أدناه.'
-                        : existing.status === 'pending_review'
-                          ? 'تم إرسال طلب الشهادة وإيصال السداد — قيد مراجعة الإدارة.'
-                          : 'تم تسجيل طلب الشهادة — يمكنك سداد الرسوم من قسم شهاداتي أدناه.'}
-                    </p>
+                    <Button variant="gold" onClick={() => handleRequestCertificate(activeExam)} loading={requestCert.isPending}>
+                      طلب إصدار الشهادة الآن
+                    </Button>
+                  )
+                })()}
+              </div>
+
+              {(() => {
+                const wrongQuestions = questions
+                  .map((q, idx) => ({ q, idx, chosen: answers[q.id] }))
+                  .filter(({ q, chosen }) => chosen !== q.correct_index)
+
+                if (wrongQuestions.length === 0) {
+                  return (
+                    <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-sm font-bold text-emerald-900">
+                      ممتاز! أجبت على جميع الأسئلة بشكل صحيح بدون أي أخطاء 💯
+                    </div>
                   )
                 }
+
                 return (
-                  <Button variant="gold" onClick={() => handleRequestCertificate(activeExam)} loading={requestCert.isPending}>
-                    طلب إصدار الشهادة الآن
-                  </Button>
+                  <div className="space-y-3 rounded-2xl border border-rose-200 bg-rose-50/40 p-4">
+                    <h3 className="text-sm font-bold text-rose-900">
+                      مراجعة الأسئلة التي أخطأت فيها ({wrongQuestions.length} سؤال)
+                    </h3>
+                    <div className="space-y-2.5">
+                      {wrongQuestions.map(({ q, idx, chosen }) => (
+                        <div key={q.id} className="space-y-1.5 rounded-xl border border-rose-100 bg-white p-3 text-xs">
+                          <p className="font-bold text-navy-900">
+                            {idx + 1}. {q.question_ar}
+                          </p>
+                          <p className="text-rose-700">
+                            <strong>إجابتك:</strong>{' '}
+                            {chosen !== undefined && q.options[chosen] !== undefined
+                              ? q.options[chosen]
+                              : 'لم يتم اختيار إجابة'}
+                          </p>
+                          <p className="text-emerald-700">
+                            <strong>الإجابة الصحيحة:</strong> {q.options[q.correct_index]}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 )
               })()}
             </div>
@@ -382,9 +430,22 @@ export function ExamsAndCertsPage() {
                   <EmptyState title="لم تصدر لك شهادات بعد" />
                 ) : (
                   <div className="space-y-6">
-                    {myCerts.map((cert) => (
-                      <CertificateCard key={cert.id} cert={cert} />
-                    ))}
+                    {myCerts.map((cert) => {
+                      const examScore = getBestAttemptScore(attempts, cert.exam_id)
+                      return (
+                        <div key={cert.id} className="space-y-2">
+                          {examScore !== null && (
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gold-200 bg-gold-50/70 px-3 py-1.5 text-xs font-bold text-navy-900">
+                              <span>{cert.title_ar}</span>
+                              <span className="rounded-lg bg-emerald-100 px-2.5 py-0.5 text-emerald-800">
+                                نتيجتك في الامتحان: {examScore}%
+                              </span>
+                            </div>
+                          )}
+                          <CertificateCard cert={cert} />
+                        </div>
+                      )
+                    })}
                   </div>
                 )
               ) : (

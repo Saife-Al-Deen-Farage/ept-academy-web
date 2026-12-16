@@ -73,6 +73,16 @@ export function useSubmitExamAttempt() {
   })
 }
 
+export function getBestAttemptScore(attempts: ExamAttempt[], examId: string | null | undefined): number | null {
+  if (!examId) return null
+  let best: number | null = null
+  for (const a of attempts) {
+    if (a.exam_id !== examId) continue
+    if (best === null || a.score > best) best = a.score
+  }
+  return best
+}
+
 export function deduplicateStudentCerts(certs: Certificate[]): Certificate[] {
   const rank: Record<CertificateStatus, number> = {
     issued: 4,
