@@ -142,23 +142,51 @@
    EPT Academy Switchable Themes (Admin Controlled)
    ========================================================= */
 
-/* 1. Dark Tech Theme */
+/* 1. Dark Tech Theme & 5. Obsidian Black-Gold VIP Theme */
 html[data-theme="dark_tech"] body {
   background-color: #060f26;
   background-image: radial-gradient(circle at top right, rgba(246, 188, 51, 0.08), transparent 45%),
     radial-gradient(circle at bottom left, rgba(56, 189, 248, 0.07), transparent 45%);
   color: #f1f5f9;
 }
+html[data-theme="obsidian_gold"] body {
+  background-color: #070709;
+  background-image: radial-gradient(circle at top right, rgba(246, 188, 51, 0.12), transparent 48%),
+    radial-gradient(circle at bottom left, rgba(246, 188, 51, 0.06), transparent 48%);
+  color: #ffffff;
+}
+html[data-theme="dark_tech"] .bg-paper,
+html[data-theme="obsidian_gold"] .bg-paper {
+  background-color: transparent !important;
+  color: inherit;
+}
 html[data-theme="dark_tech"] header {
   background-color: rgba(8, 19, 46, 0.94) !important;
   border-color: rgba(246, 188, 51, 0.22) !important;
 }
+html[data-theme="obsidian_gold"] header {
+  background-color: rgba(12, 12, 16, 0.94) !important;
+  border-color: rgba(246, 188, 51, 0.28) !important;
+}
 html[data-theme="dark_tech"] .bg-white,
 html[data-theme="dark_tech"] .bg-white\/95,
 html[data-theme="dark_tech"] .bg-white\/90,
-html[data-theme="dark_tech"] .bg-white\/80 {
+html[data-theme="dark_tech"] .bg-white\/80,
+html[data-theme="dark_tech"] .bg-slate-50,
+html[data-theme="dark_tech"] .bg-slate-100,
+html[data-theme="dark_tech"] .bg-gray-50 {
   background-color: #0d1b3d !important;
   color: #f1f5f9;
+}
+html[data-theme="obsidian_gold"] .bg-white,
+html[data-theme="obsidian_gold"] .bg-white\/95,
+html[data-theme="obsidian_gold"] .bg-white\/90,
+html[data-theme="obsidian_gold"] .bg-white\/80,
+html[data-theme="obsidian_gold"] .bg-slate-50,
+html[data-theme="obsidian_gold"] .bg-slate-100,
+html[data-theme="obsidian_gold"] .bg-gray-50 {
+  background-color: #121318 !important;
+  color: #ffffff;
 }
 html[data-theme="dark_tech"] .bg-navy-50,
 html[data-theme="dark_tech"] .bg-navy-50\/80,
@@ -168,37 +196,67 @@ html[data-theme="dark_tech"] .bg-navy-50\/50,
 html[data-theme="dark_tech"] .bg-navy-50\/40 {
   background-color: rgba(15, 31, 68, 0.85) !important;
 }
+html[data-theme="obsidian_gold"] .bg-navy-50,
+html[data-theme="obsidian_gold"] .bg-navy-50\/80,
+html[data-theme="obsidian_gold"] .bg-navy-50\/70,
+html[data-theme="obsidian_gold"] .bg-navy-50\/60,
+html[data-theme="obsidian_gold"] .bg-navy-50\/50,
+html[data-theme="obsidian_gold"] .bg-navy-50\/40 {
+  background-color: rgba(24, 24, 30, 0.92) !important;
+}
 html[data-theme="dark_tech"] .hover\:bg-navy-50:hover,
 html[data-theme="dark_tech"] .hover\:bg-navy-50\/70:hover,
 html[data-theme="dark_tech"] .hover\:bg-navy-50\/60:hover,
 html[data-theme="dark_tech"] .hover\:bg-navy-50\/40:hover {
   background-color: rgba(30, 58, 138, 0.45) !important;
 }
+html[data-theme="obsidian_gold"] .hover\:bg-navy-50:hover,
+html[data-theme="obsidian_gold"] .hover\:bg-navy-50\/70:hover,
+html[data-theme="obsidian_gold"] .hover\:bg-navy-50\/60:hover,
+html[data-theme="obsidian_gold"] .hover\:bg-navy-50\/40:hover {
+  background-color: rgba(246, 188, 51, 0.14) !important;
+}
 html[data-theme="dark_tech"] .text-navy-950,
 html[data-theme="dark_tech"] .text-navy-900,
-html[data-theme="dark_tech"] .text-navy-800 {
-  color: #f8fafc !important;
+html[data-theme="dark_tech"] .text-navy-800,
+html[data-theme="obsidian_gold"] .text-navy-950,
+html[data-theme="obsidian_gold"] .text-navy-900,
+html[data-theme="obsidian_gold"] .text-navy-800 {
+  color: #ffffff !important;
 }
 html[data-theme="dark_tech"] .text-navy-700,
 html[data-theme="dark_tech"] .text-navy-600,
 html[data-theme="dark_tech"] .text-navy-500,
-html[data-theme="dark_tech"] .text-navy-400 {
-  color: #cbd5e1 !important;
+html[data-theme="dark_tech"] .text-navy-400,
+html[data-theme="obsidian_gold"] .text-navy-700,
+html[data-theme="obsidian_gold"] .text-navy-600,
+html[data-theme="obsidian_gold"] .text-navy-500,
+html[data-theme="obsidian_gold"] .text-navy-400 {
+  color: #d4d4d8 !important;
 }
 html[data-theme="dark_tech"] .text-emerald-700,
-html[data-theme="dark_tech"] .text-emerald-800 {
+html[data-theme="dark_tech"] .text-emerald-800,
+html[data-theme="obsidian_gold"] .text-emerald-700,
+html[data-theme="obsidian_gold"] .text-emerald-800 {
   color: #6ee7b7 !important;
 }
 html[data-theme="dark_tech"] .text-rose-600,
-html[data-theme="dark_tech"] .text-rose-700 {
+html[data-theme="dark_tech"] .text-rose-700,
+html[data-theme="obsidian_gold"] .text-rose-600,
+html[data-theme="obsidian_gold"] .text-rose-700 {
   color: #fda4af !important;
 }
-html[data-theme="dark_tech"] .text-gold-600 {
+html[data-theme="dark_tech"] .text-gold-600,
+html[data-theme="obsidian_gold"] .text-gold-600 {
   color: #fbbf24 !important;
 }
 html[data-theme="dark_tech"] .border-navy-100,
 html[data-theme="dark_tech"] .border-navy-200 {
   border-color: rgba(148, 163, 184, 0.24) !important;
+}
+html[data-theme="obsidian_gold"] .border-navy-100,
+html[data-theme="obsidian_gold"] .border-navy-200 {
+  border-color: rgba(246, 188, 51, 0.24) !important;
 }
 html[data-theme="dark_tech"] input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]),
 html[data-theme="dark_tech"] select,
@@ -207,55 +265,89 @@ html[data-theme="dark_tech"] textarea {
   color: #f8fafc !important;
   border-color: rgba(148, 163, 184, 0.3) !important;
 }
+html[data-theme="obsidian_gold"] input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]),
+html[data-theme="obsidian_gold"] select,
+html[data-theme="obsidian_gold"] textarea {
+  background-color: #0a0a0d !important;
+  color: #ffffff !important;
+  border-color: rgba(246, 188, 51, 0.32) !important;
+}
 html[data-theme="dark_tech"] input::placeholder,
-html[data-theme="dark_tech"] textarea::placeholder {
+html[data-theme="dark_tech"] textarea::placeholder,
+html[data-theme="obsidian_gold"] input::placeholder,
+html[data-theme="obsidian_gold"] textarea::placeholder {
   color: #94a3b8 !important;
 }
 
-/* Keep light/gold badges, pills, and gold buttons high-contrast in Dark Mode */
+/* Keep light/gold badges, pills, and gold buttons high-contrast in Dark Modes */
 html[data-theme="dark_tech"] .bg-gold-100,
 html[data-theme="dark_tech"] .bg-gold-300,
 html[data-theme="dark_tech"] .bg-gold-400,
 html[data-theme="dark_tech"] .bg-gold-500,
 html[data-theme="dark_tech"] .bg-gold-100 *,
 html[data-theme="dark_tech"] .bg-gold-400 *,
-html[data-theme="dark_tech"] .bg-gold-500 * {
+html[data-theme="dark_tech"] .bg-gold-500 *,
+html[data-theme="obsidian_gold"] .bg-gold-100,
+html[data-theme="obsidian_gold"] .bg-gold-300,
+html[data-theme="obsidian_gold"] .bg-gold-400,
+html[data-theme="obsidian_gold"] .bg-gold-500,
+html[data-theme="obsidian_gold"] .bg-gold-100 *,
+html[data-theme="obsidian_gold"] .bg-gold-400 *,
+html[data-theme="obsidian_gold"] .bg-gold-500 * {
   color: #08132e !important;
 }
 html[data-theme="dark_tech"] .bg-gold-50,
 html[data-theme="dark_tech"] .bg-gold-50\/70,
-html[data-theme="dark_tech"] .bg-gold-50\/40 {
+html[data-theme="dark_tech"] .bg-gold-50\/40,
+html[data-theme="obsidian_gold"] .bg-gold-50,
+html[data-theme="obsidian_gold"] .bg-gold-50\/70,
+html[data-theme="obsidian_gold"] .bg-gold-50\/40 {
   background-color: rgba(246, 188, 51, 0.14) !important;
   border-color: rgba(246, 188, 51, 0.35) !important;
 }
 html[data-theme="dark_tech"] .bg-amber-50,
-html[data-theme="dark_tech"] .bg-amber-50\/80 {
+html[data-theme="dark_tech"] .bg-amber-50\/80,
+html[data-theme="obsidian_gold"] .bg-amber-50,
+html[data-theme="obsidian_gold"] .bg-amber-50\/80 {
   background-color: rgba(245, 158, 11, 0.14) !important;
   color: #fde68a !important;
 }
 html[data-theme="dark_tech"] .bg-amber-50 .text-navy-900,
 html[data-theme="dark_tech"] .bg-amber-50\/80 .text-navy-900,
 html[data-theme="dark_tech"] .bg-amber-50 .text-amber-900,
-html[data-theme="dark_tech"] .bg-amber-50\/80 .text-amber-900 {
+html[data-theme="dark_tech"] .bg-amber-50\/80 .text-amber-900,
+html[data-theme="obsidian_gold"] .bg-amber-50 .text-navy-900,
+html[data-theme="obsidian_gold"] .bg-amber-50\/80 .text-navy-900,
+html[data-theme="obsidian_gold"] .bg-amber-50 .text-amber-900,
+html[data-theme="obsidian_gold"] .bg-amber-50\/80 .text-amber-900 {
   color: #fde68a !important;
 }
 html[data-theme="dark_tech"] .bg-emerald-50,
-html[data-theme="dark_tech"] .bg-emerald-50\/70 {
+html[data-theme="dark_tech"] .bg-emerald-50\/70,
+html[data-theme="obsidian_gold"] .bg-emerald-50,
+html[data-theme="obsidian_gold"] .bg-emerald-50\/70 {
   background-color: rgba(16, 185, 129, 0.15) !important;
   color: #a7f3d0 !important;
 }
 html[data-theme="dark_tech"] .bg-emerald-100,
-html[data-theme="dark_tech"] .bg-emerald-100 * {
+html[data-theme="dark_tech"] .bg-emerald-100 *,
+html[data-theme="obsidian_gold"] .bg-emerald-100,
+html[data-theme="obsidian_gold"] .bg-emerald-100 * {
   color: #064e3b !important;
 }
 html[data-theme="dark_tech"] .bg-rose-50,
 html[data-theme="dark_tech"] .bg-rose-50\/80,
 html[data-theme="dark_tech"] .bg-rose-50\/60,
-html[data-theme="dark_tech"] .bg-rose-50\/40 {
+html[data-theme="dark_tech"] .bg-rose-50\/40,
+html[data-theme="obsidian_gold"] .bg-rose-50,
+html[data-theme="obsidian_gold"] .bg-rose-50\/80,
+html[data-theme="obsidian_gold"] .bg-rose-50\/60,
+html[data-theme="obsidian_gold"] .bg-rose-50\/40 {
   background-color: rgba(244, 63, 94, 0.15) !important;
   color: #fecdd3 !important;
 }
-html[data-theme="dark_tech"] .bg-sky-50 {
+html[data-theme="dark_tech"] .bg-sky-50,
+html[data-theme="obsidian_gold"] .bg-sky-50 {
   background-color: rgba(14, 165, 233, 0.15) !important;
   color: #bae6fd !important;
 }

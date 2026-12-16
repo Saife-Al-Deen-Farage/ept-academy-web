@@ -39,11 +39,11 @@ export function Layout() {
   const { data: inboxRows = [] } = useAdminSupportInbox(isAdmin)
   const unreadInboxCount = inboxRows.filter((m) => m.sender_role === 'student' && !m.is_read_by_admin).length
   const [menuOpen, setMenuOpen] = useState(false)
-  const [userTheme, setUserTheme] = useState<'dark_tech' | 'classic' | null>(() => {
-    if (typeof window === 'undefined') return 'dark_tech'
+  const [userTheme, setUserTheme] = useState<'dark_tech' | 'obsidian_gold' | 'classic' | null>(() => {
+    if (typeof window === 'undefined') return null
     const saved = localStorage.getItem('ept_user_theme')
-    if (saved === 'dark_tech' || saved === 'classic') return saved
-    return 'dark_tech'
+    if (saved === 'dark_tech' || saved === 'obsidian_gold' || saved === 'classic') return saved
+    return null
   })
   const { data: topBars = [] } = useAnnouncements({ placement: 'top_bar' })
   const { data: courses = [] } = useCourses(false)
@@ -52,14 +52,15 @@ export function Layout() {
   const { data: theme } = useThemeSettings()
   const { data: myScholarships = [] } = useMyScholarshipEnrollments(user?.id)
 
+  const effectiveTheme = userTheme ?? (theme?.id && theme.id !== 'classic' ? theme.id : 'dark_tech')
+
   useEffect(() => {
-    const id = userTheme ?? theme?.id ?? 'dark_tech'
-    document.documentElement.setAttribute('data-theme', id)
-  }, [userTheme, theme?.id])
+    document.documentElement.setAttribute('data-theme', effectiveTheme)
+  }, [effectiveTheme])
 
   function toggleDarkLight() {
-    const current = userTheme ?? theme?.id ?? 'dark_tech'
-    const next = current === 'dark_tech' ? 'classic' : 'dark_tech'
+    const isCurrentlyDark = effectiveTheme === 'dark_tech' || effectiveTheme === 'obsidian_gold'
+    const next = isCurrentlyDark ? 'classic' : 'dark_tech'
     setUserTheme(next)
     localStorage.setItem('ept_user_theme', next)
   }
@@ -167,10 +168,10 @@ export function Layout() {
             <button
               type="button"
               onClick={toggleDarkLight}
-              title={(userTheme ?? theme?.id ?? 'dark_tech') === 'dark_tech' ? 'التبديل للوضع الفاتح' : 'التبديل للوضع المظلم'}
+              title={effectiveTheme === 'dark_tech' || effectiveTheme === 'obsidian_gold' ? 'التبديل للوضع الفاتح' : 'التبديل للوضع المظلم'}
               className="flex h-9 w-9 items-center justify-center rounded-xl border border-navy-200 bg-white text-navy-700 hover:bg-navy-50"
             >
-              {(userTheme ?? theme?.id ?? 'dark_tech') === 'dark_tech' ? <Sun className="h-4 w-4 text-gold-400" /> : <Moon className="h-4 w-4" />}
+              {effectiveTheme === 'dark_tech' || effectiveTheme === 'obsidian_gold' ? <Sun className="h-4 w-4 text-gold-400" /> : <Moon className="h-4 w-4" />}
             </button>
             <InstallAppButton variant="outline" size="sm" label="تحميل التطبيق" />
             {isAdmin && (

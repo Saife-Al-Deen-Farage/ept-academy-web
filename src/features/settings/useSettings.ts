@@ -52,7 +52,7 @@ export function useSiteSettings() {
   })
 }
 
-export type SiteThemeId = 'classic' | 'dark_tech' | 'festive' | 'executive'
+export type SiteThemeId = 'classic' | 'dark_tech' | 'festive' | 'executive' | 'obsidian_gold'
 
 export interface ThemeSettings {
   id: SiteThemeId

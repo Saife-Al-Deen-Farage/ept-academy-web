@@ -103,6 +103,7 @@ export function AdminSettingsPage() {
                 { id: 'dark_tech' as SiteThemeId, title: 'الليلي التكنولوجي', desc: 'دارك مود ليلي × توهج ذهبي', colors: ['#060F26', '#0D1B3D', '#F6BC33'] },
                 { id: 'festive' as SiteThemeId, title: 'الأعياد والمناسبات', desc: 'خلفية احتفالية دافئة وزخارف ذهبية', colors: ['#FFFBF0', '#0B2C71', '#F6BC33'] },
                 { id: 'executive' as SiteThemeId, title: 'العصري التنفيذي', desc: 'زمردي كحلي × أبيض ناصع × ذهبي', colors: ['#F4F7FB', '#0F3D3E', '#EAB308'] },
+                { id: 'obsidian_gold' as SiteThemeId, title: 'الأسود والذهبي الملكي (VIP)', desc: 'أسود فاخر × خطوط بيضاء × ذهبي لامع', colors: ['#070709', '#141418', '#F6BC33'] },
               ]
             ).map((opt) => (
               <button
