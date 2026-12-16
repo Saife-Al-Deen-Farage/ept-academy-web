@@ -1245,6 +1245,63 @@ export function AdminExamsCertsPage() {
                 checked={tplIsDefault}
                 onChange={(e) => setTplIsDefault(e.target.checked)}
               />
+              <Checkbox
+                label='إظهار شارة "FREE / مجاني" على الشهادة'
+                checked={tplLayout.freeBadge.visible}
+                onChange={(e) =>
+                  setTplLayout((prev) => ({
+                    ...prev,
+                    freeBadge: { ...prev.freeBadge, visible: e.target.checked },
+                  }))
+                }
+              />
+              {tplLayout.freeBadge.visible && (
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-gold-300 bg-gold-50/70 px-3 py-1.5">
+                  <span className="font-bold text-navy-900">نص الشارة:</span>
+                  {['FREE', 'مجاني', 'شهادة مجانية'].map((label) => (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() =>
+                        setTplLayout((prev) => ({
+                          ...prev,
+                          freeBadge: { ...prev.freeBadge, text: label },
+                        }))
+                      }
+                      className={`rounded-md border px-2 py-0.5 text-[11px] font-bold transition ${
+                        tplLayout.freeBadge.text === label
+                          ? 'border-navy-900 bg-navy-900 text-white'
+                          : 'border-navy-200 bg-white text-navy-800 hover:bg-navy-50'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                  <input
+                    type="text"
+                    value={tplLayout.freeBadge.text}
+                    onChange={(e) =>
+                      setTplLayout((prev) => ({
+                        ...prev,
+                        freeBadge: { ...prev.freeBadge, text: e.target.value },
+                      }))
+                    }
+                    placeholder="FREE أو مجاني"
+                    className="h-7 w-28 rounded-md border border-navy-200 bg-white px-2 text-xs font-bold text-navy-900"
+                  />
+                  <input
+                    type="color"
+                    title="لون الشارة"
+                    value={tplLayout.freeBadge.color}
+                    onChange={(e) =>
+                      setTplLayout((prev) => ({
+                        ...prev,
+                        freeBadge: { ...prev.freeBadge, color: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+              )}
               {tplExistingBgPath && (
                 <button
                   type="button"
@@ -1437,6 +1494,73 @@ export function AdminExamsCertsPage() {
                       </label>
                     </div>
                   </div>
+                  {tplLayout.freeBadge.visible && (
+                    <div className="space-y-1.5 rounded-lg border border-gold-200 bg-gold-50/40 p-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-navy-900">مكان شارة ({tplLayout.freeBadge.text || 'FREE'})</span>
+                        <input
+                          type="color"
+                          value={tplLayout.freeBadge.color}
+                          onChange={(e) =>
+                            setTplLayout((prev) => ({
+                              ...prev,
+                              freeBadge: { ...prev.freeBadge, color: e.target.value },
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5 text-[11px]">
+                        <label>
+                          أفقي ({tplLayout.freeBadge.x}%)
+                          <input
+                            type="range"
+                            min="5"
+                            max="95"
+                            value={tplLayout.freeBadge.x}
+                            onChange={(e) =>
+                              setTplLayout((prev) => ({
+                                ...prev,
+                                freeBadge: { ...prev.freeBadge, x: Number(e.target.value) },
+                              }))
+                            }
+                            className="w-full"
+                          />
+                        </label>
+                        <label>
+                          رأسي ({tplLayout.freeBadge.y}%)
+                          <input
+                            type="range"
+                            min="5"
+                            max="95"
+                            value={tplLayout.freeBadge.y}
+                            onChange={(e) =>
+                              setTplLayout((prev) => ({
+                                ...prev,
+                                freeBadge: { ...prev.freeBadge, y: Number(e.target.value) },
+                              }))
+                            }
+                            className="w-full"
+                          />
+                        </label>
+                        <label>
+                          الحجم ({tplLayout.freeBadge.size}px)
+                          <input
+                            type="range"
+                            min="10"
+                            max="32"
+                            value={tplLayout.freeBadge.size}
+                            onChange={(e) =>
+                              setTplLayout((prev) => ({
+                                ...prev,
+                                freeBadge: { ...prev.freeBadge, size: Number(e.target.value) },
+                              }))
+                            }
+                            className="w-full"
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             )}

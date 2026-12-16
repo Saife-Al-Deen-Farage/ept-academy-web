@@ -377,12 +377,41 @@ export function CertificateCard({
               />
             </div>
           )}
+          {layout.freeBadge.visible && (
+            <div
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 font-extrabold tracking-widest uppercase shadow-md whitespace-nowrap"
+              style={{
+                left: `${layout.freeBadge.x}%`,
+                top: `${layout.freeBadge.y}%`,
+                fontSize: `${(layout.freeBadge.size / 720) * 100}cqw`,
+                color: layout.freeBadge.color,
+                borderColor: layout.freeBadge.color,
+                backgroundColor: 'rgba(11, 24, 54, 0.72)',
+                padding: '0.45cqw 1.6cqw',
+                lineHeight: 1.2,
+              }}
+            >
+              {layout.freeBadge.text || 'FREE'}
+            </div>
+          )}
         </div>
       ) : (
         <div
           className="relative overflow-hidden rounded-3xl border-4 p-6 text-white shadow-lift print:shadow-none sm:p-8"
           style={{ backgroundColor: bgColor, borderColor: accentColor }}
         >
+          {layout.freeBadge.visible && (
+            <div
+              className="pointer-events-none absolute top-4 left-4 rounded-full border-2 px-3.5 py-1 text-xs font-extrabold tracking-widest uppercase shadow-sm"
+              style={{
+                color: layout.freeBadge.color,
+                borderColor: layout.freeBadge.color,
+                backgroundColor: 'rgba(11, 24, 54, 0.72)',
+              }}
+            >
+              {layout.freeBadge.text || 'FREE'}
+            </div>
+          )}
           <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
             <div className="space-y-3">
               <div className="flex items-center gap-2">

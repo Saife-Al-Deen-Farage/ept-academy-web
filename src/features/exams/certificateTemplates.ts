@@ -13,12 +13,22 @@ export interface QrPlacement {
   visible: boolean
 }
 
+export interface FreeBadgePlacement {
+  x: number // percentage 0..100 from left
+  y: number // percentage 0..100 from top
+  size: number // px
+  color: string
+  text: string
+  visible: boolean
+}
+
 export interface CertificateLayoutConfig {
   holderName: FieldPlacement
   titleAr: FieldPlacement
   issuedAt: FieldPlacement
   certCode: FieldPlacement
   qr: QrPlacement
+  freeBadge: FreeBadgePlacement
 }
 
 export const DEFAULT_CERT_LAYOUT: CertificateLayoutConfig = {
@@ -27,6 +37,7 @@ export const DEFAULT_CERT_LAYOUT: CertificateLayoutConfig = {
   issuedAt: { x: 64, y: 74, size: 13, color: '#E2E8F0', visible: true },
   certCode: { x: 34, y: 74, size: 13, color: '#E2E8F0', visible: true },
   qr: { x: 14, y: 74, size: 88, visible: true },
+  freeBadge: { x: 86, y: 14, size: 16, color: '#F6BC33', text: 'FREE', visible: false },
 }
 
 export function parseCertLayout(raw: unknown): CertificateLayoutConfig {
@@ -37,5 +48,6 @@ export function parseCertLayout(raw: unknown): CertificateLayoutConfig {
     issuedAt: { ...DEFAULT_CERT_LAYOUT.issuedAt, ...(src.issuedAt ?? {}) },
     certCode: { ...DEFAULT_CERT_LAYOUT.certCode, ...(src.certCode ?? {}) },
     qr: { ...DEFAULT_CERT_LAYOUT.qr, ...(src.qr ?? {}) },
+    freeBadge: { ...DEFAULT_CERT_LAYOUT.freeBadge, ...(src.freeBadge ?? {}) },
   }
 }
