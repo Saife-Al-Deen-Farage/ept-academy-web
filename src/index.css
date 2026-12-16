@@ -137,3 +137,63 @@
     transition-duration: 0.001ms !important;
   }
 }
+
+/* =========================================================
+   EPT Academy Switchable Themes (Admin Controlled)
+   ========================================================= */
+
+/* 1. Dark Tech Theme */
+html[data-theme="dark_tech"] body {
+  background-color: #060f26;
+  color: #f1f5f9;
+}
+html[data-theme="dark_tech"] header {
+  background-color: rgba(8, 19, 46, 0.92) !important;
+  border-color: rgba(246, 188, 51, 0.2) !important;
+}
+html[data-theme="dark_tech"] .bg-white {
+  background-color: #0d1b3d !important;
+  color: #f1f5f9;
+}
+html[data-theme="dark_tech"] .bg-navy-50,
+html[data-theme="dark_tech"] .bg-navy-50\/60,
+html[data-theme="dark_tech"] .bg-navy-50\/40,
+html[data-theme="dark_tech"] .bg-navy-50\/70 {
+  background-color: rgba(15, 31, 68, 0.85) !important;
+}
+html[data-theme="dark_tech"] .text-navy-950,
+html[data-theme="dark_tech"] .text-navy-900,
+html[data-theme="dark_tech"] .text-navy-800 {
+  color: #f8fafc !important;
+}
+html[data-theme="dark_tech"] .text-navy-700,
+html[data-theme="dark_tech"] .text-navy-600,
+html[data-theme="dark_tech"] .text-navy-500 {
+  color: #cbd5e1 !important;
+}
+html[data-theme="dark_tech"] .border-navy-100,
+html[data-theme="dark_tech"] .border-navy-200 {
+  border-color: rgba(148, 163, 184, 0.22) !important;
+}
+
+/* 2. Festive / Eid & Ramadan Theme */
+html[data-theme="festive"] body {
+  background-color: #fffbf0;
+  background-image: radial-gradient(rgba(246, 188, 51, 0.14) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+html[data-theme="festive"] header {
+  border-bottom: 2px solid #f6bc33 !important;
+}
+
+/* 3. Executive Modern Theme */
+html[data-theme="executive"] body {
+  background-color: #f4f7fb;
+}
+html[data-theme="executive"] {
+  --color-navy-700: #0f3d3e;
+  --color-navy-800: #0a2e2f;
+  --color-navy-900: #072224;
+  --color-navy-950: #041618;
+  --color-gold-400: #eab308;
+}

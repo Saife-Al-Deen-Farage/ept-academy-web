@@ -291,6 +291,14 @@ export function ExamsAndCertsPage() {
               <motion.button
                 key={portal.key}
                 type="button"
+                data-mascot-mood={portal.key === 'international' ? 'amazed' : portal.key === 'academy' ? 'casual' : 'idle'}
+                data-mascot-text={
+                  portal.key === 'international'
+                    ? 'واو! شهادات دولية عالمية 🤩🔥'
+                    : portal.key === 'academy'
+                      ? 'يلا نختبر مستوانا! 😎'
+                      : ''
+                }
                 whileHover={{ y: -6, scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
@@ -394,6 +402,14 @@ export function ExamsAndCertsPage() {
                         return (
                           <Card
                             key={exam.id}
+                            data-mascot-mood={
+                              exam.exam_kind === 'international_prep' || eff.fee > 0 ? 'amazed' : 'casual'
+                            }
+                            data-mascot-text={
+                              exam.exam_kind === 'international_prep' || eff.fee > 0
+                                ? 'واو! امتحان وشهادة قوية جداً 🤩🔥'
+                                : 'مجاني؟ ده سهل أوي 😎'
+                            }
                             className="group relative flex flex-col justify-between gap-4 border-navy-100 transition-all duration-300 hover:-translate-y-1 hover:border-gold-400 hover:shadow-[0_14px_32px_-12px_rgba(246,188,51,0.4)]"
                           >
                             <div className="space-y-2">

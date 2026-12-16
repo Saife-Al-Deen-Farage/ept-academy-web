@@ -1,14 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { Crown, Menu, MessageCircle, X } from 'lucide-react'
 import { AcademyAssistant } from '@/components/AcademyAssistant'
+import { MascotBuddy } from '@/components/MascotBuddy'
 import { GoldBadge } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { useAuth } from '@/features/auth/useAuth'
 import { useAnnouncements } from '@/features/content/useContent'
 import { useCourses } from '@/features/courses/useCourses'
 import { useFeaturedScholarship, useMyScholarshipEnrollments } from '@/features/scholarship/useScholarship'
-import { useSiteSettings } from '@/features/settings/useSettings'
+import { useSiteSettings, useThemeSettings } from '@/features/settings/useSettings'
 import { socialPlatformLabels } from '@/lib/labels'
 import { cn, isInternalUrl, safeUrl, whatsappLink } from '@/lib/utils'
 
@@ -37,7 +38,13 @@ export function Layout() {
   const { data: courses = [] } = useCourses(false)
   const { data: scholarship } = useFeaturedScholarship()
   const { data: site } = useSiteSettings()
+  const { data: theme } = useThemeSettings()
   const { data: myScholarships = [] } = useMyScholarshipEnrollments(user?.id)
+
+  useEffect(() => {
+    const id = theme?.id || 'classic'
+    document.documentElement.setAttribute('data-theme', id)
+  }, [theme?.id])
 
   const hasGold = myScholarships.some((s) => s.status === 'approved' || s.status === 'completed')
   const waHref = site?.whatsapp_support ? whatsappLink(site.whatsapp_support, 'مرحباً، أستفسر عن أكاديمية EPT') : null
@@ -284,6 +291,7 @@ export function Layout() {
       )}
 
       <AcademyAssistant />
+      <MascotBuddy />
     </div>
   )
 }

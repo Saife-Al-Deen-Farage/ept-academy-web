@@ -1,16 +1,20 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Building2, Landmark, Search, Settings, Users } from 'lucide-react'
+import { Building2, Landmark, Palette, Search, Settings, Users } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { CollapsibleSection } from '@/components/ui/CollapsibleSection'
 import { Input, Select } from '@/components/ui/Input'
 import { Table } from '@/components/ui/Table'
 import { useAllProfiles, useChangeRole, useRemoveAvatar } from '@/features/profile/useProfile'
 import {
+  defaultThemeSettings,
   emptyBankSettings,
   emptySiteSettings,
   useBankSettings,
   useSaveSetting,
   useSiteSettings,
+  useThemeSettings,
+  type SiteThemeId,
+  type ThemeSettings,
 } from '@/features/settings/useSettings'
 import { gradeLabel, occupationLabels, roleLabels } from '@/lib/labels'
 import { avatarUrl } from '@/lib/storage'
@@ -19,6 +23,7 @@ import type { BankTransferSettings, Profile, SiteSettings, SocialLink, UserRole 
 export function AdminSettingsPage() {
   const { data: siteData } = useSiteSettings()
   const { data: bankData } = useBankSettings()
+  const { data: themeData } = useThemeSettings()
   const { data: profiles = [] } = useAllProfiles()
   const saveSetting = useSaveSetting()
   const changeRole = useChangeRole()
@@ -26,8 +31,13 @@ export function AdminSettingsPage() {
 
   const [site, setSite] = useState<SiteSettings>(emptySiteSettings)
   const [bank, setBank] = useState<BankTransferSettings>(emptyBankSettings)
+  const [theme, setTheme] = useState<ThemeSettings>(defaultThemeSettings)
   const [savedMsg, setSavedMsg] = useState('')
   const [userSearch, setUserSearch] = useState('')
+
+  useEffect(() => {
+    if (themeData) setTheme(themeData)
+  }, [themeData])
 
   const filteredProfiles = useMemo(() => {
     const q = userSearch.trim().toLowerCase()
@@ -78,6 +88,59 @@ export function AdminSettingsPage() {
     <div className="space-y-8">
       <h1 className="text-2xl font-bold text-navy-900">إعدادات الموقع والمستخدمين</h1>
       {savedMsg && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{savedMsg}</p>}
+
+      <CollapsibleSection
+        title="ثيم ومظهر الموقع (4 تصميمات)"
+        subtitle="اضغط لتغيير شكل وألوان الموقع للمناسبات والأعياد أو الوضع الليلي بضغطة واحدة"
+        icon={<Palette className="h-5 w-5" />}
+        defaultOpen={false}
+      >
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {(
+              [
+                { id: 'classic' as SiteThemeId, title: 'الملكي الكلاسيكي', desc: 'كريمي × كحلي ملكي × ذهبي', colors: ['#FFFFFF', '#0B2C71', '#F6BC33'] },
+                { id: 'dark_tech' as SiteThemeId, title: 'الليلي التكنولوجي', desc: 'دارك مود ليلي × توهج ذهبي', colors: ['#060F26', '#0D1B3D', '#F6BC33'] },
+                { id: 'festive' as SiteThemeId, title: 'الأعياد والمناسبات', desc: 'خلفية احتفالية دافئة وزخارف ذهبية', colors: ['#FFFBF0', '#0B2C71', '#F6BC33'] },
+                { id: 'executive' as SiteThemeId, title: 'العصري التنفيذي', desc: 'زمردي كحلي × أبيض ناصع × ذهبي', colors: ['#F4F7FB', '#0F3D3E', '#EAB308'] },
+              ]
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  setTheme((prev) => ({ ...prev, id: opt.id }))
+                  document.documentElement.setAttribute('data-theme', opt.id)
+                }}
+                className={`space-y-2 rounded-2xl border-2 p-3 text-right transition-all ${
+                  theme.id === opt.id
+                    ? 'border-gold-400 bg-gold-50/40 ring-2 ring-gold-300'
+                    : 'border-navy-100 bg-white hover:border-navy-300'
+                }`}
+              >
+                <div className="flex gap-1.5">
+                  {opt.colors.map((c) => (
+                    <span key={c} className="h-5 w-5 rounded-full border border-navy-200" style={{ backgroundColor: c }} />
+                  ))}
+                </div>
+                <p className="text-sm font-bold text-navy-950">{opt.title}</p>
+                <p className="text-[11px] text-navy-500">{opt.desc}</p>
+              </button>
+            ))}
+          </div>
+          <Button
+            type="button"
+            variant="gold"
+            loading={saveSetting.isPending}
+            onClick={async () => {
+              await saveSetting.mutateAsync({ key: 'theme', value: theme })
+              setSavedMsg('تم اعتماد الثيم الجديد لكل زوار الموقع بنجاح ✓')
+            }}
+          >
+            اعتماد الثيم للموقع بالكامل
+          </Button>
+        </div>
+      </CollapsibleSection>
 
       <CollapsibleSection
         title="إعدادات الموقع"

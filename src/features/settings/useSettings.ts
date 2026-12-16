@@ -52,11 +52,34 @@ export function useSiteSettings() {
   })
 }
 
+export type SiteThemeId = 'classic' | 'dark_tech' | 'festive' | 'executive'
+
+export interface ThemeSettings {
+  id: SiteThemeId
+  banner_text: string
+}
+
+export const defaultThemeSettings: ThemeSettings = {
+  id: 'classic',
+  banner_text: '',
+}
+
+export function useThemeSettings() {
+  return useQuery({
+    queryKey: ['settings', 'theme'],
+    queryFn: () => readSetting('theme', defaultThemeSettings),
+    staleTime: 60_000,
+  })
+}
+
 /** Admin only (enforced by RLS). */
 export function useSaveSetting() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (params: { key: 'bank_transfer' | 'site'; value: BankTransferSettings | SiteSettings }) => {
+    mutationFn: async (params: {
+      key: 'bank_transfer' | 'site' | 'theme'
+      value: BankTransferSettings | SiteSettings | ThemeSettings
+    }) => {
       const { error } = await supabase
         .from('settings')
         .upsert({ key: params.key, value: params.value as unknown as Record<string, unknown> })
