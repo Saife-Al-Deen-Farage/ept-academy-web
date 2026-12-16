@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { Award, CreditCard, Download, ExternalLink, Lock, Mail, Share2, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -37,6 +37,31 @@ export function CertificateCard({
   const [receiptFile, setReceiptFile] = useState<File | null>(null)
   const [payErr, setPayErr] = useState('')
   const [payDone, setPayDone] = useState(false)
+  const certRef = useRef<HTMLDivElement | null>(null)
+
+  function handlePrintCertificate() {
+    const node = certRef.current
+    if (!node) {
+      window.print()
+      return
+    }
+    const existing = document.getElementById('cert-print-root')
+    if (existing) existing.remove()
+
+    const container = document.createElement('div')
+    container.id = 'cert-print-root'
+    container.appendChild(node.cloneNode(true))
+    document.body.appendChild(container)
+    document.body.classList.add('printing-single-cert')
+
+    const cleanup = () => {
+      document.body.classList.remove('printing-single-cert')
+      container.remove()
+      window.removeEventListener('afterprint', cleanup)
+    }
+    window.addEventListener('afterprint', cleanup)
+    window.print()
+  }
   const [dismissed, setDismissed] = useState(() => {
     if (typeof window === 'undefined') return false
     try {
@@ -293,6 +318,7 @@ export function CertificateCard({
     <div className="space-y-4">
       {bgImgUrl ? (
         <div
+          ref={certRef}
           className="relative aspect-[1.414/1] w-full overflow-hidden rounded-3xl border-4 shadow-lift print:shadow-none"
           style={{ borderColor: accentColor, backgroundColor: bgColor, containerType: 'inline-size' }}
         >
@@ -397,6 +423,7 @@ export function CertificateCard({
         </div>
       ) : (
         <div
+          ref={certRef}
           className="relative overflow-hidden rounded-3xl border-4 p-6 text-white shadow-lift print:shadow-none sm:p-8"
           style={{ backgroundColor: bgColor, borderColor: accentColor }}
         >
@@ -448,7 +475,7 @@ export function CertificateCard({
 
       {showActions && (
         <div className="flex flex-wrap gap-2 print:hidden">
-          <Button size="sm" variant="primary" onClick={() => window.print()}>
+          <Button size="sm" variant="primary" onClick={handlePrintCertificate}>
             <Download className="h-4 w-4" />
             تحميل PDF / طباعة
           </Button>

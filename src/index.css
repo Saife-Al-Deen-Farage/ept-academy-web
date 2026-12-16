@@ -197,3 +197,34 @@ html[data-theme="executive"] {
   --color-navy-950: #041618;
   --color-gold-400: #eab308;
 }
+
+#cert-print-root {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: landscape;
+    margin: 8mm;
+  }
+
+  body.printing-single-cert {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  body.printing-single-cert > *:not(#cert-print-root) {
+    display: none !important;
+  }
+
+  body.printing-single-cert > #cert-print-root {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
