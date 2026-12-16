@@ -36,6 +36,7 @@ const AdminExamsCertsPage = lazy(() => import('@/pages/AdminExamsCertsPage').the
 const AdminCoursesPage = lazy(() => import('@/pages/AdminCoursesPage').then((m) => ({ default: m.AdminCoursesPage })))
 const AdminSchedulePage = lazy(() => import('@/pages/AdminSchedulePage').then((m) => ({ default: m.AdminSchedulePage })))
 const AdminSettingsPage = lazy(() => import('@/pages/AdminSettingsPage').then((m) => ({ default: m.AdminSettingsPage })))
+const AdminInboxPage = lazy(() => import('@/pages/AdminInboxPage').then((m) => ({ default: m.AdminInboxPage })))
 
 function RequireAuth({ children, roles }: { children: ReactNode; roles?: UserRole[] }) {
   const { user, profile, isLoading } = useAuth()
@@ -85,6 +86,7 @@ export function App() {
               <Route path="/admin/exams" element={<RequireAuth roles={['admin', 'instructor']}><AdminExamsCertsPage /></RequireAuth>} />
               <Route path="/admin/schedule" element={<RequireAuth roles={['admin']}><AdminSchedulePage /></RequireAuth>} />
               <Route path="/admin/settings" element={<RequireAuth roles={['admin']}><AdminSettingsPage /></RequireAuth>} />
+              <Route path="/admin/inbox" element={<RequireAuth roles={['admin']}><AdminInboxPage /></RequireAuth>} />
               <Route path="/admin/courses" element={<RequireAuth roles={['admin', 'instructor']}><AdminCoursesPage /></RequireAuth>} />
             </Route>
           </Routes>

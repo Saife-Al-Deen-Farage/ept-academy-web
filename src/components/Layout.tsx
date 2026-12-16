@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { Crown, Menu, MessageCircle, X } from 'lucide-react'
+import { Bell, Crown, Menu, MessageCircle, X } from 'lucide-react'
 import { AcademyAssistant } from '@/components/AcademyAssistant'
 import { MascotBuddy } from '@/components/MascotBuddy'
+import { StudentSupportWidget } from '@/components/StudentSupportWidget'
 import { GoldBadge } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { useAuth } from '@/features/auth/useAuth'
@@ -10,6 +11,7 @@ import { useAnnouncements } from '@/features/content/useContent'
 import { useCourses } from '@/features/courses/useCourses'
 import { useFeaturedScholarship, useMyScholarshipEnrollments } from '@/features/scholarship/useScholarship'
 import { useSiteSettings, useThemeSettings } from '@/features/settings/useSettings'
+import { useAdminSupportInbox } from '@/features/support/useSupportMessages'
 import { socialPlatformLabels } from '@/lib/labels'
 import { cn, isInternalUrl, safeUrl, whatsappLink } from '@/lib/utils'
 
@@ -33,6 +35,8 @@ function NavItem({ to, label, onClick }: { to: string; label: string; onClick?: 
 export function Layout() {
   const { user, profile, isAdmin, isStaff, signOut } = useAuth()
   const navigate = useNavigate()
+  const { data: inboxRows = [] } = useAdminSupportInbox(isAdmin)
+  const unreadInboxCount = inboxRows.filter((m) => m.sender_role === 'student' && !m.is_read_by_admin).length
   const [menuOpen, setMenuOpen] = useState(false)
   const { data: topBars = [] } = useAnnouncements({ placement: 'top_bar' })
   const { data: courses = [] } = useCourses(false)
@@ -145,6 +149,20 @@ export function Layout() {
           </nav>
 
           <div className="hidden items-center gap-2 lg:flex">
+            {isAdmin && (
+              <Link
+                to="/admin/inbox"
+                title="صندوق رسائل الطلاب"
+                className="relative flex h-9 items-center gap-1.5 rounded-xl border border-navy-200 bg-white px-2.5 text-xs font-bold text-navy-800 hover:bg-navy-50"
+              >
+                <Bell className={`h-4 w-4 ${unreadInboxCount > 0 ? 'animate-pulse text-rose-600' : 'text-navy-600'}`} />
+                {unreadInboxCount > 0 && (
+                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 text-[10px] font-extrabold text-white">
+                    {unreadInboxCount}
+                  </span>
+                )}
+              </Link>
+            )}
             {hasGold && <GoldBadge compact />}
             {user ? (
               <Button variant="outline" size="sm" onClick={handleSignOut}>
@@ -180,7 +198,16 @@ export function Layout() {
                 <NavItem to="/student/profile" label="الملف الشخصي" onClick={() => setMenuOpen(false)} />
               </>
             )}
-            {isAdmin && <NavItem to="/admin" label="لوحة تحكم الأدمن" onClick={() => setMenuOpen(false)} />}
+            {isAdmin && (
+              <>
+                <NavItem to="/admin" label="لوحة تحكم الأدمن" onClick={() => setMenuOpen(false)} />
+                <NavItem
+                  to="/admin/inbox"
+                  label={unreadInboxCount > 0 ? `رسائل الطلاب (${unreadInboxCount} جديد)` : 'رسائل الطلاب (الإنبوكس)'}
+                  onClick={() => setMenuOpen(false)}
+                />
+              </>
+            )}
             {!isAdmin && isStaff && (
               <>
                 <NavItem to="/admin/courses" label="إدارة الدورات" onClick={() => setMenuOpen(false)} />
@@ -290,6 +317,7 @@ export function Layout() {
         </a>
       )}
 
+      <StudentSupportWidget />
       <AcademyAssistant />
       <MascotBuddy />
     </div>

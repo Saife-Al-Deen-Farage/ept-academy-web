@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AlertCircle, Download, Trash2 } from 'lucide-react'
+import { AlertCircle, Bell, Download, Inbox, Trash2 } from 'lucide-react'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -19,6 +19,7 @@ import {
 } from '@/features/revenue/useRevenue'
 import { useSchedules } from '@/features/schedule/useSchedule'
 import { useBankSettings } from '@/features/settings/useSettings'
+import { useAdminSupportInbox } from '@/features/support/useSupportMessages'
 import { downloadExcel } from '@/lib/csv'
 import { paymentMethodLabels, revenueSourceLabels } from '@/lib/labels'
 import { formatDateTimeAr, formatEgp } from '@/lib/utils'
@@ -35,6 +36,8 @@ export function AdminDashboardPage() {
   const { data: exams = [] } = useAllExamsAdmin()
   const { data: schedules = [] } = useSchedules()
   const { data: bank } = useBankSettings()
+  const { data: inboxRows = [] } = useAdminSupportInbox(true)
+  const unreadSupportCount = inboxRows.filter((m) => m.sender_role === 'student' && !m.is_read_by_admin).length
 
   const zeroPriceCourses = courses.filter((c) => c.is_published && c.price_egp <= 0).length
   const missingBank = !bank?.vodafone_cash && !bank?.instapay && !bank?.account_number
@@ -96,8 +99,32 @@ export function AdminDashboardPage() {
           <ButtonLink to="/admin/schedule" size="sm" variant="outline">جدول المواعيد</ButtonLink>
           <ButtonLink to="/admin/community" size="sm" variant="outline">المدربين والغرف</ButtonLink>
           <ButtonLink to="/admin/settings" size="sm" variant="outline">الإعدادات والمستخدمين</ButtonLink>
+          <ButtonLink to="/admin/inbox" size="sm" variant={unreadSupportCount > 0 ? 'gold' : 'outline'}>
+            <Inbox className="h-3.5 w-3.5" />
+            الإنبوكس {unreadSupportCount > 0 ? `(${unreadSupportCount})` : ''}
+          </ButtonLink>
         </div>
       </div>
+
+      {/* Unread Student Support Messages Alert */}
+      {unreadSupportCount > 0 && (
+        <Card className="border-rose-300 bg-rose-50/80 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-rose-950">
+            <Bell className="h-5 w-5 animate-pulse text-rose-600" />
+            <div>
+              <p className="text-sm font-bold">
+                لديك {unreadSupportCount} رسالة جديدة غير مقروءة من الطلاب في الإنبوكس!
+              </p>
+              <p className="text-xs text-rose-800">
+                يمكنك عرض اسم الطالب وإيميله ورقم هاتفه والرد عليه مباشرة من صندوق الرسائل.
+              </p>
+            </div>
+          </div>
+          <ButtonLink to="/admin/inbox" size="sm" variant="gold">
+            فتح صندوق الرسائل ({unreadSupportCount})
+          </ButtonLink>
+        </Card>
+      )}
 
       {/* Missing items / readiness alert */}
       {missingAlerts.length > 0 && (

@@ -1427,6 +1427,42 @@ export interface Database {
         }
         Relationships: []
       }
+      support_messages: {
+        Row: {
+          id: string
+          student_id: string
+          sender_id: string
+          sender_role: 'student' | 'admin'
+          student_email: string
+          body: string
+          is_read_by_admin: boolean
+          is_read_by_student: boolean
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          student_id: string
+          sender_id: string
+          sender_role: 'student' | 'admin'
+          student_email?: string
+          body: string
+          is_read_by_admin?: boolean
+          is_read_by_student?: boolean
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          student_id?: string
+          sender_id?: string
+          sender_role?: 'student' | 'admin'
+          student_email?: string
+          body?: string
+          is_read_by_admin?: boolean
+          is_read_by_student?: boolean
+          created_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       revenue_entries: {
@@ -1498,6 +1534,22 @@ export interface Database {
         }
         Returns: undefined
       }
+      get_admin_support_inbox: {
+        Args: Record<string, never>
+        Returns: Array<{
+          id: string
+          student_id: string
+          sender_id: string
+          sender_role: 'student' | 'admin'
+          body: string
+          is_read_by_admin: boolean
+          is_read_by_student: boolean
+          created_at: string
+          student_name: string
+          student_phone: string
+          student_email: string
+        }>
+      }
     }
     Enums: Record<string, never>
     CompositeTypes: Record<string, never>
@@ -1533,6 +1585,20 @@ export type ExamQuestion = TableRow<'exam_questions'>
 export type ExamAttempt = TableRow<'exam_attempts'>
 export type Certificate = TableRow<'certificates'>
 export type CertificateTemplate = TableRow<'certificate_templates'>
+export type SupportMessage = TableRow<'support_messages'>
+export interface AdminSupportInboxRow {
+  id: string
+  student_id: string
+  sender_id: string
+  sender_role: 'student' | 'admin'
+  body: string
+  is_read_by_admin: boolean
+  is_read_by_student: boolean
+  created_at: string
+  student_name: string
+  student_phone: string
+  student_email: string
+}
 export type InstructorApplication = TableRow<'instructor_applications'>
 export type LiveRoom = TableRow<'live_rooms'>
 export type RoomRegistration = TableRow<'room_registrations'>
