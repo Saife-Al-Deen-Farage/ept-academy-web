@@ -1596,6 +1596,8 @@ export function AdminExamsCertsPage() {
                 template_accent_color: accentColor,
                 template_id: editingTemplateId || null,
                 template_snapshot: null,
+                print_count: 0,
+                share_counts: {},
                 issued_at: new Date().toISOString(),
                 created_at: new Date().toISOString(),
               }}
@@ -1705,6 +1707,41 @@ export function AdminExamsCertsPage() {
                   ),
               },
               {
+                key: 'activity',
+                header: 'الطباعة والمشاركة',
+                render: (c) => {
+                  const prints = Number(c.print_count) || 0
+                  const shares = (c.share_counts && typeof c.share_counts === 'object' ? c.share_counts : {}) as Record<string, number>
+                  const platformLabels: Record<string, string> = {
+                    linkedin: 'LinkedIn',
+                    whatsapp: 'واتساب',
+                    facebook: 'فيسبوك',
+                    email: 'إيميل',
+                  }
+                  const activeShares = Object.entries(shares).filter(([, count]) => Number(count) > 0)
+                  if (prints === 0 && activeShares.length === 0) {
+                    return <span className="text-[11px] text-navy-400">لم تُطبع أو تُشارك بعد</span>
+                  }
+                  return (
+                    <div className="flex flex-wrap gap-1 text-[11px]">
+                      {prints > 0 && (
+                        <span className="rounded-md bg-navy-100 px-2 py-0.5 font-bold text-navy-800">
+                          طُبعت {prints === 1 ? 'مرة' : prints === 2 ? 'مرتين' : `${prints} مرات`}
+                        </span>
+                      )}
+                      {activeShares.map(([plat, count]) => (
+                        <span
+                          key={plat}
+                          className="rounded-md bg-emerald-100 px-2 py-0.5 font-semibold text-emerald-800"
+                        >
+                          {platformLabels[plat] ?? plat} ({count})
+                        </span>
+                      ))}
+                    </div>
+                  )
+                },
+              },
+              {
                 key: 'status',
                 header: 'الحالة',
                 render: (c) => (
@@ -1807,9 +1844,35 @@ export function AdminExamsCertsPage() {
             className="max-h-[92vh] w-full max-w-3xl space-y-4 overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-navy-100 pb-3">
-              <h3 className="text-lg font-bold text-navy-900">
-                شهادة الطالب: {viewStudentCert.holder_name}
-              </h3>
+              <div>
+                <h3 className="text-lg font-bold text-navy-900">
+                  شهادة الطالب: {viewStudentCert.holder_name}
+                </h3>
+                <p className="text-xs text-navy-500">
+                  عدد مرات الطباعة: <strong>{Number(viewStudentCert.print_count) || 0}</strong>
+                  {viewStudentCert.share_counts &&
+                    Object.entries(viewStudentCert.share_counts).filter(([, v]) => Number(v) > 0).length > 0 && (
+                      <>
+                        {' '}
+                        • مشاركة على:{' '}
+                        <strong>
+                          {Object.entries(viewStudentCert.share_counts)
+                            .filter(([, v]) => Number(v) > 0)
+                            .map(([k, v]) => {
+                              const names: Record<string, string> = {
+                                linkedin: 'LinkedIn',
+                                whatsapp: 'واتساب',
+                                facebook: 'فيسبوك',
+                                email: 'إيميل',
+                              }
+                              return `${names[k] ?? k} (${v})`
+                            })
+                            .join('، ')}
+                        </strong>
+                      </>
+                    )}
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setViewStudentCert(null)}

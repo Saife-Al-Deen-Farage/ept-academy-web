@@ -1080,6 +1080,8 @@ export interface Database {
           template_accent_color: string
           template_id: string | null
           template_snapshot: Record<string, unknown> | null
+          print_count: number
+          share_counts: Record<string, number>
           issued_at: string | null
           created_at: string
         }
@@ -1101,6 +1103,8 @@ export interface Database {
           template_accent_color?: string
           template_id?: string | null
           template_snapshot?: Record<string, unknown> | null
+          print_count?: number
+          share_counts?: Record<string, number>
           issued_at?: string | null
           created_at?: string
         }
@@ -1122,6 +1126,8 @@ export interface Database {
           template_accent_color?: string
           template_id?: string | null
           template_snapshot?: Record<string, unknown> | null
+          print_count?: number
+          share_counts?: Record<string, number>
           issued_at?: string | null
           created_at?: string
         }
@@ -1483,6 +1489,14 @@ export interface Database {
           p_note?: string
         }
         Returns: string
+      }
+      track_certificate_action: {
+        Args: {
+          p_certificate_id: string
+          p_action: string
+          p_platform?: string | null
+        }
+        Returns: undefined
       }
     }
     Enums: Record<string, never>

@@ -6,7 +6,7 @@ import { Card } from '@/components/ui/Card'
 import { FileInput, Input, Select, Textarea } from '@/components/ui/Input'
 import { useAuth } from '@/features/auth/useAuth'
 import { parseCertLayout } from '@/features/exams/certificateTemplates'
-import { useCertificateTemplates, useSubmitCertificateFeePayment } from '@/features/exams/useExams'
+import { useCertificateTemplates, useSubmitCertificateFeePayment, useTrackCertificateAction } from '@/features/exams/useExams'
 import { useBankSettings } from '@/features/settings/useSettings'
 import { paymentMethodLabels } from '@/lib/labels'
 import { publicMediaUrl } from '@/lib/storage'
@@ -28,6 +28,7 @@ export function CertificateCard({
   const { data: bank } = useBankSettings()
   const { data: templates = [] } = useCertificateTemplates()
   const submitFee = useSubmitCertificateFeePayment()
+  const trackCertAction = useTrackCertificateAction()
 
   const [payOpen, setPayOpen] = useState(false)
   const [method, setMethod] = useState<PaymentMethod>('vodafone_cash')
@@ -40,6 +41,9 @@ export function CertificateCard({
   const certRef = useRef<HTMLDivElement | null>(null)
 
   function handlePrintCertificate() {
+    if (user?.id === cert.student_id) {
+      trackCertAction.mutate({ certificateId: cert.id, action: 'print' })
+    }
     const node = certRef.current
     if (!node) {
       window.print()
@@ -483,6 +487,11 @@ export function CertificateCard({
             href={linkedInUrl}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() => {
+              if (user?.id === cert.student_id) {
+                trackCertAction.mutate({ certificateId: cert.id, action: 'share', platform: 'linkedin' })
+              }
+            }}
             className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0A66C2] px-3 text-xs font-semibold text-white hover:opacity-90"
           >
             <ExternalLink className="h-3.5 w-3.5" />
@@ -492,6 +501,11 @@ export function CertificateCard({
             href={whatsappUrl}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() => {
+              if (user?.id === cert.student_id) {
+                trackCertAction.mutate({ certificateId: cert.id, action: 'share', platform: 'whatsapp' })
+              }
+            }}
             className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-500"
           >
             <Share2 className="h-3.5 w-3.5" />
@@ -501,6 +515,11 @@ export function CertificateCard({
             href={facebookUrl}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() => {
+              if (user?.id === cert.student_id) {
+                trackCertAction.mutate({ certificateId: cert.id, action: 'share', platform: 'facebook' })
+              }
+            }}
             className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1877F2] px-3 text-xs font-semibold text-white hover:opacity-90"
           >
             <Share2 className="h-3.5 w-3.5" />
@@ -508,6 +527,11 @@ export function CertificateCard({
           </a>
           <a
             href={emailUrl}
+            onClick={() => {
+              if (user?.id === cert.student_id) {
+                trackCertAction.mutate({ certificateId: cert.id, action: 'share', platform: 'email' })
+              }
+            }}
             className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-navy-800 px-3 text-xs font-semibold text-white hover:bg-navy-700"
           >
             <Mail className="h-3.5 w-3.5" />

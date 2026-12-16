@@ -101,6 +101,25 @@ export function deduplicateStudentCerts(certs: Certificate[]): Certificate[] {
   return Array.from(byKey.values())
 }
 
+export function useTrackCertificateAction() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (params: {
+      certificateId: string
+      action: 'print' | 'share'
+      platform?: 'linkedin' | 'whatsapp' | 'facebook' | 'email'
+    }) => {
+      const { error } = await supabase.rpc('track_certificate_action', {
+        p_certificate_id: params.certificateId,
+        p_action: params.action,
+        p_platform: params.platform ?? null,
+      })
+      if (error) throw error
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['certificates'] }),
+  })
+}
+
 export function useMyCertificates(studentId: string | undefined) {
   return useQuery({
     queryKey: ['certificates', 'mine', studentId],
