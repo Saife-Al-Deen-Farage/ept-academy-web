@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "site.eptacademy.app",
+      "sha256_cert_fingerprints": [
+        "6B:E6:8E:7C:0E:68:08:07:C6:C7:FE:33:30:53:76:53:D7:A8:4B:07:C2:0C:2E:55:10:FB:8A:6C:E7:10:7E:89"
+      ]
+    }
+  }
+]

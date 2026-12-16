@@ -7,10 +7,12 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
 }
 
+const APK_DOWNLOAD_URL = '/downloads/ept-academy.apk'
+
 export function InstallAppButton({
   variant = 'gold',
   size = 'sm',
-  label = 'تحميل التطبيق',
+  label = 'تحميل التطبيق APK',
   className = '',
 }: {
   variant?: 'primary' | 'gold' | 'outline' | 'ghost'
@@ -43,14 +45,19 @@ export function InstallAppButton({
     }
   }, [])
 
+  function triggerApkDownload() {
+    const a = document.createElement('a')
+    a.href = APK_DOWNLOAD_URL
+    a.download = 'EPT-Academy.apk'
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+  }
+
   async function handleClick() {
-    if (deferredPrompt) {
-      await deferredPrompt.prompt()
-      const choice = await deferredPrompt.userChoice
-      if (choice.outcome === 'accepted') {
-        setInstalled(true)
-      }
-      setDeferredPrompt(null)
+    const isAndroid = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent)
+    if (isAndroid) {
+      triggerApkDownload()
       return
     }
     setHelpOpen(true)
@@ -87,8 +94,8 @@ export function InstallAppButton({
                   <Smartphone className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-navy-950">تثبيت تطبيق أكاديمية EPT</h3>
-                  <p className="text-xs text-navy-500">يعمل على Android و iPhone والكمبيوتر بدون مساحة تخزين كبيرة</p>
+                  <h3 className="text-base font-bold text-navy-950">تحميل تطبيق أكاديمية EPT</h3>
+                  <p className="text-xs text-navy-500">متصل مباشرةً بالتحديثات اللحظية للأكاديمية</p>
                 </div>
               </div>
               <button
@@ -101,10 +108,38 @@ export function InstallAppButton({
             </div>
 
             <div className="space-y-3 text-xs text-navy-800">
-              <div className="rounded-2xl border border-navy-100 bg-navy-50/60 p-3.5 space-y-1">
-                <p className="font-bold text-navy-950">📱 على هواتف Android (Chrome):</p>
-                <p>اضغط على قائمة المتصفح (⋮) بالأعلى ثم اختر <strong>"تثبيت التطبيق"</strong> أو <strong>"الإضافة إلى الشاشة الرئيسية"</strong>.</p>
+              <div className="rounded-2xl border border-gold-300 bg-gold-50/70 p-4 space-y-2.5">
+                <p className="font-bold text-navy-950">📱 تحميل مباشر للأندرويد (APK):</p>
+                <p className="text-navy-700">
+                  اضغط لتحميل ملف التطبيق الرسمي وتثبيته مباشرة على أي هاتف أندرويد (2.5 ميجابايت).
+                </p>
+                <a
+                  href={APK_DOWNLOAD_URL}
+                  download="EPT-Academy.apk"
+                  className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-navy-900 px-4 text-xs font-bold text-gold-300 shadow hover:bg-navy-800"
+                >
+                  <Download className="h-4 w-4" />
+                  تحميل EPT-Academy.apk الآن
+                </a>
               </div>
+
+              {deferredPrompt && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  onClick={async () => {
+                    await deferredPrompt.prompt()
+                    const choice = await deferredPrompt.userChoice
+                    if (choice.outcome === 'accepted') setInstalled(true)
+                    setDeferredPrompt(null)
+                    setHelpOpen(false)
+                  }}
+                >
+                  تثبيت سريع على هذا الجهاز (Chrome / Edge)
+                </Button>
+              )}
+
               <div className="rounded-2xl border border-navy-100 bg-navy-50/60 p-3.5 space-y-1">
                 <p className="font-bold text-navy-950 flex items-center gap-1.5">
                   🍎 على هواتف iPhone / iPad (Safari):
@@ -114,14 +149,10 @@ export function InstallAppButton({
                   <strong>"إضافة إلى الشاشة الرئيسية" (Add to Home Screen)</strong>.
                 </p>
               </div>
-              <div className="rounded-2xl border border-navy-100 bg-navy-50/60 p-3.5 space-y-1">
-                <p className="font-bold text-navy-950">💻 على الكمبيوتر (Chrome / Edge):</p>
-                <p>اضغط على أيقونة التثبيت في شريط العنوان بالأعلى لتشغيل الأكاديمية كتطبيق مستقل.</p>
-              </div>
             </div>
 
-            <Button type="button" variant="gold" className="w-full" onClick={() => setHelpOpen(false)}>
-              حسناً، فهمت
+            <Button type="button" variant="outline" className="w-full" onClick={() => setHelpOpen(false)}>
+              إغلاق
             </Button>
           </div>
         </div>
