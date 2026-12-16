@@ -13,7 +13,7 @@ import { formatDateAr, formatEgp, fromDateTimeLocal, getErrorMessage } from '@/l
 import type { DiscountType, EducationStage, NoticeTargetKind, PromoCode, PromoTarget } from '@/types/db'
 
 export function AdminPromoAndNoticesPage() {
-  const { user } = useAuth()
+  const { user, isAdmin } = useAuth()
   const { data: promos = [] } = usePromoCodesAdmin()
   const { data: notices = [] } = useAllNoticesAdmin()
   const { data: courses = [] } = useCourses(true)
@@ -40,7 +40,7 @@ export function AdminPromoAndNoticesPage() {
   const [noticeTitle, setNoticeTitle] = useState('')
   const [noticeBody, setNoticeBody] = useState('')
   const [waGroupUrl, setWaGroupUrl] = useState('')
-  const [targetKind, setTargetKind] = useState<NoticeTargetKind>('all')
+  const [targetKind, setTargetKind] = useState<NoticeTargetKind>(isAdmin ? 'all' : 'course')
   const [targetCourseId, setTargetCourseId] = useState('')
   const [targetOccupation, setTargetOccupation] = useState('school_student')
   const [targetStage, setTargetStage] = useState<EducationStage | ''>('')
@@ -74,15 +74,16 @@ export function AdminPromoAndNoticesPage() {
 
   async function handleAddNotice(e: FormEvent) {
     e.preventDefault()
+    const effectiveTargetKind: NoticeTargetKind = isAdmin ? targetKind : 'course'
     await createNotice.mutateAsync({
       title_ar: noticeTitle.trim(),
       body_ar: noticeBody.trim(),
       whatsapp_group_url: waGroupUrl.trim(),
-      target_kind: targetKind,
-      target_course_id: targetKind === 'course' ? targetCourseId || null : null,
-      target_occupation: targetKind === 'occupation' ? targetOccupation : null,
-      target_stage: targetKind === 'occupation' && targetOccupation === 'school_student' && targetStage ? targetStage : null,
-      target_grade: targetKind === 'occupation' && targetGrade ? Number(targetGrade) : null,
+      target_kind: effectiveTargetKind,
+      target_course_id: effectiveTargetKind === 'course' ? targetCourseId || null : null,
+      target_occupation: effectiveTargetKind === 'occupation' ? targetOccupation : null,
+      target_stage: effectiveTargetKind === 'occupation' && targetOccupation === 'school_student' && targetStage ? targetStage : null,
+      target_grade: effectiveTargetKind === 'occupation' && targetGrade ? Number(targetGrade) : null,
       created_by: user?.id ?? null,
     })
     setNoticeTitle('')
@@ -92,9 +93,12 @@ export function AdminPromoAndNoticesPage() {
 
   return (
     <div className="space-y-10">
-      <h1 className="text-2xl font-bold text-navy-900">أكواد الخصم والمسوّقين + إشعارات الفئات</h1>
+      <h1 className="text-2xl font-bold text-navy-900">
+        {isAdmin ? 'أكواد الخصم والمسوّقين + إشعارات الفئات' : 'إرسال إشعارات لطلبة الدورات'}
+      </h1>
 
-      {/* Promo Codes */}
+      {/* Promo Codes (Admin Only) */}
+      {isAdmin && (
       <Card className="space-y-5">
         <h2 className="text-lg font-bold text-navy-900">أكواد الخصم ومتابعة المسوّقين</h2>
         <form onSubmit={handleAddPromo} className="space-y-4 rounded-xl bg-navy-50/50 p-4">
@@ -177,6 +181,7 @@ export function AdminPromoAndNoticesPage() {
           />
         )}
       </Card>
+      )}
 
       {/* Targeted WhatsApp Notices */}
       <Card className="space-y-5">
@@ -185,18 +190,24 @@ export function AdminPromoAndNoticesPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <Input label="عنوان الرسالة" required placeholder="مثال: انضم لجروب دفعة Python" value={noticeTitle} onChange={(e) => setNoticeTitle(e.target.value)} />
             <Input label="رابط جروب الواتساب (اختياري)" placeholder="https://chat.whatsapp.com/..." value={waGroupUrl} onChange={(e) => setWaGroupUrl(e.target.value)} dir="ltr" />
-            <Select
-              label="الفئة المستهدفة"
-              value={targetKind}
-              onChange={(e) => setTargetKind(e.target.value as NoticeTargetKind)}
-              options={[
-                { value: 'all', label: 'جميع الطلاب' },
-                { value: 'course', label: 'طلاب دورة محددة' },
-                { value: 'scholarship', label: 'طلاب المنحة الشاملة (الذهبية)' },
-                { value: 'occupation', label: 'فئة دراسية محددة (مدرسة/جامعة/مدرس)' },
-              ]}
-            />
-            {targetKind === 'course' && (
+            {isAdmin ? (
+              <Select
+                label="الفئة المستهدفة"
+                value={targetKind}
+                onChange={(e) => setTargetKind(e.target.value as NoticeTargetKind)}
+                options={[
+                  { value: 'all', label: 'جميع الطلاب' },
+                  { value: 'course', label: 'طلاب دورة محددة' },
+                  { value: 'scholarship', label: 'طلاب المنحة الشاملة (الذهبية)' },
+                  { value: 'occupation', label: 'فئة دراسية محددة (مدرسة/جامعة/مدرس)' },
+                ]}
+              />
+            ) : (
+              <div className="rounded-xl border border-navy-200 bg-white px-3 py-2 text-xs font-semibold text-navy-700 flex items-center">
+                بصفتك مدرباً، سيصل الإشعار مباشرة إلى طلاب الدورة التي تختارها.
+              </div>
+            )}
+            {(targetKind === 'course' || !isAdmin) && (
               <Select
                 label="اختر الدورة"
                 required

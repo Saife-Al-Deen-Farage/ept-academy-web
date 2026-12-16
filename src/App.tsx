@@ -81,7 +81,7 @@ export function App() {
               <Route path="/admin/scholarship" element={<RequireAuth roles={['admin']}><AdminScholarshipPage /></RequireAuth>} />
               <Route path="/admin/products" element={<RequireAuth roles={['admin']}><AdminProductsPage /></RequireAuth>} />
               <Route path="/admin/content" element={<RequireAuth roles={['admin']}><AdminContentPage /></RequireAuth>} />
-              <Route path="/admin/promo" element={<RequireAuth roles={['admin']}><AdminPromoAndNoticesPage /></RequireAuth>} />
+              <Route path="/admin/promo" element={<RequireAuth roles={['admin', 'instructor']}><AdminPromoAndNoticesPage /></RequireAuth>} />
               <Route path="/admin/community" element={<RequireAuth roles={['admin']}><AdminCommunityPage /></RequireAuth>} />
               <Route path="/admin/exams" element={<RequireAuth roles={['admin', 'instructor']}><AdminExamsCertsPage /></RequireAuth>} />
               <Route path="/admin/schedule" element={<RequireAuth roles={['admin']}><AdminSchedulePage /></RequireAuth>} />

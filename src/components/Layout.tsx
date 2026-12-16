@@ -145,6 +145,7 @@ export function Layout() {
               <>
                 <NavItem to="/admin/courses" label="إدارة الدورات" />
                 <NavItem to="/admin/exams" label="الامتحانات والأسئلة" />
+                <NavItem to="/admin/promo" label="إشعارات الطلاب" />
               </>
             )}
           </nav>
@@ -214,6 +215,7 @@ export function Layout() {
               <>
                 <NavItem to="/admin/courses" label="إدارة الدورات" onClick={() => setMenuOpen(false)} />
                 <NavItem to="/admin/exams" label="الامتحانات والأسئلة" onClick={() => setMenuOpen(false)} />
+                <NavItem to="/admin/promo" label="إشعارات الطلاب" onClick={() => setMenuOpen(false)} />
               </>
             )}
 
