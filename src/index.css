@@ -6,7 +6,7 @@
  * Change a colour here and it changes everywhere.
  */
 @theme {
-  --font-sans: "Readex Pro", "IBM Plex Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif;
+  --font-sans: "Cairo", "IBM Plex Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif;
 
   --color-navy-50: #eef3fc;
   --color-navy-100: #dce6f9;
@@ -181,8 +181,20 @@ html[data-theme="dark_tech"] .text-navy-800 {
 }
 html[data-theme="dark_tech"] .text-navy-700,
 html[data-theme="dark_tech"] .text-navy-600,
-html[data-theme="dark_tech"] .text-navy-500 {
+html[data-theme="dark_tech"] .text-navy-500,
+html[data-theme="dark_tech"] .text-navy-400 {
   color: #cbd5e1 !important;
+}
+html[data-theme="dark_tech"] .text-emerald-700,
+html[data-theme="dark_tech"] .text-emerald-800 {
+  color: #6ee7b7 !important;
+}
+html[data-theme="dark_tech"] .text-rose-600,
+html[data-theme="dark_tech"] .text-rose-700 {
+  color: #fda4af !important;
+}
+html[data-theme="dark_tech"] .text-gold-600 {
+  color: #fbbf24 !important;
 }
 html[data-theme="dark_tech"] .border-navy-100,
 html[data-theme="dark_tech"] .border-navy-200 {

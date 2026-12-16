@@ -63,8 +63,12 @@ export function MascotBuddy() {
           <X className="h-3 w-3" />
         </button>
 
-        <div
-          className={`flex h-14 w-14 items-center justify-center rounded-2xl border-2 shadow-lift transition-transform duration-200 ${
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new CustomEvent('ept:open-assistant'))}
+          title="اضغط لفتح المساعد الذكي"
+          aria-label="فتح المساعد الذكي"
+          className={`flex h-14 w-14 cursor-pointer items-center justify-center rounded-2xl border-2 shadow-lift transition-transform duration-200 hover:scale-110 ${
             mood === 'amazed'
               ? 'scale-110 border-gold-400 bg-navy-900 shadow-[0_0_24px_rgba(246,188,51,0.65)]'
               : mood === 'casual'
@@ -115,7 +119,7 @@ export function MascotBuddy() {
               <path d="M26 40 Q32 45 38 40" stroke="#F6BC33" strokeWidth="2.5" fill="none" strokeLinecap="round" />
             )}
           </svg>
-        </div>
+        </button>
       </div>
     </div>
   )

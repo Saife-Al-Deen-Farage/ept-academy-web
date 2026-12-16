@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { Bell, Crown, Menu, MessageCircle, X } from 'lucide-react'
+import { Bell, Crown, MapPin, Menu, MessageCircle, Moon, Sun, X } from 'lucide-react'
 import { AcademyAssistant } from '@/components/AcademyAssistant'
 import { InstallAppButton } from '@/components/InstallAppButton'
 import { MascotBuddy } from '@/components/MascotBuddy'
@@ -39,6 +39,12 @@ export function Layout() {
   const { data: inboxRows = [] } = useAdminSupportInbox(isAdmin)
   const unreadInboxCount = inboxRows.filter((m) => m.sender_role === 'student' && !m.is_read_by_admin).length
   const [menuOpen, setMenuOpen] = useState(false)
+  const [userTheme, setUserTheme] = useState<'dark_tech' | 'classic' | null>(() => {
+    if (typeof window === 'undefined') return 'dark_tech'
+    const saved = localStorage.getItem('ept_user_theme')
+    if (saved === 'dark_tech' || saved === 'classic') return saved
+    return 'dark_tech'
+  })
   const { data: topBars = [] } = useAnnouncements({ placement: 'top_bar' })
   const { data: courses = [] } = useCourses(false)
   const { data: scholarship } = useFeaturedScholarship()
@@ -47,9 +53,16 @@ export function Layout() {
   const { data: myScholarships = [] } = useMyScholarshipEnrollments(user?.id)
 
   useEffect(() => {
-    const id = theme?.id || 'classic'
+    const id = userTheme ?? theme?.id ?? 'dark_tech'
     document.documentElement.setAttribute('data-theme', id)
-  }, [theme?.id])
+  }, [userTheme, theme?.id])
+
+  function toggleDarkLight() {
+    const current = userTheme ?? theme?.id ?? 'dark_tech'
+    const next = current === 'dark_tech' ? 'classic' : 'dark_tech'
+    setUserTheme(next)
+    localStorage.setItem('ept_user_theme', next)
+  }
 
   const hasGold = myScholarships.some((s) => s.status === 'approved' || s.status === 'completed')
   const waHref = site?.whatsapp_support ? whatsappLink(site.whatsapp_support, 'مرحباً، أستفسر عن أكاديمية EPT') : null
@@ -108,7 +121,7 @@ export function Layout() {
       )}
 
       <header className="sticky top-0 z-30 border-b border-navy-100/90 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
           <Link to="/" className="flex items-center gap-2.5 shrink-0">
             <img src="/brand/ept-academy-logo.jpg" alt="EPT Academy" className="h-10 w-10 rounded-xl object-cover ring-1 ring-navy-100" />
             <div>
@@ -151,6 +164,14 @@ export function Layout() {
           </nav>
 
           <div className="hidden items-center gap-2 lg:flex">
+            <button
+              type="button"
+              onClick={toggleDarkLight}
+              title={(userTheme ?? theme?.id ?? 'dark_tech') === 'dark_tech' ? 'التبديل للوضع الفاتح' : 'التبديل للوضع المظلم'}
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-navy-200 bg-white text-navy-700 hover:bg-navy-50"
+            >
+              {(userTheme ?? theme?.id ?? 'dark_tech') === 'dark_tech' ? <Sun className="h-4 w-4 text-gold-400" /> : <Moon className="h-4 w-4" />}
+            </button>
             <InstallAppButton variant="outline" size="sm" label="تحميل التطبيق" />
             {isAdmin && (
               <Link
@@ -244,24 +265,40 @@ export function Layout() {
         )}
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:py-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:py-8">
         <Outlet />
       </main>
 
       <footer className="border-t border-navy-100 bg-navy-950 text-navy-100">
-        <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8 sm:grid-cols-3">
+        <div className="mx-auto grid max-w-7xl gap-6 px-4 py-8 sm:grid-cols-3">
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <Crown className="h-5 w-5 text-gold-400" />
               <span className="font-bold text-white">{site?.academy_name || 'أكاديمية EPT'}</span>
             </div>
-            <p className="text-xs leading-relaxed text-navy-300">
-              {site?.address || 'سوهاج – جهينة، بجوار شركة المياه'}
-            </p>
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                site?.address || 'سوهاج جهينة بجوار شركة المياه',
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-start gap-1.5 text-xs leading-relaxed text-navy-300 hover:text-gold-300 hover:underline"
+            >
+              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold-400" />
+              <span>{site?.address || 'سوهاج – جهينة، بجوار شركة المياه'}</span>
+            </a>
             {site?.phone && (
-              <p className="text-xs text-gold-300" dir="ltr">
-                {site.phone}
-              </p>
+              <div>
+                <a
+                  href={whatsappLink(site.phone, 'مرحباً، أستفسر عن برامج أكاديمية EPT') ?? `tel:${site.phone}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-gold-300 hover:text-gold-200 hover:underline"
+                  dir="ltr"
+                >
+                  {site.phone}
+                </a>
+              </div>
             )}
           </div>
 
@@ -281,7 +318,14 @@ export function Layout() {
             <p className="font-semibold text-white">تواصل معنا</p>
             <div className="flex flex-wrap gap-2">
               {site?.social_links
-                ?.map((s) => ({ ...s, href: safeUrl(s.url) }))
+                ?.map((s) => ({
+                  ...s,
+                  href: safeUrl(
+                    s.url.includes('linkedin.com/company/')
+                      ? s.url.replace(/\/admin\/?.*$/, '/')
+                      : s.url,
+                  ),
+                }))
                 .filter((s): s is { platform: string; url: string; href: string } => Boolean(s.href))
                 .map((s, idx) => (
                   <a

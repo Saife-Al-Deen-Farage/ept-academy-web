@@ -106,11 +106,15 @@ export function SignUpPage() {
                 onChange={(e) => setFullName(e.target.value)}
               />
               <Input
-                label="رقم الهاتف"
+                label="رقم الهاتف *"
                 type="tel"
+                inputMode="numeric"
+                pattern="[0-9+]*"
+                minLength={10}
                 required
+                placeholder="01000000000"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                onChange={(e) => setPhone(e.target.value.replace(/[^\d+]/g, ''))}
                 dir="ltr"
               />
               <Input

@@ -96,41 +96,54 @@ export function LeaderboardPage() {
         <EmptyState title="لا يوجد متنافسون بعد" />
       ) : (
         <div className="space-y-3">
-          {leaders.map((entry, idx) => (
-            <Card
-              key={entry.id}
-              className={`flex items-center justify-between gap-4 ${
-                entry.is_gold
-                  ? 'border-2 border-gold-400 bg-gradient-to-l from-gold-50 via-white to-gold-50/40'
-                  : ''
-              }`}
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <span
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
-                    idx < 3 ? 'bg-gold-400 text-navy-950' : 'bg-navy-100 text-navy-700'
-                  }`}
-                >
-                  {idx + 1}
-                </span>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-bold text-navy-950 truncate">{entry.full_name || 'طالب'}</p>
-                    {entry.is_gold && <GoldBadge compact />}
+          {leaders.map((entry, idx) => {
+            const rankBadge =
+              idx === 0
+                ? { icon: '👑', style: 'bg-gradient-to-br from-amber-300 to-gold-500 text-navy-950 ring-2 ring-gold-300 shadow-md' }
+                : idx === 1
+                  ? { icon: '⚔️', style: 'bg-gradient-to-br from-slate-200 to-slate-400 text-navy-950 ring-2 ring-slate-300' }
+                  : idx === 2
+                    ? { icon: '🔥', style: 'bg-gradient-to-br from-amber-600 to-orange-800 text-white ring-2 ring-amber-400' }
+                    : { icon: '⭐', style: 'bg-navy-100 text-navy-700' }
+
+            return (
+              <Card
+                key={entry.id}
+                className={`flex items-center justify-between gap-4 ${
+                  idx === 0
+                    ? 'border-2 border-gold-400 bg-gradient-to-l from-gold-50 via-white to-gold-50/40 shadow-md'
+                    : entry.is_gold
+                      ? 'border border-gold-300'
+                      : ''
+                }`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center gap-0.5 rounded-full text-xs font-extrabold ${rankBadge.style}`}
+                    title={`المركز ${idx + 1}`}
+                  >
+                    <span>{rankBadge.icon}</span>
+                    <span>{idx + 1}</span>
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-bold text-navy-950 truncate">{entry.full_name || 'طالب'}</p>
+                      {entry.is_gold && <GoldBadge compact />}
+                    </div>
+                    {entry.is_gold && (
+                      <p className="flex items-center gap-1 text-[11px] font-semibold text-gold-700">
+                        <Crown className="h-3 w-3" />
+                        طالب المنحة الشاملة
+                      </p>
+                    )}
                   </div>
-                  {entry.is_gold && (
-                    <p className="flex items-center gap-1 text-[11px] font-semibold text-gold-700">
-                      <Crown className="h-3 w-3" />
-                      طالب المنحة الشاملة
-                    </p>
-                  )}
                 </div>
-              </div>
-              <span className="rounded-xl bg-navy-900 px-3 py-1.5 text-sm font-bold text-gold-300 shrink-0 tabular-nums">
-                {entry.points} نقطة
-              </span>
-            </Card>
-          ))}
+                <span className="rounded-xl bg-navy-900 px-3 py-1.5 text-sm font-bold text-gold-300 shrink-0 tabular-nums">
+                  {entry.points} نقطة
+                </span>
+              </Card>
+            )
+          })}
         </div>
       )}
     </div>

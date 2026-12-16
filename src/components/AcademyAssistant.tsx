@@ -38,6 +38,12 @@ export function AcademyAssistant() {
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null)
   const [executing, setExecuting] = useState(false)
 
+  useEffect(() => {
+    const onOpen = () => setOpen(true)
+    window.addEventListener('ept:open-assistant', onOpen)
+    return () => window.removeEventListener('ept:open-assistant', onOpen)
+  }, [])
+
   // Public & personal data
   const { data: courses = [] } = useCourses(false)
   const { data: scholarship } = useFeaturedScholarship()
@@ -145,21 +151,21 @@ export function AcademyAssistant() {
     }
 
     if (q.includes('إنجليزي') || q.includes('انجليزي') || q.includes('english')) {
-      const eng = courses.filter((c) => c.departments?.slug === 'english')
+      const eng = courses.filter((c) => c.departments?.slug === 'english' || c.departments?.name_ar?.includes('إنجليز'))
       pushReply({
         role: 'bot',
         text: `لدينا ${eng.length} دورات في قسم EPT الإنجليزية:\n` + eng.map((c) => `• ${c.title_ar} (${formatEgp(c.price_egp)})`).join('\n'),
-        links: [{ label: 'تصفح دورات الإنجليزي', to: '/courses' }],
+        links: [{ label: 'تصفح دورات الإنجليزي', to: '/courses?dept=english' }],
       })
       return
     }
 
     if (q.includes('برمجة') || q.includes('بكالوريا') || q.includes('كيريو') || q.includes('qureo') || q.includes('تكنولوجيا') || q.includes('روبوت')) {
-      const tech = courses.filter((c) => c.departments?.slug === 'technology')
+      const tech = courses.filter((c) => c.departments?.slug === 'technology' || c.departments?.name_ar?.includes('تكنولوجيا'))
       pushReply({
         role: 'bot',
         text: `لدينا ${tech.length} دورات في قسم التكنولوجيا (بما فيها منهج QUREO للبكالوريا):\n` + tech.slice(0, 5).map((c) => `• ${c.title_ar}`).join('\n'),
-        links: [{ label: 'عرض دورات التكنولوجيا', to: '/courses' }],
+        links: [{ label: 'عرض دورات التكنولوجيا', to: '/courses?dept=technology' }],
       })
       return
     }

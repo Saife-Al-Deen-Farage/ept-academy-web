@@ -307,7 +307,17 @@ export function StudentProfilePage() {
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Input label="الاسم الكامل" required value={fullName} onChange={(e) => setFullName(e.target.value)} />
-            <Input label="رقم الهاتف" type="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} dir="ltr" />
+            <Input
+              label="رقم الهاتف *"
+              type="tel"
+              inputMode="numeric"
+              pattern="[0-9+]*"
+              minLength={10}
+              required
+              value={phone}
+              onChange={(e) => setPhone(e.target.value.replace(/[^\d+]/g, ''))}
+              dir="ltr"
+            />
             <Select
               label="الصفة / المرحلة"
               value={occupation}
@@ -368,7 +378,7 @@ export function StudentProfilePage() {
         </form>
       </Card>
 
-      <ScheduleBoard />
+      <ScheduleBoard enrolledOnly />
     </div>
   )
 }

@@ -19,12 +19,14 @@ import { formatTime12Ar } from '@/lib/utils'
 /** Egyptian academic week order: Saturday (6) -> Friday (5). */
 const weekOrder = [6, 0, 1, 2, 3, 4, 5]
 
-export function ScheduleBoard() {
+export function ScheduleBoard({ enrolledOnly = false }: { enrolledOnly?: boolean }) {
   const { user, isAdmin } = useAuth()
   const { data: schedules = [], isLoading } = useSchedules()
   const { data: exceptions = [] } = useScheduleExceptions()
   const { data: enrollments = [] } = useMyEnrollments(user?.id)
   const createException = useCreateScheduleException()
+
+  const [showAllGeneral, setShowAllGeneral] = useState(!enrolledOnly)
 
   const [editingId, setEditingId] = useState<string | null>(null)
   const [sessionDate, setSessionDate] = useState('')
@@ -58,6 +60,10 @@ export function ScheduleBoard() {
     setSavedMsg('تم تسجيل التحديث وإرسال إشعار تلقائي لجميع طلاب الدورة ✅')
   }
 
+  const visibleSchedules = showAllGeneral
+    ? schedules
+    : schedules.filter((s) => myCourseIds.has(s.course_id))
+
   if (isLoading) return <p className="text-sm text-navy-500">جاري تحميل الجدول...</p>
 
   return (
@@ -65,23 +71,38 @@ export function ScheduleBoard() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <CalendarDays className="h-5 w-5 text-navy-700" />
-          <h2 className="text-xl font-bold text-navy-900">جدول مواعيد الحصص الأسبوعي</h2>
+          <h2 className="text-xl font-bold text-navy-900">
+            {showAllGeneral ? 'جدول مواعيد الحصص الأسبوعي' : 'جدول حصص دوراتي المشترك بها'}
+          </h2>
         </div>
-        <Pill tone="gold">
-          <Sparkles className="h-3.5 w-3.5" />
-          المربعات المنوّرة بالذهبي هي حصصك الخاصة
-        </Pill>
+        <div className="flex flex-wrap items-center gap-2">
+          {enrolledOnly && (
+            <Button type="button" size="sm" variant="outline" onClick={() => setShowAllGeneral((v) => !v)}>
+              {showAllGeneral ? 'عرض دوراتي فقط' : 'عرض الجدول العام للأكاديمية'}
+            </Button>
+          )}
+          <Pill tone="gold">
+            <Sparkles className="h-3.5 w-3.5" />
+            المربعات المنوّرة بالذهبي هي حصصك الخاصة
+          </Pill>
+        </div>
       </div>
 
       {savedMsg && <p className="rounded-xl bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">{savedMsg}</p>}
 
-      {schedules.length === 0 ? (
-        <EmptyState title="لم يتم نشر جدول المواعيد بعد" />
+      {visibleSchedules.length === 0 ? (
+        <EmptyState
+          title={
+            showAllGeneral
+              ? 'لم يتم نشر جدول المواعيد بعد'
+              : 'لا توجد حصص مجدولة لدوراتك المشترك بها حالياً'
+          }
+        />
       ) : (
         <div className="overflow-hidden rounded-3xl border border-navy-200 bg-white shadow-lift">
           <div className="divide-y divide-navy-100">
             {weekOrder.map((dayIdx, rowOrder) => {
-              const dayItems = schedules.filter((s) => s.day_of_week === dayIdx)
+              const dayItems = visibleSchedules.filter((s) => s.day_of_week === dayIdx)
               return (
                 <motion.div
                   key={dayIdx}

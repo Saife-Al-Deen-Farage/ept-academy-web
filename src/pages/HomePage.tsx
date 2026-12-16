@@ -108,19 +108,17 @@ export function HomePage() {
               </div>
             </div>
 
-            <div className="flex flex-col items-center gap-4 rounded-3xl border border-white/15 bg-white/5 p-6 backdrop-blur-md">
-              <div className="flex items-center justify-center gap-4">
-                <motion.img
-                  whileHover={{ scale: 1.05, rotate: -2 }}
+            <div className="flex flex-col items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
+              <div className="flex items-center justify-center gap-3">
+                <img
                   src="/brand/ept-academy-logo.jpg"
                   alt="EPT Academy"
-                  className="h-24 w-24 rounded-2xl object-cover shadow-block-gold ring-2 ring-gold-400/50 sm:h-32 sm:w-32"
+                  className="h-20 w-20 rounded-2xl object-cover ring-1 ring-white/20 sm:h-24 sm:w-24"
                 />
-                <motion.img
-                  whileHover={{ scale: 1.05, rotate: 2 }}
+                <img
                   src="/brand/ept-technology-logo.jpg"
                   alt="EPT Technology"
-                  className="h-24 w-24 rounded-2xl object-cover shadow-block-gold ring-2 ring-gold-400/50 sm:h-32 sm:w-32"
+                  className="h-20 w-20 rounded-2xl object-cover ring-1 ring-gold-400/40 sm:h-24 sm:w-24"
                 />
               </div>
               <p className="text-xs font-medium tracking-wide text-gold-300" dir="ltr">

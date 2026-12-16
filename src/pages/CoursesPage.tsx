@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Pill } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -8,9 +9,18 @@ import { publicMediaUrl } from '@/lib/storage'
 import { formatEgp } from '@/lib/utils'
 
 export function CoursesPage() {
+  const [searchParams] = useSearchParams()
   const [selectedDept, setSelectedDept] = useState<string>('all')
   const { data: departments = [] } = useDepartments()
   const { data: courses = [], isLoading } = useCourses(false)
+
+  useEffect(() => {
+    const deptSlug = searchParams.get('dept')
+    if (deptSlug && departments.length > 0) {
+      const match = departments.find((d) => d.slug === deptSlug)
+      if (match) setSelectedDept(match.id)
+    }
+  }, [searchParams, departments])
 
   const filtered =
     selectedDept === 'all' ? courses : courses.filter((c) => c.department_id === selectedDept)
