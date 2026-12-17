@@ -10,7 +10,7 @@ import { useSubmitPayment } from '@/features/payments/usePayments'
 import { useMyScholarshipEnrollments } from '@/features/scholarship/useScholarship'
 import { useBankSettings } from '@/features/settings/useSettings'
 import { installmentLabel, paymentMethodLabels } from '@/lib/labels'
-import { fromDateTimeLocal, getErrorMessage } from '@/lib/utils'
+import { extractInstaPayUrl, fromDateTimeLocal, getErrorMessage } from '@/lib/utils'
 import type { PaymentMethod, PaymentPurpose, PromoCode } from '@/types/db'
 
 export function SubmitPaymentPage() {
@@ -115,7 +115,25 @@ export function SubmitPaymentPage() {
         <h2 className="text-base font-bold text-navy-950">بيانات التحويل المعتمدة</h2>
         <div className="grid gap-2 text-sm text-navy-800 sm:grid-cols-2">
           <p>فودافون كاش: <strong dir="ltr">{bank?.vodafone_cash || 'غير محدد بعد'}</strong></p>
-          <p>إنستاباي: <strong dir="ltr">{bank?.instapay || 'غير محدد بعد'}</strong></p>
+          <p className="flex flex-wrap items-center gap-2">
+            <span>إنستاباي:</span>
+            {(() => {
+              const ipnUrl = extractInstaPayUrl(bank?.instapay)
+              if (ipnUrl) {
+                return (
+                  <a
+                    href={ipnUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#6D28D9] px-3 py-1 text-xs font-bold text-white shadow-xs hover:opacity-90"
+                  >
+                    الدفع عبر تطبيق InstaPay ↗
+                  </a>
+                )
+              }
+              return <strong dir="ltr">{bank?.instapay || 'غير محدد بعد'}</strong>
+            })()}
+          </p>
           <p>البنك: {bank?.bank_name || 'غير محدد بعد'}</p>
           <p>اسم الحساب: {bank?.account_name || 'غير محدد بعد'}</p>
           <p>رقم الحساب: <span dir="ltr">{bank?.account_number || 'غير محدد بعد'}</span></p>

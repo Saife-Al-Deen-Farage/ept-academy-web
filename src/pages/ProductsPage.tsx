@@ -14,7 +14,7 @@ import { discountPercent, usePlaceProductOrder, useProducts } from '@/features/p
 import { useBankSettings } from '@/features/settings/useSettings'
 import { paymentMethodLabels } from '@/lib/labels'
 import { publicMediaUrl } from '@/lib/storage'
-import { formatEgp, fromDateTimeLocal, getErrorMessage } from '@/lib/utils'
+import { extractInstaPayUrl, formatEgp, fromDateTimeLocal, getErrorMessage } from '@/lib/utils'
 import type { PaymentMethod, Product, PromoCode } from '@/types/db'
 
 export function ProductsPage() {
@@ -243,9 +243,21 @@ export function ProductsPage() {
                         </p>
                       )}
                       {bank?.instapay && (
-                        <p>
-                          إنستاباي: <strong dir="ltr">{bank.instapay}</strong>
-                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span>إنستاباي:</span>
+                          {extractInstaPayUrl(bank.instapay) ? (
+                            <a
+                              href={extractInstaPayUrl(bank.instapay)!}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#6D28D9] px-2.5 py-1 text-[11px] font-bold text-white hover:opacity-90"
+                            >
+                              الدفع عبر تطبيق InstaPay ↗
+                            </a>
+                          ) : (
+                            <strong dir="ltr">{bank.instapay}</strong>
+                          )}
+                        </div>
                       )}
                       {bank?.bank_name && (
                         <p>

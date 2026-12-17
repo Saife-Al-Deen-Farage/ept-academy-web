@@ -111,3 +111,10 @@ export function displayName(fullName: string, mode: 'full' | 'first'): string {
   if (mode === 'first') return clean.split(' ')[0] ?? clean
   return clean
 }
+
+/** Extract an InstaPay payment URL (e.g. https://ipn.eg/...) from mixed text. */
+export function extractInstaPayUrl(raw: string | null | undefined): string | null {
+  if (!raw) return null
+  const match = raw.match(/https?:\/\/[^\s]+/i)
+  return match ? safeUrl(match[0]) : null
+}
