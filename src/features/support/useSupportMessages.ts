@@ -99,3 +99,18 @@ export function useMarkSupportReadByAdmin() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['support-messages'] }),
   })
 }
+
+export function useSendBulkSupportMessage() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (params: { studentIds: string[]; body: string }) => {
+      const { data, error } = await supabase.rpc('send_bulk_support_message', {
+        p_student_ids: params.studentIds,
+        p_body: params.body.trim(),
+      })
+      if (error) throw error
+      return Number(data) || 0
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['support-messages'] }),
+  })
+}

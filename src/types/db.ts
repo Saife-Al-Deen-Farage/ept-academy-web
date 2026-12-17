@@ -1559,6 +1559,13 @@ export interface Database {
           student_email: string
         }>
       }
+      send_bulk_support_message: {
+        Args: {
+          p_student_ids: string[]
+          p_body: string
+        }
+        Returns: number
+      }
     }
     Enums: Record<string, never>
     CompositeTypes: Record<string, never>

@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Inbox, Mail, Phone, Send, User } from 'lucide-react'
+import { Inbox, Mail, Megaphone, Phone, Send, User, UserPlus, X } from 'lucide-react'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { Textarea } from '@/components/ui/Input'
 import { useAuth } from '@/features/auth/useAuth'
+import { useAllProfiles } from '@/features/profile/useProfile'
 import {
   useAdminSupportInbox,
   useMarkSupportReadByAdmin,
   useSendAdminSupportReply,
+  useSendBulkSupportMessage,
 } from '@/features/support/useSupportMessages'
 import { formatDateTimeAr } from '@/lib/utils'
 import type { AdminSupportInboxRow } from '@/types/db'
@@ -26,13 +29,29 @@ interface StudentThread {
 export function AdminInboxPage() {
   const { user, isAdmin } = useAuth()
   const { data: rows = [], isLoading } = useAdminSupportInbox(isAdmin)
+  const { data: profiles = [] } = useAllProfiles()
   const sendReply = useSendAdminSupportReply()
+  const sendBulk = useSendBulkSupportMessage()
   const markRead = useMarkSupportReadByAdmin()
 
   const [selectedStudentId, setSelectedStudentId] = useState<string>('')
   const [replyText, setReplyText] = useState('')
   const [search, setSearch] = useState('')
   const endRef = useRef<HTMLDivElement | null>(null)
+
+  // Start chat with any user modal
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [userSearch, setUserSearch] = useState('')
+
+  // Bulk / targeted broadcast modal
+  const [bulkOpen, setBulkOpen] = useState(false)
+  const [bulkTarget, setBulkTarget] = useState<'all' | 'students' | 'instructors' | 'custom'>('all')
+  const [bulkSelectedIds, setBulkSelectedIds] = useState<string[]>([])
+  const [bulkSearch, setBulkSearch] = useState('')
+  const [bulkBody, setBulkBody] = useState('')
+  const [bulkDoneMsg, setBulkDoneMsg] = useState('')
+
+  const nonAdminUsers = useMemo(() => profiles.filter((p) => p.role !== 'admin'), [profiles])
 
   const threads = useMemo<StudentThread[]>(() => {
     const map = new Map<string, StudentThread>()
@@ -61,12 +80,30 @@ export function AdminInboxPage() {
       if (r.student_email) t.studentEmail = r.student_email
       if (r.student_phone) t.studentPhone = r.student_phone
     }
+
+    // If admin picked a user with no prior messages, include a virtual thread for them
+    if (selectedStudentId && !map.has(selectedStudentId)) {
+      const picked = profiles.find((p) => p.id === selectedStudentId)
+      if (picked) {
+        map.set(picked.id, {
+          studentId: picked.id,
+          studentName: picked.full_name || 'مستخدم',
+          studentEmail: '',
+          studentPhone: picked.phone || '',
+          messages: [],
+          unreadCount: 0,
+          lastMessageAt: new Date().toISOString(),
+          lastBody: 'محادثة جديدة',
+        })
+      }
+    }
+
     return Array.from(map.values()).sort((a, b) => {
       if (a.unreadCount > 0 && b.unreadCount === 0) return -1
       if (b.unreadCount > 0 && a.unreadCount === 0) return 1
       return new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime()
     })
-  }, [rows])
+  }, [rows, selectedStudentId, profiles])
 
   const filteredThreads = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -106,6 +143,26 @@ export function AdminInboxPage() {
     })
   }
 
+  async function handleSendBulk(e: FormEvent) {
+    e.preventDefault()
+    if (!bulkBody.trim()) return
+    let targetIds: string[] = []
+    if (bulkTarget === 'all') targetIds = nonAdminUsers.map((u) => u.id)
+    else if (bulkTarget === 'students') targetIds = nonAdminUsers.filter((u) => u.role === 'student').map((u) => u.id)
+    else if (bulkTarget === 'instructors') targetIds = nonAdminUsers.filter((u) => u.role === 'instructor').map((u) => u.id)
+    else targetIds = bulkSelectedIds
+
+    if (targetIds.length === 0) return
+    const sentCount = await sendBulk.mutateAsync({ studentIds: targetIds, body: bulkBody })
+    setBulkBody('')
+    setBulkSelectedIds([])
+    setBulkDoneMsg(`تم إرسال الرسالة والإشعار بنجاح إلى ${sentCount} مستخدم ✓`)
+    setTimeout(() => {
+      setBulkDoneMsg('')
+      setBulkOpen(false)
+    }, 2200)
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -115,18 +172,28 @@ export function AdminInboxPage() {
             صندوق رسائل الطلاب (الإنبوكس)
           </h1>
           <p className="text-xs text-navy-500">
-            استقبل رسائل الطلاب واستفساراتهم مباشرةً، وشاهد بيانات كل طالب ورد عليه فوراً.
+            ابدأ محادثة مع أي مستخدم، أو أرسل رسالة جماعية/محددة تصل بإشعار على الموقع والتطبيق.
           </p>
         </div>
-        <ButtonLink to="/admin" size="sm" variant="outline">
-          العودة للوحة التحكم
-        </ButtonLink>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="primary" onClick={() => setPickerOpen(true)}>
+            <UserPlus className="h-4 w-4" />
+            بدء محادثة مع مستخدم
+          </Button>
+          <Button size="sm" variant="gold" onClick={() => setBulkOpen(true)}>
+            <Megaphone className="h-4 w-4" />
+            رسالة جماعية / محددة
+          </Button>
+          <ButtonLink to="/admin" size="sm" variant="outline">
+            لوحة التحكم
+          </ButtonLink>
+        </div>
       </div>
 
       {isLoading ? (
         <p className="text-sm text-navy-500">جاري تحميل الرسائل...</p>
       ) : threads.length === 0 ? (
-        <EmptyState title="لا توجد رسائل في الإنبوكس بعد" />
+        <EmptyState title="لا توجد محادثات بعد — اضغط 'بدء محادثة مع مستخدم' أو 'رسالة جماعية'" />
       ) : (
         <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
           {/* Threads List */}
@@ -210,28 +277,34 @@ export function AdminInboxPage() {
               </div>
 
               <div className="flex-1 space-y-3 overflow-y-auto bg-white p-4">
-                {activeThread.messages.map((m) => {
-                  const isAdminMsg = m.sender_role === 'admin'
-                  return (
-                    <div key={m.id} className={`flex flex-col ${isAdminMsg ? 'items-start' : 'items-end'}`}>
-                      <div
-                        className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-xs leading-relaxed shadow-sm ${
-                          isAdminMsg
-                            ? 'bg-navy-900 text-white'
-                            : 'border border-navy-100 bg-navy-50 text-navy-950'
-                        }`}
-                      >
-                        <p className={`mb-0.5 text-[10px] font-bold ${isAdminMsg ? 'text-gold-300' : 'text-navy-500'}`}>
-                          {isAdminMsg ? 'أنت (الإدارة)' : activeThread.studentName}
-                        </p>
-                        <p className="whitespace-pre-wrap">{m.body}</p>
+                {activeThread.messages.length === 0 ? (
+                  <p className="py-8 text-center text-xs text-navy-500">
+                    ابدأ بكتابة رسالتك الأولى إلى {activeThread.studentName} بالأسفل.
+                  </p>
+                ) : (
+                  activeThread.messages.map((m) => {
+                    const isAdminMsg = m.sender_role === 'admin'
+                    return (
+                      <div key={m.id} className={`flex flex-col ${isAdminMsg ? 'items-start' : 'items-end'}`}>
+                        <div
+                          className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-xs leading-relaxed shadow-sm ${
+                            isAdminMsg
+                              ? 'bg-navy-900 text-white'
+                              : 'border border-navy-100 bg-navy-50 text-navy-950'
+                          }`}
+                        >
+                          <p className={`mb-0.5 text-[10px] font-bold ${isAdminMsg ? 'text-gold-300' : 'text-navy-500'}`}>
+                            {isAdminMsg ? 'أنت (الإدارة)' : activeThread.studentName}
+                          </p>
+                          <p className="whitespace-pre-wrap">{m.body}</p>
+                        </div>
+                        <span className="mt-1 px-1 text-[10px] text-navy-400">
+                          {formatDateTimeAr(m.created_at)}
+                        </span>
                       </div>
-                      <span className="mt-1 px-1 text-[10px] text-navy-400">
-                        {formatDateTimeAr(m.created_at)}
-                      </span>
-                    </div>
-                  )
-                })}
+                    )
+                  })
+                )}
                 <div ref={endRef} />
               </div>
 
@@ -240,16 +313,189 @@ export function AdminInboxPage() {
                   type="text"
                   value={replyText}
                   onChange={(e) => setReplyText(e.target.value)}
-                  placeholder={`اكتب ردك إلى ${activeThread.studentName}...`}
+                  placeholder={`اكتب رسالتك إلى ${activeThread.studentName}...`}
                   className="h-10 flex-1 rounded-xl border border-navy-200 bg-white px-3.5 text-xs text-navy-900 outline-none focus:border-gold-400"
                 />
                 <Button type="submit" size="sm" variant="gold" loading={sendReply.isPending}>
                   <Send className="h-4 w-4" />
-                  إرسال الرد
+                  إرسال
                 </Button>
               </form>
             </Card>
           )}
+        </div>
+      )}
+
+      {/* User Picker Modal (Start chat with any user) */}
+      {pickerOpen && (
+        <div
+          onClick={() => setPickerOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/65 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[85vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-navy-100 pb-3">
+              <h3 className="text-base font-bold text-navy-900">اختر مستخدماً لبدء الدردشة</h3>
+              <button type="button" onClick={() => setPickerOpen(false)} className="rounded-lg p-1 text-navy-500 hover:bg-navy-50">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <input
+              type="text"
+              value={userSearch}
+              onChange={(e) => setUserSearch(e.target.value)}
+              placeholder="ابحث بالاسم أو رقم الهاتف..."
+              className="h-10 w-full rounded-xl border border-navy-200 px-3 text-xs"
+            />
+            <div className="max-h-72 space-y-2 overflow-y-auto">
+              {nonAdminUsers
+                .filter((u) => {
+                  const q = userSearch.trim().toLowerCase()
+                  if (!q) return true
+                  return u.full_name.toLowerCase().includes(q) || u.phone.toLowerCase().includes(q)
+                })
+                .map((u) => (
+                  <button
+                    key={u.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedStudentId(u.id)
+                      setPickerOpen(false)
+                    }}
+                    className="flex w-full items-center justify-between rounded-xl border border-navy-100 p-3 text-right hover:border-gold-400 hover:bg-navy-50"
+                  >
+                    <div>
+                      <p className="text-xs font-bold text-navy-900">{u.full_name || 'مستخدم'}</p>
+                      <p className="text-[11px] text-navy-500" dir="ltr">{u.phone || 'بدون هاتف'}</p>
+                    </div>
+                    <span className="rounded-lg bg-navy-900 px-2.5 py-1 text-[11px] font-bold text-gold-300">
+                      فتح الدردشة
+                    </span>
+                  </button>
+                ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bulk / Targeted Broadcast Modal */}
+      {bulkOpen && (
+        <div
+          onClick={() => setBulkOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/65 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[90vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-navy-100 pb-3">
+              <h3 className="flex items-center gap-2 text-base font-bold text-navy-900">
+                <Megaphone className="h-5 w-5 text-gold-600" />
+                إرسال رسالة جماعية أو موجهة لمستخدمين محددين
+              </h3>
+              <button type="button" onClick={() => setBulkOpen(false)} className="rounded-lg p-1 text-navy-500 hover:bg-navy-50">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSendBulk} className="space-y-4">
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-navy-900">المستلمون:</label>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { key: 'all' as const, label: `جميع المستخدمين (${nonAdminUsers.length})` },
+                    { key: 'students' as const, label: 'الطلاب فقط' },
+                    { key: 'instructors' as const, label: 'المدربون فقط' },
+                    { key: 'custom' as const, label: `تحديد أشخاص معينين (${bulkSelectedIds.length})` },
+                  ].map((opt) => (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => setBulkTarget(opt.key)}
+                      className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                        bulkTarget === opt.key
+                          ? 'border-gold-400 bg-navy-900 text-gold-300'
+                          : 'border-navy-200 bg-white text-navy-700 hover:bg-navy-50'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {bulkTarget === 'custom' && (
+                <div className="space-y-2 rounded-xl border border-navy-100 bg-navy-50/40 p-3">
+                  <input
+                    type="text"
+                    value={bulkSearch}
+                    onChange={(e) => setBulkSearch(e.target.value)}
+                    placeholder="ابحث بالاسم أو رقم الهاتف..."
+                    className="h-9 w-full rounded-lg border border-navy-200 bg-white px-3 text-xs"
+                  />
+                  <div className="max-h-44 space-y-1.5 overflow-y-auto">
+                    {nonAdminUsers
+                      .filter((u) => {
+                        const q = bulkSearch.trim().toLowerCase()
+                        if (!q) return true
+                        return u.full_name.toLowerCase().includes(q) || u.phone.toLowerCase().includes(q)
+                      })
+                      .map((u) => {
+                        const checked = bulkSelectedIds.includes(u.id)
+                        return (
+                          <label
+                            key={u.id}
+                            className="flex cursor-pointer items-center justify-between rounded-lg bg-white px-3 py-2 text-xs hover:bg-navy-50"
+                          >
+                            <span className="flex items-center gap-2 font-semibold text-navy-900">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={(e) =>
+                                  setBulkSelectedIds((prev) =>
+                                    e.target.checked ? [...prev, u.id] : prev.filter((id) => id !== u.id),
+                                  )
+                                }
+                              />
+                              {u.full_name || 'مستخدم'}
+                            </span>
+                            <span className="text-[11px] text-navy-500" dir="ltr">
+                              {u.phone}
+                            </span>
+                          </label>
+                        )
+                      })}
+                  </div>
+                </div>
+              )}
+
+              <Textarea
+                label="نص الرسالة *"
+                required
+                rows={4}
+                placeholder="اكتب الرسالة التي ستصل للمستلمين وتظهر لهم كإشعار على الموقع والتطبيق..."
+                value={bulkBody}
+                onChange={(e) => setBulkBody(e.target.value)}
+              />
+
+              {bulkDoneMsg && (
+                <p className="rounded-xl bg-emerald-50 p-3 text-xs font-bold text-emerald-800">{bulkDoneMsg}</p>
+              )}
+
+              <Button
+                type="submit"
+                variant="gold"
+                className="w-full"
+                loading={sendBulk.isPending}
+                disabled={bulkTarget === 'custom' && bulkSelectedIds.length === 0}
+              >
+                <Send className="h-4 w-4" />
+                إرسال الرسالة والإشعار الآن
+              </Button>
+            </form>
+          </div>
         </div>
       )}
     </div>

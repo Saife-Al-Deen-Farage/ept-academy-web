@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { MessageSquare, Send, ShieldCheck, X } from 'lucide-react'
+import { Bell, MessageSquare, Send, ShieldCheck, X } from 'lucide-react'
 import { useAuth } from '@/features/auth/useAuth'
 import {
   useMarkSupportReadByStudent,
@@ -11,15 +11,42 @@ import { formatDateTimeAr } from '@/lib/utils'
 export function StudentSupportWidget() {
   const { user, isAdmin } = useAuth()
   const [open, setOpen] = useState(false)
+  const [bannerDismissed, setBannerDismissed] = useState(false)
   const [text, setText] = useState('')
   const endRef = useRef<HTMLDivElement | null>(null)
+  const lastNotifiedIdRef = useRef<string | null>(null)
 
   const enabled = Boolean(user && !isAdmin)
   const { data: messages = [] } = useMySupportMessages(user?.id, enabled)
   const sendMessage = useSendStudentSupportMessage()
   const markRead = useMarkSupportReadByStudent()
 
-  const unreadFromAdmin = messages.filter((m) => m.sender_role === 'admin' && !m.is_read_by_student).length
+  const unreadMsgs = messages.filter((m) => m.sender_role === 'admin' && !m.is_read_by_student)
+  const unreadFromAdmin = unreadMsgs.length
+  const latestUnread = unreadMsgs[unreadMsgs.length - 1] ?? null
+
+  useEffect(() => {
+    if (unreadFromAdmin > 0) {
+      setBannerDismissed(false)
+      if (
+        latestUnread &&
+        latestUnread.id !== lastNotifiedIdRef.current &&
+        typeof window !== 'undefined' &&
+        'Notification' in window &&
+        Notification.permission === 'granted'
+      ) {
+        lastNotifiedIdRef.current = latestUnread.id
+        try {
+          new Notification('رسالة جديدة من إدارة أكاديمية EPT', {
+            body: latestUnread.body,
+            icon: '/brand/icon-192.png',
+          })
+        } catch {
+          // ignore notification errors on unsupported webviews
+        }
+      }
+    }
+  }, [unreadFromAdmin, latestUnread?.id, latestUnread?.body])
 
   useEffect(() => {
     if (open && user?.id && unreadFromAdmin > 0 && !markRead.isPending) {
@@ -35,6 +62,12 @@ export function StudentSupportWidget() {
 
   if (!enabled || !user) return null
 
+  async function requestDeviceNotifications() {
+    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
+      await Notification.requestPermission().catch(() => {})
+    }
+  }
+
   async function handleSend(e: FormEvent) {
     e.preventDefault()
     if (!text.trim() || !user) return
@@ -47,13 +80,48 @@ export function StudentSupportWidget() {
     })
   }
 
+  const canAskNotification =
+    typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default'
+
   return (
     <>
+      {/* In-App & Website Notification Banner when Admin sends a message */}
+      {!open && unreadFromAdmin > 0 && !bannerDismissed && latestUnread && (
+        <div className="fixed top-20 left-4 right-4 z-50 mx-auto max-w-md rounded-2xl border-2 border-gold-400 bg-navy-950 p-3.5 text-white shadow-2xl print:hidden">
+          <div className="flex items-start justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              className="flex flex-1 items-start gap-2.5 text-right"
+            >
+              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gold-400 text-navy-950">
+                <Bell className="h-4 w-4 animate-bounce" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-gold-300">
+                  لديك {unreadFromAdmin} رسالة جديدة من الإدارة
+                </p>
+                <p className="mt-0.5 line-clamp-2 text-xs text-white">{latestUnread.body}</p>
+                <p className="mt-1 text-[10px] font-semibold text-gold-400 underline">اضغط هنا للرد أو عرض الرسالة</p>
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => setBannerDismissed(true)}
+              aria-label="إغلاق التنبيه"
+              className="rounded-lg p-1 text-navy-300 hover:bg-navy-800 hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label="تواصل مع الإدارة"
-        className="fixed bottom-20 right-5 z-40 flex h-11 items-center gap-2 rounded-full border border-gold-300 bg-white px-4 text-xs font-bold text-navy-900 shadow-lift transition-transform hover:scale-105 hover:bg-gold-50 print:hidden"
+        className="fixed bottom-20 right-4 z-40 flex h-11 items-center gap-2 rounded-full border border-gold-300 bg-white px-3.5 text-xs font-bold text-navy-900 shadow-lift transition-transform hover:scale-105 hover:bg-gold-50 sm:right-5 sm:px-4 print:hidden"
       >
         <MessageSquare className="h-4 w-4 text-gold-600" />
         <span>تواصل مع الأدمن</span>
@@ -65,7 +133,7 @@ export function StudentSupportWidget() {
       </button>
 
       {open && (
-        <div className="fixed bottom-32 right-4 left-4 z-50 flex max-h-[70vh] flex-col overflow-hidden rounded-3xl border border-navy-200 bg-white shadow-lift sm:left-auto sm:w-96 print:hidden">
+        <div className="fixed bottom-32 right-4 left-4 z-50 flex max-h-[68vh] flex-col overflow-hidden rounded-3xl border border-navy-200 bg-white shadow-lift sm:left-auto sm:w-96 print:hidden">
           <div className="flex items-center justify-between bg-navy-900 px-4 py-3 text-white">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-5 w-5 text-gold-400" />
@@ -74,13 +142,25 @@ export function StudentSupportWidget() {
                 <p className="text-[11px] text-navy-200">رسالتك تصل لصندوق الأدمن مباشرةً وسيتم الرد عليك هنا</p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="rounded-lg p-1 text-navy-200 hover:bg-navy-800 hover:text-white"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            <div className="flex items-center gap-1">
+              {canAskNotification && (
+                <button
+                  type="button"
+                  onClick={requestDeviceNotifications}
+                  title="تفعيل إشعارات التطبيق"
+                  className="rounded-lg bg-gold-400 px-2 py-1 text-[10px] font-bold text-navy-950 hover:bg-gold-300"
+                >
+                  تفعيل الإشعارات
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="rounded-lg p-1 text-navy-200 hover:bg-navy-800 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           </div>
 
           <div className="flex-1 space-y-2.5 overflow-y-auto bg-navy-50/40 p-3.5">
@@ -101,7 +181,7 @@ export function StudentSupportWidget() {
                       }`}
                     >
                       {!isMine && (
-                        <p className="mb-0.5 text-[10px] font-bold text-gold-700">رد الإدارة</p>
+                        <p className="mb-0.5 text-[10px] font-bold text-gold-700">رسالة من الإدارة</p>
                       )}
                       <p className="whitespace-pre-wrap">{m.body}</p>
                     </div>
