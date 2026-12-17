@@ -6,17 +6,68 @@ export type CourseWithDepartment = Course & {
   departments: Pick<Department, 'id' | 'slug' | 'name_ar' | 'name_en'> | null
 }
 
-export function useDepartments() {
+export function useDepartments(includeInactive = false) {
   return useQuery({
-    queryKey: ['departments'],
+    queryKey: ['departments', { includeInactive }],
     queryFn: async (): Promise<Department[]> => {
-      const { data, error } = await supabase
+      let query = supabase
         .from('departments')
         .select('*')
         .order('sort_order', { ascending: true })
+      if (!includeInactive) {
+        query = query.eq('is_active', true)
+      }
+      const { data, error } = await query
       if (error) throw error
       return data
     },
+  })
+}
+
+export function useSaveDepartment() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (
+      payload: Database['public']['Tables']['departments']['Insert'] & { id?: string },
+    ) => {
+      if (payload.id) {
+        const { id, ...updates } = payload
+        const { error } = await supabase.from('departments').update(updates).eq('id', id)
+        if (error) throw error
+        return
+      }
+      const { error } = await supabase.from('departments').insert(payload)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['departments'] })
+      queryClient.invalidateQueries({ queryKey: ['courses'] })
+    },
+  })
+}
+
+export function useDeleteDepartment() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from('departments').delete().eq('id', id)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['departments'] })
+      queryClient.invalidateQueries({ queryKey: ['courses'] })
+    },
+  })
+}
+
+export function useDeleteCourse() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from('courses').delete().eq('id', id)
+      if (error) throw error
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['courses'] }),
   })
 }
 

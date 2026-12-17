@@ -3,7 +3,7 @@
 // (or regenerate it with: supabase gen types typescript --linked > src/types/db.ts)
 
 export type UserRole = 'student' | 'instructor' | 'admin'
-export type DepartmentSlug = 'english' | 'technology'
+export type DepartmentSlug = 'english' | 'technology' | (string & {})
 export type EnrollmentStatus = 'pending' | 'approved' | 'rejected' | 'cancelled'
 export type PaymentMethod = 'bank_transfer' | 'cash' | 'vodafone_cash' | 'instapay'
 export type PaymentStatus = 'pending' | 'approved' | 'rejected'
@@ -134,6 +134,7 @@ export interface Database {
           name_ar: string
           name_en: string
           sort_order: number
+          is_active: boolean
         }
         Insert: {
           id?: string
@@ -141,6 +142,7 @@ export interface Database {
           name_ar: string
           name_en: string
           sort_order?: number
+          is_active?: boolean
         }
         Update: {
           id?: string
@@ -148,6 +150,7 @@ export interface Database {
           name_ar?: string
           name_en?: string
           sort_order?: number
+          is_active?: boolean
         }
         Relationships: []
       }
@@ -162,6 +165,8 @@ export interface Database {
           duration_text: string
           cover_path: string | null
           is_published: boolean
+          track_ar: string
+          grade_tag: string
           sort_order: number
           created_at: string
         }
@@ -175,6 +180,8 @@ export interface Database {
           duration_text?: string
           cover_path?: string | null
           is_published?: boolean
+          track_ar?: string
+          grade_tag?: string
           sort_order?: number
           created_at?: string
         }
@@ -188,6 +195,8 @@ export interface Database {
           duration_text?: string
           cover_path?: string | null
           is_published?: boolean
+          track_ar?: string
+          grade_tag?: string
           sort_order?: number
           created_at?: string
         }
