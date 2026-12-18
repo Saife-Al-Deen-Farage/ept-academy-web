@@ -81,3 +81,35 @@ export function useChangeRole() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['profiles'] }),
   })
 }
+
+export function useAdminUserActivity(userId: string | undefined) {
+  return useQuery({
+    queryKey: ['admin-user-activity', userId],
+    enabled: Boolean(userId),
+    queryFn: async () => {
+      if (!userId) return null
+      const [enrRes, scholRes, ordRes, attRes, examsRes, certRes] = await Promise.all([
+        supabase.from('enrollments').select('id, status, requested_at, courses(title_ar)').eq('student_id', userId).order('requested_at', { ascending: false }),
+        supabase.from('scholarship_enrollments').select('id, status, total_price_egp, requested_at, scholarship_programs(title_ar)').eq('student_id', userId).order('requested_at', { ascending: false }),
+        supabase.from('product_orders').select('id, status, amount_egp, submitted_at, products(title_ar)').eq('student_id', userId).order('submitted_at', { ascending: false }),
+        supabase.from('exam_attempts').select('id, exam_id, score, passed, submitted_at').eq('student_id', userId).order('submitted_at', { ascending: false }),
+        supabase.from('exams').select('id, title_ar'),
+        supabase.from('certificates').select('*').eq('student_id', userId).order('created_at', { ascending: false }),
+      ])
+      const examTitleMap = new Map((examsRes.data ?? []).map((e) => [e.id, e.title_ar]))
+      return {
+        enrollments: (enrRes.data ?? []) as unknown as Array<{ id: string; status: string; courses?: { title_ar: string } | null }>,
+        scholarships: (scholRes.data ?? []) as unknown as Array<{ id: string; status: string; total_price_egp: number; scholarship_programs?: { title_ar: string } | null }>,
+        orders: (ordRes.data ?? []) as unknown as Array<{ id: string; status: string; amount_egp: number; products?: { title_ar: string } | null }>,
+        attempts: (attRes.data ?? []).map((a) => ({
+          id: a.id,
+          score: a.score,
+          passed: a.passed,
+          submitted_at: a.submitted_at,
+          exams: { title_ar: examTitleMap.get(a.exam_id) ?? 'امتحان' },
+        })),
+        certificates: certRes.data ?? [],
+      }
+    },
+  })
+}
