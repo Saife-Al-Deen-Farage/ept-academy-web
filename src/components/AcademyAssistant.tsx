@@ -37,6 +37,14 @@ export function AcademyAssistant() {
   const [messages, setMessages] = useState<ChatMsg[]>([])
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null)
   const [executing, setExecuting] = useState(false)
+  const [seenNoticeIds, setSeenNoticeIds] = useState<string[]>(() => {
+    if (typeof window === 'undefined') return []
+    try {
+      return JSON.parse(localStorage.getItem('ept_seen_bot_notices') || '[]') as string[]
+    } catch {
+      return []
+    }
+  })
 
   useEffect(() => {
     const onOpen = () => setOpen(true)
@@ -339,6 +347,20 @@ export function AcademyAssistant() {
           'طريقة الدفع',
         ]
 
+  const unseenNoticeCount = !isAdmin ? myNotices.filter((n) => !seenNoticeIds.includes(n.id)).length : 0
+
+  useEffect(() => {
+    if (open && !isAdmin && unseenNoticeCount > 0) {
+      const next = Array.from(new Set([...seenNoticeIds, ...myNotices.map((n) => n.id)]))
+      setSeenNoticeIds(next)
+      try {
+        localStorage.setItem('ept_seen_bot_notices', JSON.stringify(next))
+      } catch {
+        // ignore
+      }
+    }
+  }, [open, isAdmin, unseenNoticeCount, myNotices])
+
   return (
     <>
       <button
@@ -352,6 +374,11 @@ export function AcademyAssistant() {
         {isAdmin && totalAdminPending > 0 && (
           <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
             {totalAdminPending}
+          </span>
+        )}
+        {!isAdmin && unseenNoticeCount > 0 && (
+          <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+            {unseenNoticeCount}
           </span>
         )}
       </button>
@@ -428,6 +455,18 @@ export function AcademyAssistant() {
                 <p>لديك {myRoomsCount} غرفة محاضرات. تقدر تسألني في أي وقت!</p>
               </div>
             ) : null}
+
+            {activeMode === 'personal' && myNotices.length > 0 && (
+              <div className="space-y-2 rounded-2xl border border-gold-300 bg-gold-50/70 p-3 text-navy-950">
+                <p className="font-bold text-navy-900">📢 إشعارات وإعلانات الإدارة ({myNotices.length}):</p>
+                {myNotices.slice(0, 3).map((n) => (
+                  <div key={n.id} className="rounded-xl bg-white/90 p-2.5 text-[11px] shadow-xs">
+                    <p className="font-bold text-navy-950">{n.title_ar}</p>
+                    {n.body_ar && <p className="mt-0.5 text-navy-700">{n.body_ar}</p>}
+                  </div>
+                ))}
+              </div>
+            )}
 
             <div className="flex flex-wrap gap-1.5">
               {quickChips.map((chip) => (

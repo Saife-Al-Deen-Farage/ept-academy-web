@@ -5,6 +5,7 @@ import { Card } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Textarea } from '@/components/ui/Input'
 import { useAuth } from '@/features/auth/useAuth'
+import { useCreateNotice } from '@/features/notices/useNotices'
 import { useAllProfiles } from '@/features/profile/useProfile'
 import {
   useAdminSupportInbox,
@@ -32,6 +33,7 @@ export function AdminInboxPage() {
   const { data: profiles = [] } = useAllProfiles()
   const sendReply = useSendAdminSupportReply()
   const sendBulk = useSendBulkSupportMessage()
+  const createNotice = useCreateNotice()
   const markRead = useMarkSupportReadByAdmin()
 
   const [selectedStudentId, setSelectedStudentId] = useState<string>('')
@@ -48,7 +50,10 @@ export function AdminInboxPage() {
   const [bulkTarget, setBulkTarget] = useState<'all' | 'students' | 'instructors' | 'custom'>('all')
   const [bulkSelectedIds, setBulkSelectedIds] = useState<string[]>([])
   const [bulkSearch, setBulkSearch] = useState('')
+  const [bulkTitle, setBulkTitle] = useState('')
   const [bulkBody, setBulkBody] = useState('')
+  const [publishAsTopBanner, setPublishAsTopBanner] = useState(true)
+  const [bannerOnly, setBannerOnly] = useState(false)
   const [bulkDoneMsg, setBulkDoneMsg] = useState('')
 
   const nonAdminUsers = useMemo(() => profiles.filter((p) => p.role !== 'admin'), [profiles])
@@ -146,21 +151,47 @@ export function AdminInboxPage() {
   async function handleSendBulk(e: FormEvent) {
     e.preventDefault()
     if (!bulkBody.trim()) return
-    let targetIds: string[] = []
-    if (bulkTarget === 'all') targetIds = nonAdminUsers.map((u) => u.id)
-    else if (bulkTarget === 'students') targetIds = nonAdminUsers.filter((u) => u.role === 'student').map((u) => u.id)
-    else if (bulkTarget === 'instructors') targetIds = nonAdminUsers.filter((u) => u.role === 'instructor').map((u) => u.id)
-    else targetIds = bulkSelectedIds
 
-    if (targetIds.length === 0) return
-    const sentCount = await sendBulk.mutateAsync({ studentIds: targetIds, body: bulkBody })
+    if (publishAsTopBanner || bannerOnly) {
+      await createNotice.mutateAsync({
+        title_ar: bulkTitle.trim() || 'إعلان وإشعار هام من الإدارة',
+        body_ar: bulkBody.trim(),
+        whatsapp_group_url: '',
+        target_kind: 'all',
+        target_course_id: null,
+        target_occupation: null,
+        target_stage: null,
+        target_grade: null,
+        created_by: user?.id ?? null,
+      })
+    }
+
+    let sentCount = 0
+    if (!bannerOnly) {
+      let targetIds: string[] = []
+      if (bulkTarget === 'all') targetIds = nonAdminUsers.map((u) => u.id)
+      else if (bulkTarget === 'students') targetIds = nonAdminUsers.filter((u) => u.role === 'student').map((u) => u.id)
+      else if (bulkTarget === 'instructors') targetIds = nonAdminUsers.filter((u) => u.role === 'instructor').map((u) => u.id)
+      else targetIds = bulkSelectedIds
+
+      if (targetIds.length === 0 && !publishAsTopBanner) return
+      if (targetIds.length > 0) {
+        sentCount = await sendBulk.mutateAsync({ studentIds: targetIds, body: bulkBody })
+      }
+    }
+
+    setBulkTitle('')
     setBulkBody('')
     setBulkSelectedIds([])
-    setBulkDoneMsg(`تم إرسال الرسالة والإشعار بنجاح إلى ${sentCount} مستخدم ✓`)
+    setBulkDoneMsg(
+      bannerOnly
+        ? 'تم نشر الإعلان الجماعي أعلى الموقع وفي بوت الذكاء الاصطناعي ✓'
+        : `تم إرسال الرسالة إلى ${sentCount} مستخدم${publishAsTopBanner ? ' + نشرها كإعلان جماعي أعلى الموقع وفي البوت' : ''} ✓`,
+    )
     setTimeout(() => {
       setBulkDoneMsg('')
       setBulkOpen(false)
-    }, 2200)
+    }, 2400)
   }
 
   return (
@@ -471,14 +502,44 @@ export function AdminInboxPage() {
                 </div>
               )}
 
+              <input
+                type="text"
+                value={bulkTitle}
+                onChange={(e) => setBulkTitle(e.target.value)}
+                placeholder="عنوان الإعلان / الإشعار (اختياري — يظهر أعلى الموقع وفي البوت)"
+                className="h-10 w-full rounded-xl border border-navy-200 bg-white px-3 text-xs"
+              />
+
               <Textarea
-                label="نص الرسالة *"
+                label="نص الرسالة / الإعلان *"
                 required
                 rows={4}
                 placeholder="اكتب الرسالة التي ستصل للمستلمين وتظهر لهم كإشعار على الموقع والتطبيق..."
                 value={bulkBody}
                 onChange={(e) => setBulkBody(e.target.value)}
               />
+
+              <div className="space-y-2 rounded-xl border border-gold-200 bg-gold-50/50 p-3 text-xs">
+                <label className="flex cursor-pointer items-center gap-2 font-bold text-navy-900">
+                  <input
+                    type="checkbox"
+                    checked={publishAsTopBanner}
+                    onChange={(e) => setPublishAsTopBanner(e.target.checked)}
+                  />
+                  نشر كإعلان جماعي أعلى الموقع وفي بوت الذكاء الاصطناعي (AI) لكل المستخدمين
+                </label>
+                <label className="flex cursor-pointer items-center gap-2 font-semibold text-navy-700">
+                  <input
+                    type="checkbox"
+                    checked={bannerOnly}
+                    onChange={(e) => {
+                      setBannerOnly(e.target.checked)
+                      if (e.target.checked) setPublishAsTopBanner(true)
+                    }}
+                  />
+                  نشر كإعلان أعلى الموقع وفي بوت الـ AI فقط (بدون إرسال رسائل في الشات الفردي)
+                </label>
+              </div>
 
               {bulkDoneMsg && (
                 <p className="rounded-xl bg-emerald-50 p-3 text-xs font-bold text-emerald-800">{bulkDoneMsg}</p>
@@ -488,8 +549,8 @@ export function AdminInboxPage() {
                 type="submit"
                 variant="gold"
                 className="w-full"
-                loading={sendBulk.isPending}
-                disabled={bulkTarget === 'custom' && bulkSelectedIds.length === 0}
+                loading={sendBulk.isPending || createNotice.isPending}
+                disabled={!bannerOnly && bulkTarget === 'custom' && bulkSelectedIds.length === 0}
               >
                 <Send className="h-4 w-4" />
                 إرسال الرسالة والإشعار الآن

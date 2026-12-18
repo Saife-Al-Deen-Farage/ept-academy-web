@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { Bell, Crown, MapPin, Menu, MessageCircle, Moon, Sun, X } from 'lucide-react'
+import { Bell, Crown, MapPin, Megaphone, Menu, MessageCircle, Moon, Sun, X } from 'lucide-react'
 import { AcademyAssistant } from '@/components/AcademyAssistant'
 import { InstallAppButton } from '@/components/InstallAppButton'
 import { MascotBuddy } from '@/components/MascotBuddy'
@@ -10,6 +10,7 @@ import { Button, ButtonLink } from '@/components/ui/Button'
 import { useAuth } from '@/features/auth/useAuth'
 import { useAnnouncements } from '@/features/content/useContent'
 import { useCourses } from '@/features/courses/useCourses'
+import { useMyNotices } from '@/features/notices/useNotices'
 import { useFeaturedScholarship, useMyScholarshipEnrollments } from '@/features/scholarship/useScholarship'
 import { useSiteSettings, useThemeSettings } from '@/features/settings/useSettings'
 import { useAdminSupportInbox } from '@/features/support/useSupportMessages'
@@ -51,6 +52,27 @@ export function Layout() {
   const { data: site } = useSiteSettings()
   const { data: theme } = useThemeSettings()
   const { data: myScholarships = [] } = useMyScholarshipEnrollments(user?.id)
+  const { data: myNotices = [] } = useMyNotices(Boolean(user && !isAdmin))
+  const [dismissedNoticeIds, setDismissedNoticeIds] = useState<string[]>(() => {
+    if (typeof window === 'undefined') return []
+    try {
+      return JSON.parse(localStorage.getItem('ept_dismissed_top_notices') || '[]') as string[]
+    } catch {
+      return []
+    }
+  })
+
+  const activeTopNotice = myNotices.find((n) => !dismissedNoticeIds.includes(n.id)) ?? null
+
+  function dismissTopNotice(id: string) {
+    const next = [...dismissedNoticeIds, id]
+    setDismissedNoticeIds(next)
+    try {
+      localStorage.setItem('ept_dismissed_top_notices', JSON.stringify(next))
+    } catch {
+      // ignore
+    }
+  }
 
   const effectiveTheme = userTheme ?? (theme?.id && theme.id !== 'classic' ? theme.id : 'dark_tech')
 
@@ -265,6 +287,44 @@ export function Layout() {
           </nav>
         )}
       </header>
+
+      {user && !isAdmin && activeTopNotice && (
+        <div className="border-b border-gold-400/50 bg-gradient-to-l from-navy-950 via-navy-900 to-navy-950 px-4 py-2.5 text-white shadow-sm print:hidden">
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gold-400 text-navy-950">
+                <Megaphone className="h-4 w-4" />
+              </span>
+              <div className="min-w-0 text-xs">
+                <p className="font-bold text-gold-300">{activeTopNotice.title_ar}</p>
+                {activeTopNotice.body_ar && (
+                  <p className="text-navy-100 line-clamp-2">{activeTopNotice.body_ar}</p>
+                )}
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              {safeUrl(activeTopNotice.whatsapp_group_url) && (
+                <a
+                  href={safeUrl(activeTopNotice.whatsapp_group_url)!}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-500"
+                >
+                  فتح الرابط
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={() => dismissTopNotice(activeTopNotice.id)}
+                aria-label="إغلاق الإعلان"
+                className="rounded-lg p-1 text-navy-300 hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:py-8">
         <Outlet />
