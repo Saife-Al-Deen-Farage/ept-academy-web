@@ -48,7 +48,12 @@ export function AdminDashboardPage() {
   const unreadSupportCount = inboxRows.filter((m) => m.sender_role === 'student' && !m.is_read_by_admin).length
   const pendingCertReviews = certs.filter((c) => c.status === 'pending_review').length
   const pendingRoomTickets = roomTickets.filter((t) => t.status === 'pending').length
-  const pendingRooms = rooms.filter((r) => r.price_status === 'pending').length
+  const pendingRooms = rooms.filter(
+    (r) =>
+      r.price_status === 'pending' ||
+      (!r.is_active && r.price_status !== 'rejected') ||
+      (r.has_certificate && !r.certificate_approved),
+  ).length
   const pendingInstructors = instructorApps.filter((a) => a.status === 'pending').length
   const pendingVipSubs = vipSubs.filter((v) => v.status === 'pending').length
 

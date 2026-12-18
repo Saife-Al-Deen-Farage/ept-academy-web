@@ -369,7 +369,7 @@ export function LiveRoomsPage() {
                     <Video className="h-4 w-4" />
                     فتح رابط البث المباشر (Meet / Teams)
                   </a>
-                  {selectedRoom.has_certificate && user && (
+                  {selectedRoom.has_certificate && selectedRoom.certificate_approved && user && (
                     <Button
                       type="button"
                       size="sm"
@@ -396,6 +396,11 @@ export function LiveRoomsPage() {
                       <Award className="h-4 w-4" />
                       طلب شهادة حضور ({selectedRoom.certificate_fee_egp > 0 ? formatEgp(selectedRoom.certificate_fee_egp) : 'مجانية'})
                     </Button>
+                  )}
+                  {canManageSelected && selectedRoom.has_certificate && !selectedRoom.certificate_approved && (
+                    <span className="rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 border border-amber-200">
+                      شهادة الورشة بانتظار اعتماد وتصميم الإدارة
+                    </span>
                   )}
                 </div>
               )}
@@ -430,46 +435,47 @@ export function LiveRoomsPage() {
         </Card>
       )}
 
-      {isLoading ? (
-        <p className="text-sm text-navy-500">جاري تحميل الغرف...</p>
-      ) : rooms.length === 0 ? (
-        <EmptyState title="لا توجد غرف محاضرات متاحة حالياً" />
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {rooms.map((room) => {
-            const cover = publicMediaUrl(room.cover_path)
-            return (
-              <Card key={room.id} className="flex flex-col justify-between gap-4">
-                <div className="space-y-2">
-                  {cover && <img src={cover} alt={room.title_ar} className="aspect-video w-full rounded-xl object-cover" />}
-                  <div className="flex items-center justify-between gap-2">
-                    <Pill tone={room.is_paid ? 'gold' : 'approved'}>
-                      {room.is_paid ? formatEgp(room.approved_price_egp || room.requested_price_egp) : 'مجانية'}
-                    </Pill>
-                    {(!room.is_active || room.price_status !== 'approved') && (
-                      <StatusBadge
-                        status={room.price_status === 'rejected' ? 'rejected' : 'pending'}
-                        label={
-                          room.price_status !== 'approved'
-                            ? room.price_status === 'rejected'
+      {(() => {
+        const visibleRooms = rooms.filter(
+          (r) => (r.is_active && r.price_status === 'approved') || isAdmin || (user && r.instructor_id === user.id),
+        )
+        if (isLoading) return <p className="text-sm text-navy-500">جاري تحميل الغرف...</p>
+        if (visibleRooms.length === 0) return <EmptyState title="لا توجد غرف محاضرات متاحة حالياً" />
+        return (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {visibleRooms.map((room) => {
+              const cover = publicMediaUrl(room.cover_path)
+              return (
+                <Card key={room.id} className="flex flex-col justify-between gap-4">
+                  <div className="space-y-2">
+                    {cover && <img src={cover} alt={room.title_ar} className="aspect-video w-full rounded-xl object-cover" />}
+                    <div className="flex items-center justify-between gap-2">
+                      <Pill tone={room.is_paid ? 'gold' : 'approved'}>
+                        {room.is_paid ? formatEgp(room.approved_price_egp || room.requested_price_egp) : 'مجانية'}
+                      </Pill>
+                      {(!room.is_active || room.price_status !== 'approved') && (
+                        <StatusBadge
+                          status={room.price_status === 'rejected' ? 'rejected' : 'pending'}
+                          label={
+                            room.price_status === 'rejected'
                               ? 'مرفوضة'
-                              : 'بانتظار اعتماد الإدارة'
-                            : 'مغلقة'
-                        }
-                      />
-                    )}
+                              : 'قيد المراجعة — بانتظار اعتماد الإدارة'
+                          }
+                        />
+                      )}
+                    </div>
+                    <h3 className="text-base font-bold text-navy-950">{room.title_ar}</h3>
+                    {room.description_ar && <p className="text-xs text-navy-600">{room.description_ar}</p>}
                   </div>
-                  <h3 className="text-base font-bold text-navy-950">{room.title_ar}</h3>
-                  {room.description_ar && <p className="text-xs text-navy-600">{room.description_ar}</p>}
-                </div>
-                <Button size="sm" variant="primary" onClick={() => { setSelectedRoom(room); setJoined(false) }}>
-                  دخول الغرفة
-                </Button>
-              </Card>
-            )
-          })}
-        </div>
-      )}
+                  <Button size="sm" variant="primary" onClick={() => { setSelectedRoom(room); setJoined(false) }}>
+                    دخول الغرفة
+                  </Button>
+                </Card>
+              )
+            })}
+          </div>
+        )
+      })()}
     </div>
   )
 }

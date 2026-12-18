@@ -1238,6 +1238,10 @@ export interface Database {
           is_active: boolean
           has_certificate: boolean
           certificate_fee_egp: number
+          certificate_title_ar: string
+          certificate_rights_ar: string
+          certificate_template_id: string | null
+          certificate_approved: boolean
           created_at: string
         }
         Insert: {
@@ -1257,6 +1261,10 @@ export interface Database {
           is_active?: boolean
           has_certificate?: boolean
           certificate_fee_egp?: number
+          certificate_title_ar?: string
+          certificate_rights_ar?: string
+          certificate_template_id?: string | null
+          certificate_approved?: boolean
           created_at?: string
         }
         Update: {
@@ -1276,6 +1284,10 @@ export interface Database {
           is_active?: boolean
           has_certificate?: boolean
           certificate_fee_egp?: number
+          certificate_title_ar?: string
+          certificate_rights_ar?: string
+          certificate_template_id?: string | null
+          certificate_approved?: boolean
           created_at?: string
         }
         Relationships: []

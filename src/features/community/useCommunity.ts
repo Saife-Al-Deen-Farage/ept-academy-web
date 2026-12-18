@@ -59,6 +59,7 @@ export function useApplyInstructor() {
 export function useInstructorAppsAdmin() {
   return useQuery({
     queryKey: ['instructor-app', 'admin'],
+    refetchInterval: 10000,
     queryFn: async (): Promise<InstructorApplication[]> => {
       const { data, error } = await supabase
         .from('instructor_applications')
@@ -104,6 +105,7 @@ export function useDecideInstructorApp() {
 export function useLiveRooms() {
   return useQuery({
     queryKey: ['live-rooms'],
+    refetchInterval: 10000,
     queryFn: async (): Promise<LiveRoom[]> => {
       const { data, error } = await supabase
         .from('live_rooms')
@@ -190,6 +192,12 @@ export function useUpdateLiveRoom() {
       isActive?: boolean
       priceStatus?: 'pending' | 'approved' | 'rejected'
       coverFile?: File | null
+      hasCertificate?: boolean
+      certificateFeeEgp?: number
+      certificateTitleAr?: string
+      certificateRightsAr?: string
+      certificateTemplateId?: string | null
+      certificateApproved?: boolean
     }) => {
       const updates: Partial<LiveRoom> = {}
       if (params.titleAr !== undefined) updates.title_ar = params.titleAr.trim()
@@ -197,6 +205,12 @@ export function useUpdateLiveRoom() {
       if (params.meetingUrl !== undefined) updates.meeting_url = params.meetingUrl.trim()
       if (params.isActive !== undefined) updates.is_active = params.isActive
       if (params.priceStatus !== undefined) updates.price_status = params.priceStatus
+      if (params.hasCertificate !== undefined) updates.has_certificate = params.hasCertificate
+      if (params.certificateFeeEgp !== undefined) updates.certificate_fee_egp = Math.max(0, Number(params.certificateFeeEgp) || 0)
+      if (params.certificateTitleAr !== undefined) updates.certificate_title_ar = params.certificateTitleAr.trim()
+      if (params.certificateRightsAr !== undefined) updates.certificate_rights_ar = params.certificateRightsAr.trim()
+      if (params.certificateTemplateId !== undefined) updates.certificate_template_id = params.certificateTemplateId
+      if (params.certificateApproved !== undefined) updates.certificate_approved = params.certificateApproved
       if (params.coverFile) {
         updates.cover_path = await uploadPublicMedia(params.coverFile, 'rooms')
       }
@@ -391,6 +405,7 @@ export function useRoomTicketsAdmin(enabled: boolean) {
   return useQuery({
     queryKey: ['room-tickets', 'admin'],
     enabled,
+    refetchInterval: 10000,
     queryFn: async (): Promise<RoomTicketAdminRow[]> => {
       const { data, error } = await supabase
         .from('room_tickets')
@@ -441,7 +456,12 @@ export function useRequestRoomCertificate() {
       studentId: string
       holderName: string
     }) => {
-      const titleAr = `شهادة حضور: ${params.room.title_ar}`
+      if (!params.room.has_certificate || !params.room.certificate_approved) {
+        throw new Error('شهادة هذه الورشة لم يتم اعتمادها وتصميمها من الإدارة بعد.')
+      }
+      const titleAr = params.room.certificate_title_ar?.trim() || `شهادة حضور: ${params.room.title_ar}`
+      const rightsText =
+        params.room.certificate_rights_ar?.trim() || 'شهادة حضور ومشاركة صادرة من أكاديمية EPT'
       const { data: existing } = await supabase
         .from('certificates')
         .select('id')
@@ -452,6 +472,26 @@ export function useRequestRoomCertificate() {
       if (existing && existing.length > 0) {
         throw new Error('لقد طلبت شهادة هذه الورشة بالفعل — يمكنك متابعتها من قسم شهاداتي.')
       }
+
+      let tmpl: Record<string, unknown> | null = null
+      if (params.room.certificate_template_id) {
+        const { data } = await supabase
+          .from('certificate_templates')
+          .select('*')
+          .eq('id', params.room.certificate_template_id)
+          .maybeSingle()
+        if (data) tmpl = data as Record<string, unknown>
+      }
+      if (!tmpl) {
+        const { data } = await supabase
+          .from('certificate_templates')
+          .select('*')
+          .eq('is_default', true)
+          .limit(1)
+          .maybeSingle()
+        if (data) tmpl = data as Record<string, unknown>
+      }
+
       const fee = Math.max(0, Number(params.room.certificate_fee_egp) || 0)
       const autoIssue = fee <= 0
       const { error } = await supabase.from('certificates').insert({
@@ -464,7 +504,11 @@ export function useRequestRoomCertificate() {
         fee_paid: autoIssue,
         status: autoIssue ? 'issued' : 'pending_fee',
         issued_at: autoIssue ? new Date().toISOString() : null,
-        rights_text: 'شهادة حضور ومشاركة صادرة من أكاديمية EPT',
+        rights_text: rightsText,
+        template_id: (tmpl?.id as string) ?? null,
+        template_bg_color: (tmpl?.bg_color as string) ?? null,
+        template_accent_color: (tmpl?.accent_color as string) ?? null,
+        template_snapshot: tmpl ? (tmpl as never) : null,
       })
       if (error) throw error
     },

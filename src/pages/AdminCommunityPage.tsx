@@ -1,9 +1,12 @@
 import { useState } from 'react'
+import { Award } from 'lucide-react'
 import { StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { Input, Select, Textarea } from '@/components/ui/Input'
 import { Table } from '@/components/ui/Table'
 import { useAuth } from '@/features/auth/useAuth'
+import { useCertificateTemplates } from '@/features/exams/useExams'
 import {
   useDecideInstructorApp,
   useDecideRoomPrice,
@@ -28,10 +31,29 @@ export function AdminCommunityPage() {
   const decideTicket = useDecideRoomTicket()
   const updateRoom = useUpdateLiveRoom()
   const deleteRoom = useDeleteLiveRoom()
+  const { data: certTemplates = [] } = useCertificateTemplates()
 
   const [feeMap, setFeeMap] = useState<Record<string, string>>({})
   const [priceMap, setPriceMap] = useState<Record<string, string>>({})
   const [titleMap, setTitleMap] = useState<Record<string, string>>({})
+
+  const [certModalRoom, setCertModalRoom] = useState<LiveRoom | null>(null)
+  const [certEnabled, setCertEnabled] = useState(false)
+  const [certApproved, setCertApproved] = useState(false)
+  const [certTitle, setCertTitle] = useState('')
+  const [certRights, setCertRights] = useState('')
+  const [certFee, setCertFee] = useState('0')
+  const [certTemplateId, setCertTemplateId] = useState('')
+
+  function openCertModal(room: LiveRoom) {
+    setCertModalRoom(room)
+    setCertEnabled(Boolean(room.has_certificate))
+    setCertApproved(Boolean(room.certificate_approved))
+    setCertTitle(room.certificate_title_ar || `شهادة حضور: ${room.title_ar}`)
+    setCertRights(room.certificate_rights_ar || 'شهادة حضور ومشاركة صادرة من أكاديمية EPT')
+    setCertFee(String(room.certificate_fee_egp ?? 0))
+    setCertTemplateId(room.certificate_template_id || '')
+  }
 
   return (
     <div className="space-y-10">
@@ -197,6 +219,18 @@ export function AdminCommunityPage() {
                     )}
                     <Button
                       size="sm"
+                      variant={r.has_certificate && !r.certificate_approved ? 'gold' : 'outline'}
+                      onClick={() => openCertModal(r)}
+                    >
+                      <Award className="h-3.5 w-3.5" />
+                      {r.has_certificate && !r.certificate_approved
+                        ? 'اعتماد وتصميم الشهادة'
+                        : r.has_certificate
+                          ? 'تعديل الشهادة'
+                          : 'إعداد شهادة'}
+                    </Button>
+                    <Button
+                      size="sm"
                       variant="outline"
                       onClick={() => updateRoom.mutate({ id: r.id, isActive: !r.is_active })}
                     >
@@ -324,6 +358,121 @@ export function AdminCommunityPage() {
           />
         )}
       </section>
+
+      {certModalRoom && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/60 p-4 backdrop-blur-xs"
+          onClick={() => setCertModalRoom(null)}
+        >
+          <div
+            className="w-full max-w-lg space-y-4 rounded-3xl border border-navy-200 bg-white p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Award className="h-5 w-5 text-gold-600" />
+                <h3 className="text-lg font-bold text-navy-950">
+                  تصميم واعتماد شهادة الورشة
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCertModalRoom(null)}
+                className="rounded-xl px-2.5 py-1 text-xs font-bold text-navy-500 hover:bg-navy-100"
+              >
+                إغلاق ✕
+              </button>
+            </div>
+            <p className="text-xs text-navy-600">
+              الغرفة: <strong>{certModalRoom.title_ar}</strong> — ستظهر بيانات الطالب المسجل (الاسم، التاريخ، رقم الشهادة ورمز QR) تلقائياً على التصميم الذي تحدده هنا.
+            </p>
+
+            <div className="space-y-3">
+              <label className="flex items-center gap-2 text-sm font-semibold text-navy-800">
+                <input
+                  type="checkbox"
+                  checked={certEnabled}
+                  onChange={(e) => setCertEnabled(e.target.checked)}
+                />
+                تفعيل إمكانية إصدار شهادة لهذه الغرفة
+              </label>
+
+              {certEnabled && (
+                <>
+                  <Input
+                    label="اسم / عنوان الشهادة الذي سيظهر للطالب"
+                    value={certTitle}
+                    onChange={(e) => setCertTitle(e.target.value)}
+                    placeholder={`شهادة حضور: ${certModalRoom.title_ar}`}
+                  />
+                  <Textarea
+                    label="محتوى / نص الشهادة المعتمد"
+                    rows={3}
+                    value={certRights}
+                    onChange={(e) => setCertRights(e.target.value)}
+                    placeholder="شهادة حضور ومشاركة صادرة من أكاديمية EPT"
+                  />
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Input
+                      label="رسوم الشهادة (ج.م — 0 للمجانية)"
+                      type="number"
+                      min="0"
+                      value={certFee}
+                      onChange={(e) => setCertFee(e.target.value)}
+                      dir="ltr"
+                    />
+                    <Select
+                      label="تصميم / قالب الشهادة"
+                      value={certTemplateId}
+                      onChange={(e) => setCertTemplateId(e.target.value)}
+                      options={[
+                        { value: '', label: 'التصميم الافتراضي للأكاديمية' },
+                        ...certTemplates.map((t) => ({
+                          value: t.id,
+                          label: t.is_default ? `${t.name_ar} (الافتراضي)` : t.name_ar,
+                        })),
+                      ]}
+                    />
+                  </div>
+                  <label className="flex items-center gap-2 rounded-xl border border-gold-300 bg-gold-50/70 p-3 text-sm font-bold text-navy-900">
+                    <input
+                      type="checkbox"
+                      checked={certApproved}
+                      onChange={(e) => setCertApproved(e.target.checked)}
+                    />
+                    اعتماد الشهادة وإتاحتها للطلاب المسجلين داخل الغرفة
+                  </label>
+                </>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="outline" onClick={() => setCertModalRoom(null)}>
+                إلغاء
+              </Button>
+              <Button
+                type="button"
+                variant="gold"
+                loading={updateRoom.isPending}
+                onClick={async () => {
+                  await updateRoom.mutateAsync({
+                    id: certModalRoom.id,
+                    hasCertificate: certEnabled,
+                    certificateApproved: certEnabled ? certApproved : false,
+                    certificateTitleAr: certTitle,
+                    certificateRightsAr: certRights,
+                    certificateFeeEgp: Number(certFee) || 0,
+                    certificateTemplateId: certTemplateId || null,
+                  })
+                  setCertModalRoom(null)
+                }}
+              >
+                حفظ واعتماد إعدادات الشهادة
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
