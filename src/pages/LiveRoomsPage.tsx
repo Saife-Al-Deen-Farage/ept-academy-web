@@ -1,25 +1,29 @@
 import { useState, type FormEvent } from 'react'
-import { Download, Send, Video } from 'lucide-react'
+import { CreditCard, Download, Lock, Send, Video } from 'lucide-react'
 import { Pill, StatusBadge } from '@/components/ui/Badge'
-import { Button } from '@/components/ui/Button'
+import { Button, ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { CollapsibleSection } from '@/components/ui/CollapsibleSection'
 import { EmptyState } from '@/components/ui/EmptyState'
-import { Checkbox, FileInput, Input, Textarea } from '@/components/ui/Input'
+import { Checkbox, FileInput, Input, Select, Textarea } from '@/components/ui/Input'
 import { useAuth } from '@/features/auth/useAuth'
 import {
   useCreateLiveRoom,
   useJoinRoom,
   useLiveRooms,
+  useMyRoomTickets,
   useRoomAttendance,
   useRoomMessages,
   useSendRoomMessage,
+  useSubmitRoomTicket,
   useUpdateLiveRoom,
 } from '@/features/community/useCommunity'
+import { useBankSettings } from '@/features/settings/useSettings'
 import { downloadCsv } from '@/lib/csv'
+import { paymentMethodLabels } from '@/lib/labels'
 import { publicMediaUrl } from '@/lib/storage'
-import { formatDateTimeAr, formatEgp, fromDateTimeLocal, safeUrl } from '@/lib/utils'
-import type { LiveRoom } from '@/types/db'
+import { extractInstaPayUrl, formatDateTimeAr, formatEgp, fromDateTimeLocal, safeUrl } from '@/lib/utils'
+import type { LiveRoom, PaymentMethod } from '@/types/db'
 
 export function LiveRoomsPage() {
   const { user, profile, isAdmin, isStaff } = useAuth()
@@ -28,6 +32,14 @@ export function LiveRoomsPage() {
   const joinRoom = useJoinRoom()
   const sendMessage = useSendRoomMessage()
   const updateRoom = useUpdateLiveRoom()
+  const { data: myTickets = [] } = useMyRoomTickets(user?.id)
+  const submitTicket = useSubmitRoomTicket()
+  const { data: bank } = useBankSettings()
+
+  const [payMethod, setPayMethod] = useState<PaymentMethod>('vodafone_cash')
+  const [paySender, setPaySender] = useState('')
+  const [payFile, setPayFile] = useState<File | null>(null)
+  const [payDone, setPayDone] = useState(false)
 
   const [selectedRoom, setSelectedRoom] = useState<LiveRoom | null>(null)
   const { data: attendance = [] } = useRoomAttendance(selectedRoom?.id)
@@ -100,6 +112,32 @@ export function LiveRoomsPage() {
 
   const canManageSelected =
     selectedRoom && (isAdmin || (user && selectedRoom.instructor_id === user.id))
+
+  const selectedTicket = selectedRoom
+    ? myTickets.find((t) => t.room_id === selectedRoom.id && t.status !== 'rejected') ?? null
+    : null
+  const isPaidRoomLocked =
+    Boolean(selectedRoom?.is_paid) &&
+    Number(selectedRoom?.approved_price_egp || selectedRoom?.requested_price_egp || 0) > 0 &&
+    !canManageSelected &&
+    selectedTicket?.status !== 'approved'
+
+  async function handleBuyRoomTicket(e: FormEvent) {
+    e.preventDefault()
+    if (!selectedRoom || !user || !payFile) return
+    const price = Number(selectedRoom.approved_price_egp || selectedRoom.requested_price_egp || 0)
+    await submitTicket.mutateAsync({
+      roomId: selectedRoom.id,
+      studentId: user.id,
+      amountEgp: price,
+      method: payMethod,
+      senderNumber: paySender,
+      receiptFile: payFile,
+    })
+    setPayFile(null)
+    setPaySender('')
+    setPayDone(true)
+  }
 
   return (
     <div className="space-y-8">
@@ -215,7 +253,81 @@ export function LiveRoomsPage() {
             </div>
           )}
 
-          {!joined && !canManageSelected ? (
+          {isPaidRoomLocked ? (
+            <div className="space-y-4 rounded-2xl border-2 border-gold-300 bg-gold-50/50 p-5">
+              <div className="flex items-center gap-2 text-navy-950 font-bold">
+                <Lock className="h-5 w-5 text-gold-600" />
+                <span>
+                  هذه محاضرة مدفوعة — قيمة التذكرة:{' '}
+                  {formatEgp(selectedRoom.approved_price_egp || selectedRoom.requested_price_egp)}
+                </span>
+              </div>
+              {!user ? (
+                <div className="space-y-2 text-xs text-navy-700">
+                  <p>يرجى تسجيل الدخول أولاً لسداد قيمة التذكرة والدخول للغرفة.</p>
+                  <ButtonLink to="/signin" size="sm" variant="gold">تسجيل الدخول</ButtonLink>
+                </div>
+              ) : selectedTicket?.status === 'pending' || payDone ? (
+                <p className="rounded-xl bg-amber-50 p-3 text-xs font-bold text-amber-900">
+                  تم إرسال إيصال السداد! طلبك قيد مراجعة إدارة الأكاديمية وسيفتح لك رابط الغرفة فور الاعتماد.
+                </p>
+              ) : (
+                <form onSubmit={handleBuyRoomTicket} className="space-y-3">
+                  <div className="space-y-1 rounded-xl bg-white p-3 text-xs text-navy-800">
+                    <p className="font-bold text-navy-900">بيانات التحويل عبر منصة الأكاديمية:</p>
+                    {bank?.vodafone_cash && (
+                      <p>فودافون كاش: <strong dir="ltr">{bank.vodafone_cash}</strong></p>
+                    )}
+                    {bank?.instapay && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span>إنستاباي:</span>
+                        {extractInstaPayUrl(bank.instapay) ? (
+                          <a
+                            href={extractInstaPayUrl(bank.instapay)!}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#6D28D9] px-2.5 py-1 text-[11px] font-bold text-white hover:opacity-90"
+                          >
+                            الدفع عبر تطبيق InstaPay ↗
+                          </a>
+                        ) : (
+                          <strong dir="ltr">{bank.instapay}</strong>
+                        )}
+                      </div>
+                    )}
+                    {bank?.bank_name && (
+                      <p>البنك: {bank.bank_name} — {bank.account_number}</p>
+                    )}
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Select
+                      label="طريقة الدفع"
+                      value={payMethod}
+                      onChange={(e) => setPayMethod(e.target.value as PaymentMethod)}
+                      options={Object.entries(paymentMethodLabels).map(([value, label]) => ({ value, label }))}
+                    />
+                    <Input
+                      label="الرقم المحول منه"
+                      value={paySender}
+                      onChange={(e) => setPaySender(e.target.value)}
+                      dir="ltr"
+                    />
+                  </div>
+                  <FileInput
+                    label="صورة إيصال التحويل *"
+                    required
+                    accept="image/*,application/pdf"
+                    file={payFile}
+                    onChange={setPayFile}
+                  />
+                  <Button type="submit" variant="gold" loading={submitTicket.isPending}>
+                    <CreditCard className="h-4 w-4" />
+                    إرسال إيصال التذكرة للاعتماد
+                  </Button>
+                </form>
+              )}
+            </div>
+          ) : !joined && !canManageSelected ? (
             <form onSubmit={handleJoin} className="grid gap-3 rounded-xl bg-navy-50/70 p-4 sm:grid-cols-3 items-end">
               <Input label="الاسم الكامل" required value={attendeeName} onChange={(e) => setAttendeeName(e.target.value)} />
               <Input label="رقم الهاتف" required value={attendeePhone} onChange={(e) => setAttendeePhone(e.target.value)} dir="ltr" />

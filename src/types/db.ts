@@ -1436,6 +1436,57 @@ export interface Database {
         }
         Relationships: []
       }
+      room_tickets: {
+        Row: {
+          id: string
+          room_id: string
+          student_id: string
+          amount_egp: number
+          academy_fee_egp: number
+          instructor_net_egp: number
+          method: PaymentMethod
+          sender_number: string
+          receipt_path: string
+          status: PaymentStatus
+          decided_by: string | null
+          decided_at: string | null
+          decision_reason: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          room_id: string
+          student_id: string
+          amount_egp: number
+          academy_fee_egp?: number
+          instructor_net_egp?: number
+          method: PaymentMethod
+          sender_number?: string
+          receipt_path: string
+          status?: PaymentStatus
+          decided_by?: string | null
+          decided_at?: string | null
+          decision_reason?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          room_id?: string
+          student_id?: string
+          amount_egp?: number
+          academy_fee_egp?: number
+          instructor_net_egp?: number
+          method?: PaymentMethod
+          sender_number?: string
+          receipt_path?: string
+          status?: PaymentStatus
+          decided_by?: string | null
+          decided_at?: string | null
+          decision_reason?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
       support_messages: {
         Row: {
           id: string
@@ -1601,6 +1652,7 @@ export type ExamQuestion = TableRow<'exam_questions'>
 export type ExamAttempt = TableRow<'exam_attempts'>
 export type Certificate = TableRow<'certificates'>
 export type CertificateTemplate = TableRow<'certificate_templates'>
+export type RoomTicket = TableRow<'room_tickets'>
 export type SupportMessage = TableRow<'support_messages'>
 export interface AdminSupportInboxRow {
   id: string

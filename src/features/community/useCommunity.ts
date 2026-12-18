@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
-import { uploadPublicMedia } from '@/lib/storage'
+import { uploadPublicMedia, uploadReceipt } from '@/lib/storage'
 import type {
   InstructorApplication,
   LeaderboardEntry,
   LiveRoom,
+  PaymentMethod,
   RoomMessage,
   RoomRegistration,
+  RoomTicket,
   WheelPrize,
 } from '@/types/db'
 
@@ -327,5 +329,102 @@ export function useAwardPointsAdmin() {
       queryClient.invalidateQueries({ queryKey: ['leaderboard'] })
       queryClient.invalidateQueries({ queryKey: ['profiles'] })
     },
+  })
+}
+
+// ---------- Paid Room Tickets & Commission Settlement ----------
+
+export function useMyRoomTickets(studentId: string | undefined) {
+  return useQuery({
+    queryKey: ['room-tickets', 'mine', studentId],
+    enabled: Boolean(studentId),
+    queryFn: async (): Promise<RoomTicket[]> => {
+      if (!studentId) return []
+      const { data, error } = await supabase
+        .from('room_tickets')
+        .select('*')
+        .eq('student_id', studentId)
+        .order('created_at', { ascending: false })
+      if (error) throw error
+      return data
+    },
+  })
+}
+
+export function useSubmitRoomTicket() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (params: {
+      roomId: string
+      studentId: string
+      amountEgp: number
+      method: PaymentMethod
+      senderNumber: string
+      receiptFile: File
+    }) => {
+      const receiptPath = await uploadReceipt(params.receiptFile, params.studentId)
+      const { error } = await supabase.from('room_tickets').insert({
+        room_id: params.roomId,
+        student_id: params.studentId,
+        amount_egp: params.amountEgp,
+        method: params.method,
+        sender_number: params.senderNumber.trim(),
+        receipt_path: receiptPath,
+        status: 'pending',
+      })
+      if (error) throw error
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['room-tickets'] }),
+  })
+}
+
+export type RoomTicketAdminRow = RoomTicket & {
+  profiles: { full_name: string; phone: string } | null
+  live_rooms: { title_ar: string; instructor_id: string; academy_fee_percent: number } | null
+}
+
+export function useRoomTicketsAdmin(enabled: boolean) {
+  return useQuery({
+    queryKey: ['room-tickets', 'admin'],
+    enabled,
+    queryFn: async (): Promise<RoomTicketAdminRow[]> => {
+      const { data, error } = await supabase
+        .from('room_tickets')
+        .select('*, profiles(full_name, phone), live_rooms(title_ar, instructor_id, academy_fee_percent)')
+        .order('created_at', { ascending: false })
+      if (error) throw error
+      return (data ?? []) as unknown as RoomTicketAdminRow[]
+    },
+  })
+}
+
+export function useDecideRoomTicket() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (params: {
+      id: string
+      status: 'approved' | 'rejected'
+      amountEgp: number
+      academyFeePercent: number
+      decidedBy: string
+      reason?: string
+    }) => {
+      const pct = Math.min(100, Math.max(0, Number(params.academyFeePercent) || 0))
+      const academyFee = params.status === 'approved' ? Math.round(params.amountEgp * (pct / 100) * 100) / 100 : 0
+      const instructorNet = params.status === 'approved' ? Math.max(0, Math.round((params.amountEgp - academyFee) * 100) / 100) : 0
+      const { error } = await supabase
+        .from('room_tickets')
+        .update({
+          status: params.status,
+          academy_fee_egp: academyFee,
+          instructor_net_egp: instructorNet,
+          decided_by: params.decidedBy,
+          decided_at: new Date().toISOString(),
+          decision_reason: params.reason ?? null,
+        })
+        .eq('id', params.id)
+      if (error) throw error
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['room-tickets'] }),
   })
 }

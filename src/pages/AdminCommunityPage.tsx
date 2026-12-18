@@ -3,23 +3,29 @@ import { StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Table } from '@/components/ui/Table'
+import { useAuth } from '@/features/auth/useAuth'
 import {
   useDecideInstructorApp,
   useDecideRoomPrice,
+  useDecideRoomTicket,
   useDeleteLiveRoom,
   useInstructorAppsAdmin,
   useLiveRooms,
+  useRoomTicketsAdmin,
   useUpdateLiveRoom,
 } from '@/features/community/useCommunity'
-import { publicMediaUrl } from '@/lib/storage'
+import { openReceipt, publicMediaUrl } from '@/lib/storage'
 import { formatEgp } from '@/lib/utils'
 import type { InstructorApplication, LiveRoom } from '@/types/db'
 
 export function AdminCommunityPage() {
+  const { user } = useAuth()
   const { data: apps = [] } = useInstructorAppsAdmin()
   const { data: rooms = [] } = useLiveRooms()
+  const { data: tickets = [] } = useRoomTicketsAdmin(true)
   const decideApp = useDecideInstructorApp()
   const decideRoom = useDecideRoomPrice()
+  const decideTicket = useDecideRoomTicket()
   const updateRoom = useUpdateLiveRoom()
   const deleteRoom = useDeleteLiveRoom()
 
@@ -209,6 +215,110 @@ export function AdminCommunityPage() {
                     </Button>
                   </div>
                 ),
+              },
+            ]}
+          />
+        )}
+      </section>
+
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-xl font-bold text-navy-900">تذاكر ومدفوعات الغرف + تسوية أرباح المنصة والمدربين</h2>
+            <p className="text-xs text-navy-500">
+              كل مدفوعات الغرف بتمر عبر حسابات الأكاديمية، والنظام بيحسب تلقائياً عمولتك (%) وصافي مستحق المدرب.
+            </p>
+          </div>
+          {(() => {
+            const approvedTickets = tickets.filter((t) => t.status === 'approved')
+            const totalSales = approvedTickets.reduce((s, t) => s + Number(t.amount_egp || 0), 0)
+            const totalAcademyProfit = approvedTickets.reduce((s, t) => s + Number(t.academy_fee_egp || 0), 0)
+            const totalInstructorNet = approvedTickets.reduce((s, t) => s + Number(t.instructor_net_egp || 0), 0)
+            return (
+              <div className="flex flex-wrap gap-2 text-xs">
+                <span className="rounded-xl bg-navy-100 px-3 py-1.5 font-bold text-navy-900">
+                  إجمالي التذاكر: {formatEgp(totalSales)}
+                </span>
+                <span className="rounded-xl bg-emerald-100 px-3 py-1.5 font-bold text-emerald-900">
+                  ربح الأكاديمية: {formatEgp(totalAcademyProfit)}
+                </span>
+                <span className="rounded-xl bg-gold-100 px-3 py-1.5 font-bold text-navy-950">
+                  مستحقات المدربين: {formatEgp(totalInstructorNet)}
+                </span>
+              </div>
+            )
+          })()}
+        </div>
+
+        {tickets.length === 0 ? (
+          <EmptyState title="لا توجد تذاكر غرف مدفوعة بعد" />
+        ) : (
+          <Table
+            data={tickets}
+            getRowKey={(t) => t.id}
+            columns={[
+              { key: 'student', header: 'الطالب', render: (t) => t.profiles?.full_name || 'طالب' },
+              { key: 'room', header: 'الغرفة', render: (t) => t.live_rooms?.title_ar || '—' },
+              { key: 'amount', header: 'المبلغ', render: (t) => formatEgp(t.amount_egp) },
+              {
+                key: 'split',
+                header: 'عمولة الأكاديمية / صافي المدرب',
+                render: (t) =>
+                  t.status === 'approved'
+                    ? `${formatEgp(t.academy_fee_egp)} (${t.live_rooms?.academy_fee_percent ?? 0}%) / ${formatEgp(t.instructor_net_egp)}`
+                    : `نسبة الغرفة: ${t.live_rooms?.academy_fee_percent ?? 0}%`,
+              },
+              {
+                key: 'receipt',
+                header: 'الإيصال',
+                render: (t) => (
+                  <Button size="sm" variant="outline" onClick={() => openReceipt(t.receipt_path)}>
+                    عرض
+                  </Button>
+                ),
+              },
+              { key: 'status', header: 'الحالة', render: (t) => <StatusBadge status={t.status} /> },
+              {
+                key: 'action',
+                header: 'القرار',
+                render: (t) =>
+                  t.status === 'pending' && user ? (
+                    <div className="flex gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="gold"
+                        onClick={() =>
+                          decideTicket.mutate({
+                            id: t.id,
+                            status: 'approved',
+                            amountEgp: Number(t.amount_egp),
+                            academyFeePercent: Number(t.live_rooms?.academy_fee_percent ?? 20),
+                            decidedBy: user.id,
+                          })
+                        }
+                      >
+                        اعتماد
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        onClick={() =>
+                          decideTicket.mutate({
+                            id: t.id,
+                            status: 'rejected',
+                            amountEgp: Number(t.amount_egp),
+                            academyFeePercent: 0,
+                            decidedBy: user.id,
+                            reason: 'تعذر التحقق من الإيصال',
+                          })
+                        }
+                      >
+                        رفض
+                      </Button>
+                    </div>
+                  ) : (
+                    '—'
+                  ),
               },
             ]}
           />
