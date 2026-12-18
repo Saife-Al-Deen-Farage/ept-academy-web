@@ -6,6 +6,7 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { Checkbox, FileInput, Input, Select, Textarea } from '@/components/ui/Input'
 import { Table } from '@/components/ui/Table'
 import { useAuth } from '@/features/auth/useAuth'
+import { useDecideVipSub, useDeleteVipPlan, useSaveVipPlan, useVipPlans, useVipSubsAdmin } from '@/features/vip/useVip'
 import {
   useAllScholarshipPrograms,
   useDecideScholarshipEnrollment,
@@ -16,7 +17,7 @@ import {
   type ScholarshipEnrollmentWithDetails,
 } from '@/features/scholarship/useScholarship'
 import { scholarshipStatusLabels } from '@/lib/labels'
-import { publicMediaUrl, uploadPublicMedia } from '@/lib/storage'
+import { openReceipt, publicMediaUrl, uploadPublicMedia } from '@/lib/storage'
 import { formatDateAr, formatEgp, getErrorMessage, linesToList } from '@/lib/utils'
 import type { ScholarshipItemKind } from '@/types/db'
 
@@ -28,6 +29,16 @@ export function AdminScholarshipPage() {
   const saveItem = useSaveScholarshipItem()
   const deleteItem = useDeleteScholarshipItem()
   const decideEnrollment = useDecideScholarshipEnrollment()
+  const { data: vipPlans = [] } = useVipPlans(true)
+  const { data: vipSubs = [] } = useVipSubsAdmin(true)
+  const saveVipPlan = useSaveVipPlan()
+  const deleteVipPlan = useDeleteVipPlan()
+  const decideVipSub = useDecideVipSub()
+  const [vipTitle, setVipTitle] = useState('')
+  const [vipDesc, setVipDesc] = useState('')
+  const [vipPrice, setVipPrice] = useState('250')
+  const [vipDays, setVipDays] = useState('30')
+  const [vipCertDisc, setVipCertDisc] = useState('25')
 
   const program = programs[0]
 
@@ -340,6 +351,106 @@ export function AdminScholarshipPage() {
             ]}
           />
         )}
+      </section>
+
+      {/* Monthly VIP Subscription Plans Management */}
+      <section className="space-y-4">
+        <h2 className="text-xl font-bold text-navy-900">باقات الاشتراك الشهري VIP ومشتركيها</h2>
+        <Card className="space-y-4">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault()
+              if (!vipTitle.trim()) return
+              await saveVipPlan.mutateAsync({
+                titleAr: vipTitle,
+                descriptionAr: vipDesc,
+                priceEgp: Number(vipPrice) || 0,
+                durationDays: Number(vipDays) || 30,
+                certDiscountPercent: Number(vipCertDisc) || 0,
+                isActive: true,
+              })
+              setVipTitle('')
+              setVipDesc('')
+            }}
+            className="grid gap-3 rounded-xl bg-navy-50/50 p-4 sm:grid-cols-4 items-end"
+          >
+            <Input label="اسم الباقة *" required placeholder="باقة VIP الشهرية" value={vipTitle} onChange={(e) => setVipTitle(e.target.value)} />
+            <Input label="السعر (ج.م)" type="number" min="0" value={vipPrice} onChange={(e) => setVipPrice(e.target.value)} dir="ltr" />
+            <Input label="المدة (أيام)" type="number" min="1" value={vipDays} onChange={(e) => setVipDays(e.target.value)} dir="ltr" />
+            <Input label="خصم الشهادات (%)" type="number" min="0" max="100" value={vipCertDisc} onChange={(e) => setVipCertDisc(e.target.value)} dir="ltr" />
+            <div className="sm:col-span-3">
+              <Input label="مميزات الباقة" placeholder="دخول المحاضرات المباشرة + خصم الشهادات..." value={vipDesc} onChange={(e) => setVipDesc(e.target.value)} />
+            </div>
+            <Button type="submit" variant="gold" loading={saveVipPlan.isPending}>إضافة باقة VIP</Button>
+          </form>
+
+          {vipPlans.length > 0 && (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {vipPlans.map((p) => (
+                <div key={p.id} className="flex items-center justify-between rounded-xl border border-navy-100 p-3 text-xs">
+                  <div>
+                    <p className="font-bold text-navy-950">{p.title_ar} — {formatEgp(p.price_egp)}</p>
+                    <p className="text-navy-500">{p.duration_days} يوم • خصم شهادات {p.cert_discount_percent}%</p>
+                  </div>
+                  <Button size="sm" variant="danger" onClick={() => deleteVipPlan.mutate(p.id)}>حذف</Button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {vipSubs.length > 0 && (
+            <Table
+              data={vipSubs}
+              getRowKey={(s) => s.id}
+              columns={[
+                { key: 'student', header: 'الطالب', render: (s) => s.profiles?.full_name || 'طالب' },
+                { key: 'plan', header: 'الباقة', render: (s) => s.vip_plans?.title_ar || 'VIP' },
+                { key: 'amt', header: 'المبلغ', render: (s) => formatEgp(s.amount_egp) },
+                { key: 'receipt', header: 'الإيصال', render: (s) => <Button size="sm" variant="outline" onClick={() => openReceipt(s.receipt_path)}>عرض</Button> },
+                { key: 'status', header: 'الحالة', render: (s) => <StatusBadge status={s.status} /> },
+                {
+                  key: 'action',
+                  header: 'القرار',
+                  render: (s) =>
+                    s.status === 'pending' && user ? (
+                      <div className="flex gap-1.5">
+                        <Button
+                          size="sm"
+                          variant="gold"
+                          onClick={() =>
+                            decideVipSub.mutate({
+                              id: s.id,
+                              status: 'approved',
+                              durationDays: s.vip_plans?.duration_days ?? 30,
+                              decidedBy: user.id,
+                            })
+                          }
+                        >
+                          تفعيل
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          onClick={() =>
+                            decideVipSub.mutate({
+                              id: s.id,
+                              status: 'rejected',
+                              durationDays: 0,
+                              decidedBy: user.id,
+                            })
+                          }
+                        >
+                          رفض
+                        </Button>
+                      </div>
+                    ) : (
+                      '—'
+                    ),
+                },
+              ]}
+            />
+          )}
+        </Card>
       </section>
     </div>
   )

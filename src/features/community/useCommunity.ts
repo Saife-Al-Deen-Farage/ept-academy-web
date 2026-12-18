@@ -127,6 +127,8 @@ export function useCreateLiveRoom() {
       scheduledAt: string | null
       isPaid: boolean
       requestedPriceEgp: number
+      hasCertificate?: boolean
+      certificateFeeEgp?: number
       coverFile: File | null
       isAdmin: boolean
     }) => {
@@ -143,6 +145,8 @@ export function useCreateLiveRoom() {
         approved_price_egp: params.isPaid && params.isAdmin ? params.requestedPriceEgp : 0,
         price_status: params.isAdmin ? 'approved' : 'pending',
         is_active: params.isAdmin,
+        has_certificate: Boolean(params.hasCertificate),
+        certificate_fee_egp: params.hasCertificate ? Math.max(0, Number(params.certificateFeeEgp) || 0) : 0,
         cover_path: coverPath,
       })
       if (error) throw error
@@ -426,5 +430,44 @@ export function useDecideRoomTicket() {
       if (error) throw error
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['room-tickets'] }),
+  })
+}
+
+export function useRequestRoomCertificate() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (params: {
+      room: LiveRoom
+      studentId: string
+      holderName: string
+    }) => {
+      const titleAr = `شهادة حضور: ${params.room.title_ar}`
+      const { data: existing } = await supabase
+        .from('certificates')
+        .select('id')
+        .eq('student_id', params.studentId)
+        .eq('title_ar', titleAr)
+        .neq('status', 'rejected')
+        .limit(1)
+      if (existing && existing.length > 0) {
+        throw new Error('لقد طلبت شهادة هذه الورشة بالفعل — يمكنك متابعتها من قسم شهاداتي.')
+      }
+      const fee = Math.max(0, Number(params.room.certificate_fee_egp) || 0)
+      const autoIssue = fee <= 0
+      const { error } = await supabase.from('certificates').insert({
+        student_id: params.studentId,
+        exam_id: null,
+        title_ar: titleAr,
+        holder_name: params.holderName.trim(),
+        provider_name: 'أكاديمية EPT',
+        fee_egp: fee,
+        fee_paid: autoIssue,
+        status: autoIssue ? 'issued' : 'pending_fee',
+        issued_at: autoIssue ? new Date().toISOString() : null,
+        rights_text: 'شهادة حضور ومشاركة صادرة من أكاديمية EPT',
+      })
+      if (error) throw error
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['certificates'] }),
   })
 }

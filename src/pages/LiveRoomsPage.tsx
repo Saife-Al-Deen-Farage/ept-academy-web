@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { CreditCard, Download, Lock, Send, Video } from 'lucide-react'
+import { Award, CreditCard, Download, Lock, Send, Video } from 'lucide-react'
 import { Pill, StatusBadge } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -12,6 +12,7 @@ import {
   useJoinRoom,
   useLiveRooms,
   useMyRoomTickets,
+  useRequestRoomCertificate,
   useRoomAttendance,
   useRoomMessages,
   useSendRoomMessage,
@@ -32,6 +33,8 @@ export function LiveRoomsPage() {
   const joinRoom = useJoinRoom()
   const sendMessage = useSendRoomMessage()
   const updateRoom = useUpdateLiveRoom()
+  const requestRoomCert = useRequestRoomCertificate()
+  const [certMsg, setCertMsg] = useState('')
   const { data: myTickets = [] } = useMyRoomTickets(user?.id)
   const submitTicket = useSubmitRoomTicket()
   const { data: bank } = useBankSettings()
@@ -58,6 +61,8 @@ export function LiveRoomsPage() {
   const [scheduledAt, setScheduledAt] = useState('')
   const [isPaid, setIsPaid] = useState(false)
   const [requestedPrice, setRequestedPrice] = useState('0')
+  const [hasCertificate, setHasCertificate] = useState(false)
+  const [certFee, setCertFee] = useState('0')
   const [coverFile, setCoverFile] = useState<File | null>(null)
 
   async function handleCreateRoom(e: FormEvent) {
@@ -72,6 +77,8 @@ export function LiveRoomsPage() {
       scheduledAt: fromDateTimeLocal(scheduledAt),
       isPaid,
       requestedPriceEgp: Number(requestedPrice) || 0,
+      hasCertificate,
+      certificateFeeEgp: Number(certFee) || 0,
       coverFile,
       isAdmin,
     })
@@ -79,6 +86,8 @@ export function LiveRoomsPage() {
     setDescAr('')
     setMeetingUrl('')
     setScheduledAt('')
+    setHasCertificate(false)
+    setCertFee('0')
     setCoverFile(null)
   }
 
@@ -170,6 +179,20 @@ export function LiveRoomsPage() {
             <Textarea label="تفاصيل المحاضرة" rows={2} value={descAr} onChange={(e) => setDescAr(e.target.value)} />
             <FileInput label="صورة الغرفة (اختياري — لائقة)" file={coverFile} onChange={setCoverFile} />
             <Checkbox label="محاضرة مدفوعة (تخضع لموافقة الأدمن وتحديد رسوم الخدمة)" checked={isPaid} onChange={(e) => setIsPaid(e.target.checked)} />
+            <div className="flex flex-wrap items-center gap-3">
+              <Checkbox label="إصدار شهادة حضور للورشة" checked={hasCertificate} onChange={(e) => setHasCertificate(e.target.checked)} />
+              {hasCertificate && (
+                <Input
+                  label="رسوم الشهادة (ج.م — 0 للمجانية)"
+                  type="number"
+                  min="0"
+                  className="w-48"
+                  value={certFee}
+                  onChange={(e) => setCertFee(e.target.value)}
+                  dir="ltr"
+                />
+              )}
+            </div>
             <Button type="submit" variant="gold" loading={createRoom.isPending}>إنشاء الغرفة</Button>
           </form>
         </CollapsibleSection>
@@ -336,16 +359,47 @@ export function LiveRoomsPage() {
           ) : (
             <div className="space-y-4">
               {safeUrl(selectedRoom.meeting_url) && (
-                <a
-                  href={safeUrl(selectedRoom.meeting_url)!}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-500"
-                >
-                  <Video className="h-4 w-4" />
-                  فتح رابط البث المباشر (Meet / Teams)
-                </a>
+                <div className="flex flex-wrap items-center gap-3">
+                  <a
+                    href={safeUrl(selectedRoom.meeting_url)!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-500"
+                  >
+                    <Video className="h-4 w-4" />
+                    فتح رابط البث المباشر (Meet / Teams)
+                  </a>
+                  {selectedRoom.has_certificate && user && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="gold"
+                      loading={requestRoomCert.isPending}
+                      onClick={async () => {
+                        setCertMsg('')
+                        try {
+                          await requestRoomCert.mutateAsync({
+                            room: selectedRoom,
+                            studentId: user.id,
+                            holderName: profile?.full_name || user.email || 'طالب',
+                          })
+                          setCertMsg(
+                            selectedRoom.certificate_fee_egp > 0
+                              ? 'تم تسجيل طلب الشهادة! يمكنك سداد رسومها من حسابك (شهاداتي).'
+                              : 'تم إصدار شهادة الحضور المجانية! يمكنك تحميلها الآن من قسم شهاداتي.',
+                          )
+                        } catch (err) {
+                          setCertMsg(err instanceof Error ? err.message : 'تعذر طلب الشهادة')
+                        }
+                      }}
+                    >
+                      <Award className="h-4 w-4" />
+                      طلب شهادة حضور ({selectedRoom.certificate_fee_egp > 0 ? formatEgp(selectedRoom.certificate_fee_egp) : 'مجانية'})
+                    </Button>
+                  )}
+                </div>
               )}
+              {certMsg && <p className="rounded-xl bg-emerald-50 p-2.5 text-xs font-bold text-emerald-800">{certMsg}</p>}
 
               <div className="space-y-2 rounded-xl border border-navy-100 bg-navy-50/30 p-4">
                 <p className="text-xs font-bold text-navy-700">شات الغرفة:</p>

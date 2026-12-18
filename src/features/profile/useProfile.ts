@@ -82,6 +82,23 @@ export function useChangeRole() {
   })
 }
 
+export function useUpdateUserPermissions() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (params: { id: string; permissions: Record<string, Record<string, boolean>> }) => {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ permissions: params.permissions })
+        .eq('id', params.id)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['profiles'] })
+      queryClient.invalidateQueries({ queryKey: ['profile'] })
+    },
+  })
+}
+
 export function useAdminUserActivity(userId: string | undefined) {
   return useQuery({
     queryKey: ['admin-user-activity', userId],

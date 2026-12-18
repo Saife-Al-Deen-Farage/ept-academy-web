@@ -90,6 +90,7 @@ export interface Database {
           referral_code: string | null
           referred_by: string | null
           points: number
+          permissions: Record<string, Record<string, boolean>>
         }
         Insert: {
           id: string
@@ -107,6 +108,7 @@ export interface Database {
           referral_code?: string | null
           referred_by?: string | null
           points?: number
+          permissions?: Record<string, Record<string, boolean>>
         }
         Update: {
           id?: string
@@ -124,6 +126,7 @@ export interface Database {
           referral_code?: string | null
           referred_by?: string | null
           points?: number
+          permissions?: Record<string, Record<string, boolean>>
         }
         Relationships: []
       }
@@ -1233,6 +1236,8 @@ export interface Database {
           academy_fee_percent: number
           price_status: RoomPriceStatus
           is_active: boolean
+          has_certificate: boolean
+          certificate_fee_egp: number
           created_at: string
         }
         Insert: {
@@ -1250,6 +1255,8 @@ export interface Database {
           academy_fee_percent?: number
           price_status?: RoomPriceStatus
           is_active?: boolean
+          has_certificate?: boolean
+          certificate_fee_egp?: number
           created_at?: string
         }
         Update: {
@@ -1267,6 +1274,8 @@ export interface Database {
           academy_fee_percent?: number
           price_status?: RoomPriceStatus
           is_active?: boolean
+          has_certificate?: boolean
+          certificate_fee_egp?: number
           created_at?: string
         }
         Relationships: []
@@ -1487,6 +1496,87 @@ export interface Database {
         }
         Relationships: []
       }
+      vip_plans: {
+        Row: {
+          id: string
+          title_ar: string
+          description_ar: string
+          price_egp: number
+          duration_days: number
+          cert_discount_percent: number
+          is_active: boolean
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          title_ar: string
+          description_ar?: string
+          price_egp: number
+          duration_days?: number
+          cert_discount_percent?: number
+          is_active?: boolean
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          title_ar?: string
+          description_ar?: string
+          price_egp?: number
+          duration_days?: number
+          cert_discount_percent?: number
+          is_active?: boolean
+          created_at?: string
+        }
+        Relationships: []
+      }
+      vip_subscriptions: {
+        Row: {
+          id: string
+          plan_id: string
+          student_id: string
+          amount_egp: number
+          method: PaymentMethod
+          sender_number: string
+          receipt_path: string
+          status: PaymentStatus
+          starts_at: string | null
+          ends_at: string | null
+          decided_by: string | null
+          decided_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          plan_id: string
+          student_id: string
+          amount_egp: number
+          method: PaymentMethod
+          sender_number?: string
+          receipt_path: string
+          status?: PaymentStatus
+          starts_at?: string | null
+          ends_at?: string | null
+          decided_by?: string | null
+          decided_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          plan_id?: string
+          student_id?: string
+          amount_egp?: number
+          method?: PaymentMethod
+          sender_number?: string
+          receipt_path?: string
+          status?: PaymentStatus
+          starts_at?: string | null
+          ends_at?: string | null
+          decided_by?: string | null
+          decided_at?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
       support_messages: {
         Row: {
           id: string
@@ -1653,6 +1743,8 @@ export type ExamAttempt = TableRow<'exam_attempts'>
 export type Certificate = TableRow<'certificates'>
 export type CertificateTemplate = TableRow<'certificate_templates'>
 export type RoomTicket = TableRow<'room_tickets'>
+export type VipPlan = TableRow<'vip_plans'>
+export type VipSubscription = TableRow<'vip_subscriptions'>
 export type SupportMessage = TableRow<'support_messages'>
 export interface AdminSupportInboxRow {
   id: string

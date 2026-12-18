@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Award, BookOpen, Building2, Eye, Landmark, MessageSquare, Palette, Search, Send, Settings, Users, X } from 'lucide-react'
+import { Award, BookOpen, Building2, Check, Eye, Landmark, MessageSquare, Palette, Search, Send, Settings, ShieldCheck, Users, X } from 'lucide-react'
 import { StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { CollapsibleSection } from '@/components/ui/CollapsibleSection'
 import { Input, Select } from '@/components/ui/Input'
 import { Table } from '@/components/ui/Table'
+import { PERMISSION_PRESETS, PERMISSION_SECTIONS, type UserPermissionsMap } from '@/features/auth/permissions'
 import { useAuth } from '@/features/auth/useAuth'
-import { useAdminUserActivity, useAllProfiles, useChangeRole, useRemoveAvatar } from '@/features/profile/useProfile'
+import { useAdminUserActivity, useAllProfiles, useChangeRole, useRemoveAvatar, useUpdateUserPermissions } from '@/features/profile/useProfile'
 import { useSendAdminSupportReply } from '@/features/support/useSupportMessages'
 import {
   defaultThemeSettings,
@@ -33,11 +34,22 @@ export function AdminSettingsPage() {
   const saveSetting = useSaveSetting()
   const changeRole = useChangeRole()
   const removeAvatar = useRemoveAvatar()
+  const updatePerms = useUpdateUserPermissions()
   const sendDirectMsg = useSendAdminSupportReply()
   const [selectedUser, setSelectedUser] = useState<Profile | null>(null)
   const { data: userActivity, isLoading: loadingActivity } = useAdminUserActivity(selectedUser?.id)
   const [directMsgText, setDirectMsgText] = useState('')
   const [directMsgSent, setDirectMsgSent] = useState(false)
+  const [permDraft, setPermDraft] = useState<UserPermissionsMap>({})
+  const [permSaved, setPermSaved] = useState(false)
+
+  function openUserModal(u: Profile) {
+    setSelectedUser(u)
+    setDirectMsgText('')
+    setDirectMsgSent(false)
+    setPermDraft((u.permissions && typeof u.permissions === 'object' ? u.permissions : {}) as UserPermissionsMap)
+    setPermSaved(false)
+  }
 
   const [site, setSite] = useState<SiteSettings>(emptySiteSettings)
   const [bank, setBank] = useState<BankTransferSettings>(emptyBankSettings)
@@ -293,11 +305,7 @@ export function AdminSettingsPage() {
                   return (
                     <button
                       type="button"
-                      onClick={() => {
-                        setSelectedUser(r)
-                        setDirectMsgText('')
-                        setDirectMsgSent(false)
-                      }}
+                      onClick={() => openUserModal(r)}
                       className="flex items-center gap-2.5 text-right hover:opacity-80"
                     >
                       {av && <img src={av} alt={r.full_name} className="h-9 w-9 shrink-0 rounded-full object-cover" />}
@@ -342,14 +350,10 @@ export function AdminSettingsPage() {
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => {
-                        setSelectedUser(r)
-                        setDirectMsgText('')
-                        setDirectMsgSent(false)
-                      }}
+                      onClick={() => openUserModal(r)}
                     >
                       <Eye className="h-3.5 w-3.5" />
-                      السجل ومراسلة
+                      السجل والصلاحيات
                     </Button>
                     {r.avatar_path && (
                       <Button size="sm" variant="danger" onClick={() => removeAvatar.mutate(r)}>
@@ -432,6 +436,95 @@ export function AdminSettingsPage() {
                     <p className="text-xs font-bold text-emerald-700">تم إرسال الرسالة والإشعار بنجاح ✓</p>
                   )}
                 </form>
+
+                {/* Interactive Granular Permissions Matrix */}
+                {selectedUser.role !== 'admin' && (
+                  <div className="space-y-3 rounded-2xl border border-navy-200 bg-navy-50/40 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <ShieldCheck className="h-5 w-5 text-gold-600" />
+                        <div>
+                          <h4 className="text-sm font-bold text-navy-950">صلاحيات المستخدم المخصصة</h4>
+                          <p className="text-[11px] text-navy-600">
+                            اختر الأقسام والإجراءات المسموح بها لهذا المستخدم فقط (إضافة / تعديل / حذف / اعتماد).
+                          </p>
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="gold"
+                        loading={updatePerms.isPending}
+                        onClick={async () => {
+                          await updatePerms.mutateAsync({
+                            id: selectedUser.id,
+                            permissions: permDraft as Record<string, Record<string, boolean>>,
+                          })
+                          setPermSaved(true)
+                          setTimeout(() => setPermSaved(false), 2500)
+                        }}
+                      >
+                        {permSaved ? 'تم حفظ الصلاحيات ✓' : 'حفظ الصلاحيات'}
+                      </Button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                      <span className="font-bold text-navy-600">قوالب جاهزة:</span>
+                      {PERMISSION_PRESETS.map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => setPermDraft(preset.map)}
+                          className="rounded-lg border border-navy-200 bg-white px-2.5 py-1 font-semibold text-navy-800 hover:border-gold-400 hover:bg-gold-50"
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      {PERMISSION_SECTIONS.map((sec) => {
+                        const currentSec = permDraft[sec.key] ?? {}
+                        return (
+                          <div key={sec.key} className="space-y-2 rounded-xl border border-navy-100 bg-white p-3">
+                            <div>
+                              <p className="text-xs font-bold text-navy-950">{sec.label}</p>
+                              <p className="text-[10px] text-navy-500">{sec.desc}</p>
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              {sec.actions.map((act) => {
+                                const enabled = Boolean(currentSec[act.key])
+                                return (
+                                  <button
+                                    key={act.key}
+                                    type="button"
+                                    onClick={() =>
+                                      setPermDraft((prev) => ({
+                                        ...prev,
+                                        [sec.key]: {
+                                          ...(prev[sec.key] ?? {}),
+                                          [act.key]: !enabled,
+                                        },
+                                      }))
+                                    }
+                                    className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                                      enabled
+                                        ? 'border-gold-400 bg-navy-900 text-gold-300 shadow-xs'
+                                        : 'border-navy-200 bg-navy-50/50 text-navy-600 hover:bg-navy-100'
+                                    }`}
+                                  >
+                                    {enabled && <Check className="h-3 w-3" />}
+                                    {act.label}
+                                  </button>
+                                )
+                              })}
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {/* Certificates & Sharing Details */}
                 <div className="space-y-2">

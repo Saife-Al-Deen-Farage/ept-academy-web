@@ -5,8 +5,11 @@ import { Pill } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/EmptyState'
-import { Input, Select, Textarea } from '@/components/ui/Input'
+import { FileInput, Input, Select, Textarea } from '@/components/ui/Input'
 import { useAuth } from '@/features/auth/useAuth'
+import { useBankSettings } from '@/features/settings/useSettings'
+import { useMyVipSubscriptions, useSubscribeVipPlan, useVipPlans } from '@/features/vip/useVip'
+import { paymentMethodLabels } from '@/lib/labels'
 import { ageFromBirthDate, splitInstallments } from '@/features/scholarship/installments'
 import {
   useMyScholarshipEnrollments,
@@ -14,7 +17,8 @@ import {
   useScholarship,
 } from '@/features/scholarship/useScholarship'
 import { publicMediaUrl } from '@/lib/storage'
-import { formatEgp, getErrorMessage } from '@/lib/utils'
+import { extractInstaPayUrl, formatEgp, getErrorMessage } from '@/lib/utils'
+import type { PaymentMethod, VipPlan } from '@/types/db'
 
 export function ScholarshipPage() {
   const { user, profile } = useAuth()
@@ -22,6 +26,15 @@ export function ScholarshipPage() {
   const { data: program, isLoading } = useScholarship('comprehensive')
   const { data: myEnrollments = [] } = useMyScholarshipEnrollments(user?.id)
   const requestScholarship = useRequestScholarship()
+  const { data: vipPlans = [] } = useVipPlans(false)
+  const { data: myVipSubs = [] } = useMyVipSubscriptions(user?.id)
+  const subscribeVip = useSubscribeVipPlan()
+  const { data: bank } = useBankSettings()
+  const [selectedVip, setSelectedVip] = useState<VipPlan | null>(null)
+  const [vipMethod, setVipMethod] = useState<PaymentMethod>('vodafone_cash')
+  const [vipSender, setVipSender] = useState('')
+  const [vipFile, setVipFile] = useState<File | null>(null)
+  const [vipDone, setVipDone] = useState(false)
 
   const [installmentsCount, setInstallmentsCount] = useState<number>(3)
   const [birthDate, setBirthDate] = useState(profile?.birth_date ?? '')
@@ -288,6 +301,121 @@ export function ScholarshipPage() {
           </form>
         )}
       </Card>
+
+      {/* Monthly VIP Subscription Plans */}
+      {vipPlans.length > 0 && (
+        <section className="space-y-4">
+          <div className="flex items-center gap-2">
+            <Crown className="h-5 w-5 text-gold-600" />
+            <h2 className="text-xl font-bold text-navy-900">باقات الاشتراك الشهري VIP</h2>
+          </div>
+          <div className="grid gap-4 md:grid-cols-3">
+            {vipPlans.map((plan) => {
+              const activeSub = myVipSubs.find((s) => s.plan_id === plan.id && s.status !== 'rejected')
+              return (
+                <Card key={plan.id} tone="gold" className="flex flex-col justify-between gap-4">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-base font-bold text-navy-950">{plan.title_ar}</h3>
+                      <Pill tone="gold">{plan.duration_days} يوم</Pill>
+                    </div>
+                    {plan.description_ar && <p className="text-xs text-navy-700">{plan.description_ar}</p>}
+                    <p className="text-xl font-extrabold text-navy-950">{formatEgp(plan.price_egp)}</p>
+                    {plan.cert_discount_percent > 0 && (
+                      <p className="text-xs font-semibold text-emerald-700">
+                        يشمل خصم {plan.cert_discount_percent}% على الشهادات
+                      </p>
+                    )}
+                  </div>
+                  {activeSub ? (
+                    <span className="rounded-xl bg-white/80 px-3 py-2 text-center text-xs font-bold text-navy-900">
+                      {activeSub.status === 'approved' ? 'اشتراكك نشط حالياً ✓' : 'طلب الاشتراك قيد المراجعة'}
+                    </span>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      onClick={() => {
+                        if (!user) {
+                          navigate('/signin')
+                          return
+                        }
+                        setSelectedVip(plan)
+                        setVipDone(false)
+                      }}
+                    >
+                      اشترك الآن
+                    </Button>
+                  )}
+                </Card>
+              )
+            })}
+          </div>
+        </section>
+      )}
+
+      {selectedVip && user && (
+        <div
+          onClick={() => setSelectedVip(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/65 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md space-y-4 rounded-2xl bg-white p-5 shadow-2xl"
+          >
+            <h3 className="text-base font-bold text-navy-950">الاشتراك في: {selectedVip.title_ar}</h3>
+            <div className="space-y-1 rounded-xl bg-navy-50 p-3 text-xs text-navy-800">
+              <p className="font-bold">المبلغ المطلوب: {formatEgp(selectedVip.price_egp)}</p>
+              {bank?.vodafone_cash && <p>فودافون كاش: <strong dir="ltr">{bank.vodafone_cash}</strong></p>}
+              {bank?.instapay && extractInstaPayUrl(bank.instapay) && (
+                <a
+                  href={extractInstaPayUrl(bank.instapay)!}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex rounded-lg bg-[#6D28D9] px-2.5 py-1 text-[11px] font-bold text-white"
+                >
+                  الدفع عبر تطبيق InstaPay ↗
+                </a>
+              )}
+            </div>
+            {vipDone ? (
+              <p className="rounded-xl bg-emerald-50 p-3 text-xs font-bold text-emerald-800">
+                تم إرسال طلب الاشتراك بنجاح! سيتم التفعيل فور مراجعة الإدارة.
+              </p>
+            ) : (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault()
+                  if (!vipFile) return
+                  await subscribeVip.mutateAsync({
+                    planId: selectedVip.id,
+                    studentId: user.id,
+                    amountEgp: selectedVip.price_egp,
+                    method: vipMethod,
+                    senderNumber: vipSender,
+                    receiptFile: vipFile,
+                  })
+                  setVipFile(null)
+                  setVipDone(true)
+                }}
+                className="space-y-3"
+              >
+                <Select
+                  label="طريقة الدفع"
+                  value={vipMethod}
+                  onChange={(e) => setVipMethod(e.target.value as PaymentMethod)}
+                  options={Object.entries(paymentMethodLabels).map(([value, label]) => ({ value, label }))}
+                />
+                <Input label="الرقم المحول منه" value={vipSender} onChange={(e) => setVipSender(e.target.value)} dir="ltr" />
+                <FileInput label="صورة الإيصال *" required accept="image/*,application/pdf" file={vipFile} onChange={setVipFile} />
+                <Button type="submit" variant="gold" className="w-full" loading={subscribeVip.isPending}>
+                  إرسال الإيصال
+                </Button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

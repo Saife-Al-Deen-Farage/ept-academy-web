@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Session, User } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
 import { uploadAvatar } from '@/lib/storage'
+import { checkPermission, type PermissionAction, type PermissionSection } from './permissions'
 import type { EducationStage, Occupation, Profile } from '@/types/db'
 
 export interface SignUpParams {
@@ -33,6 +34,7 @@ export interface AuthContextValue {
   isLoading: boolean
   isAdmin: boolean
   isStaff: boolean
+  hasPermission: (section: PermissionSection, action: PermissionAction) => boolean
   signIn: (email: string, password: string) => Promise<void>
   signInWithOAuth: (provider: 'google' | 'facebook' | 'apple') => Promise<void>
   signUp: (params: SignUpParams) => Promise<SignUpResult>
@@ -149,7 +151,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profile,
       isLoading: !authReady || (Boolean(userId) && profileQuery.isLoading),
       isAdmin: profile?.role === 'admin',
-      isStaff: profile?.role === 'admin' || profile?.role === 'instructor',
+      isStaff: profile?.role === 'admin' || profile?.role === 'instructor' || Object.keys(profile?.permissions ?? {}).length > 0,
+      hasPermission: (section, action) => checkPermission(profile, section, action),
       signIn,
       signInWithOAuth,
       signUp,

@@ -7,6 +7,9 @@ import { Input, Select } from '@/components/ui/Input'
 import { Table } from '@/components/ui/Table'
 import { useCourses } from '@/features/courses/useCourses'
 import { useAllExamsAdmin } from '@/features/exams/useExams'
+import { useCertificatesAdmin } from '@/features/exams/useExams'
+import { useInstructorAppsAdmin, useLiveRooms, useRoomTicketsAdmin } from '@/features/community/useCommunity'
+import { useVipSubsAdmin } from '@/features/vip/useVip'
 import { useProducts } from '@/features/products/useProducts'
 import {
   revenueByItem,
@@ -37,7 +40,17 @@ export function AdminDashboardPage() {
   const { data: schedules = [] } = useSchedules()
   const { data: bank } = useBankSettings()
   const { data: inboxRows = [] } = useAdminSupportInbox(true)
+  const { data: certs = [] } = useCertificatesAdmin()
+  const { data: roomTickets = [] } = useRoomTicketsAdmin(true)
+  const { data: rooms = [] } = useLiveRooms()
+  const { data: instructorApps = [] } = useInstructorAppsAdmin()
+  const { data: vipSubs = [] } = useVipSubsAdmin(true)
   const unreadSupportCount = inboxRows.filter((m) => m.sender_role === 'student' && !m.is_read_by_admin).length
+  const pendingCertReviews = certs.filter((c) => c.status === 'pending_review').length
+  const pendingRoomTickets = roomTickets.filter((t) => t.status === 'pending').length
+  const pendingRooms = rooms.filter((r) => r.price_status === 'pending').length
+  const pendingInstructors = instructorApps.filter((a) => a.status === 'pending').length
+  const pendingVipSubs = vipSubs.filter((v) => v.status === 'pending').length
 
   const zeroPriceCourses = courses.filter((c) => c.is_published && c.price_egp <= 0).length
   const missingBank = !bank?.vodafone_cash && !bank?.instapay && !bank?.account_number
@@ -149,34 +162,51 @@ export function AdminDashboardPage() {
         </Card>
       )}
 
-      {/* Pending counters */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <Card className="space-y-1">
-          <p className="text-xs text-navy-500">طلبات الدورات المعلقة</p>
-          <p className="text-2xl font-bold text-navy-950">{counts?.enrollments ?? 0}</p>
-          <ButtonLink to="/admin/enrollments" size="sm" variant="ghost" className="px-0">مراجعة الطلبات ←</ButtonLink>
-        </Card>
-        <Card className="space-y-1">
-          <p className="text-xs text-navy-500">إيصالات الدفع المعلقة</p>
-          <p className="text-2xl font-bold text-navy-950">{counts?.payments ?? 0}</p>
-          <ButtonLink to="/admin/payments" size="sm" variant="ghost" className="px-0">مراجعة الإيصالات ←</ButtonLink>
-        </Card>
-        <Card className="space-y-1">
-          <p className="text-xs text-navy-500">طلبات المنحة المعلقة</p>
-          <p className="text-2xl font-bold text-navy-950">{counts?.scholarships ?? 0}</p>
-          <ButtonLink to="/admin/scholarship" size="sm" variant="ghost" className="px-0">مراجعة المنحة ←</ButtonLink>
-        </Card>
-        <Card className="space-y-1">
-          <p className="text-xs text-navy-500">طلبات المنتجات المعلقة</p>
-          <p className="text-2xl font-bold text-navy-950">{counts?.orders ?? 0}</p>
-          <ButtonLink to="/admin/products" size="sm" variant="ghost" className="px-0">مراجعة الطلبات ←</ButtonLink>
-        </Card>
-        <Card tone="navy" className="space-y-1">
-          <p className="text-xs text-navy-200">إجمالي الطلاب المسجلين</p>
-          <p className="text-2xl font-bold text-gold-400">{counts?.students ?? 0}</p>
-          <ButtonLink to="/admin/settings" size="sm" variant="light" className="mt-1">إدارة المستخدمين</ButtonLink>
-        </Card>
-      </div>
+      {/* Priority 1: Urgent Action Queue */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-bold text-navy-900">أولوياتك الآن (طلبات ومهام تحتاج قرارك)</h2>
+          <span className="rounded-xl bg-navy-900 px-3 py-1 text-xs font-bold text-gold-300">
+            إجمالي الطلاب: {counts?.students ?? 0}
+          </span>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { label: 'رسائل جديدة (الإنبوكس)', count: unreadSupportCount, to: '/admin/inbox', cta: 'فتح الإنبوكس' },
+            { label: 'إيصالات دفع معلقة', count: counts?.payments ?? 0, to: '/admin/payments', cta: 'مراجعة الإيصالات' },
+            { label: 'طلبات الدورات', count: counts?.enrollments ?? 0, to: '/admin/enrollments', cta: 'مراجعة الطلبات' },
+            { label: 'تذاكر الغرف المدفوعة', count: pendingRoomTickets, to: '/admin/community', cta: 'مراجعة التذاكر' },
+            { label: 'غرف بانتظار الاعتماد', count: pendingRooms, to: '/admin/community', cta: 'اعتماد الغرف' },
+            { label: 'طلبات انضمام مدربين', count: pendingInstructors, to: '/admin/community', cta: 'مراجعة الطلبات' },
+            { label: 'شهادات بانتظار المراجعة', count: pendingCertReviews, to: '/admin/exams', cta: 'مراجعة الشهادات' },
+            { label: 'طلبات المنحة والـ VIP', count: (counts?.scholarships ?? 0) + pendingVipSubs, to: '/admin/scholarship', cta: 'مراجعة الطلبات' },
+            { label: 'طلبات المنتجات والملازم', count: counts?.orders ?? 0, to: '/admin/products', cta: 'مراجعة الطلبات' },
+          ].map((item) => {
+            const urgent = item.count > 0
+            return (
+              <Card
+                key={item.label}
+                className={`flex flex-col justify-between gap-2 transition ${
+                  urgent ? 'border-2 border-rose-400 bg-rose-50/60 shadow-sm' : 'border-navy-100 opacity-85'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-navy-700">{item.label}</p>
+                  {urgent && (
+                    <span className="h-2.5 w-2.5 rounded-full bg-rose-600 animate-ping" />
+                  )}
+                </div>
+                <p className={`text-2xl font-extrabold ${urgent ? 'text-rose-700' : 'text-navy-950'}`}>
+                  {item.count}
+                </p>
+                <ButtonLink to={item.to} size="sm" variant={urgent ? 'gold' : 'ghost'} className="w-fit px-2">
+                  {item.cta} ←
+                </ButtonLink>
+              </Card>
+            )
+          })}
+        </div>
+      </section>
 
       {/* Revenue section */}
       <section className="space-y-4">
