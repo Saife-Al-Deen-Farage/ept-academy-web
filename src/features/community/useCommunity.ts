@@ -88,7 +88,7 @@ export function useDecideInstructorApp() {
       if (params.status === 'approved') {
         const { error: roleErr } = await supabase
           .from('profiles')
-          .update({ role: 'instructor' })
+          .update({ role: 'instructor', occupation: 'teacher' })
           .eq('id', params.userId)
         if (roleErr) throw roleErr
       }
