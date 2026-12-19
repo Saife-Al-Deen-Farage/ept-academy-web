@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { Bell, Crown, MapPin, Megaphone, Menu, MessageCircle, Moon, Sun, X } from 'lucide-react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
+import { ArrowRight, Bell, Crown, MapPin, Megaphone, Menu, MessageCircle, Moon, RefreshCw, Sun, X } from 'lucide-react'
+import { showSystemNotification } from '@/lib/pushNotify'
 import { AcademyAssistant } from '@/components/AcademyAssistant'
 import { InstallAppButton } from '@/components/InstallAppButton'
 import { MascotBuddy } from '@/components/MascotBuddy'
@@ -37,6 +39,13 @@ function NavItem({ to, label, onClick }: { to: string; label: string; onClick?: 
 export function Layout() {
   const { user, profile, isAdmin, isStaff, signOut } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  const queryClient = useQueryClient()
+  const [refreshing, setRefreshing] = useState(false)
+  const [notifPermission, setNotifPermission] = useState<NotificationPermission | 'unsupported'>(() => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported'
+    return Notification.permission
+  })
   const { data: inboxRows = [] } = useAdminSupportInbox(isAdmin)
   const unreadInboxCount = inboxRows.filter((m) => m.sender_role === 'student' && !m.is_read_by_admin).length
   const [menuOpen, setMenuOpen] = useState(false)
@@ -63,6 +72,43 @@ export function Layout() {
   })
 
   const activeTopNotice = myNotices.find((n) => !dismissedNoticeIds.includes(n.id)) ?? null
+
+  useEffect(() => {
+    if (!user || isAdmin || myNotices.length === 0) return
+    let seen: string[] = []
+    try {
+      seen = JSON.parse(localStorage.getItem('ept_notified_notice_ids') || '[]') as string[]
+    } catch {
+      seen = []
+    }
+    const unseen = myNotices.filter((n) => !seen.includes(n.id))
+    if (unseen.length > 0) {
+      const latest = unseen[0]
+      void showSystemNotification(
+        `أكاديمية EPT: ${latest.title_ar}`,
+        latest.body_ar || 'لديك إشعار جديد من إدارة الأكاديمية',
+        `ept-notice-${latest.id}`,
+      )
+      try {
+        const nextSeen = Array.from(new Set([...seen, ...unseen.map((n) => n.id)])).slice(-50)
+        localStorage.setItem('ept_notified_notice_ids', JSON.stringify(nextSeen))
+      } catch {
+        // ignore
+      }
+    }
+  }, [myNotices, user, isAdmin])
+
+  async function handleAdminRefresh() {
+    setRefreshing(true)
+    await queryClient.invalidateQueries()
+    setTimeout(() => setRefreshing(false), 600)
+  }
+
+  async function handleEnableDeviceNotifications() {
+    if (typeof window === 'undefined' || !('Notification' in window)) return
+    const res = await Notification.requestPermission().catch(() => 'default' as NotificationPermission)
+    setNotifPermission(res)
+  }
 
   function dismissTopNotice(id: string) {
     const next = [...dismissedNoticeIds, id]
@@ -327,6 +373,50 @@ export function Layout() {
       )}
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:py-8">
+        {(location.pathname !== '/' || (isAdmin && location.pathname.startsWith('/admin'))) && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
+            <div>
+              {location.pathname !== '/' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (window.history.length > 1) {
+                      navigate(-1)
+                    } else {
+                      navigate(location.pathname.startsWith('/admin') ? '/admin' : '/')
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-navy-200 bg-white px-3 py-1.5 text-xs font-bold text-navy-800 shadow-2xs transition hover:bg-navy-50"
+                >
+                  <ArrowRight className="h-4 w-4" />
+                  رجوع للخلف
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {user && notifPermission === 'default' && (
+                <button
+                  type="button"
+                  onClick={handleEnableDeviceNotifications}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-gold-400 bg-gold-50 px-3 py-1.5 text-xs font-bold text-navy-900 shadow-2xs transition hover:bg-gold-100"
+                >
+                  <Bell className="h-3.5 w-3.5 text-gold-600" />
+                  تفعيل إشعارات التطبيق
+                </button>
+              )}
+              {isAdmin && location.pathname.startsWith('/admin') && (
+                <button
+                  type="button"
+                  onClick={handleAdminRefresh}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-navy-200 bg-white px-3 py-1.5 text-xs font-bold text-navy-800 shadow-2xs transition hover:bg-navy-50"
+                >
+                  <RefreshCw className={cn('h-3.5 w-3.5 text-gold-600', refreshing && 'animate-spin')} />
+                  {refreshing ? 'جاري التحديث...' : 'تحديث البيانات'}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
         <Outlet />
       </main>
 

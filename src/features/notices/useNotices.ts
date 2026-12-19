@@ -6,6 +6,7 @@ export function useMyNotices(enabled: boolean) {
   return useQuery({
     queryKey: ['student-notices', 'mine'],
     enabled,
+    refetchInterval: 15000,
     queryFn: async (): Promise<StudentNotice[]> => {
       const { data, error } = await supabase
         .from('student_notices')

@@ -7,6 +7,7 @@ import {
   useSendStudentSupportMessage,
 } from '@/features/support/useSupportMessages'
 import { formatDateTimeAr } from '@/lib/utils'
+import { showSystemNotification } from '@/lib/pushNotify'
 
 export function StudentSupportWidget() {
   const { user, isAdmin } = useAuth()
@@ -30,20 +31,14 @@ export function StudentSupportWidget() {
       setBannerDismissed(false)
       if (
         latestUnread &&
-        latestUnread.id !== lastNotifiedIdRef.current &&
-        typeof window !== 'undefined' &&
-        'Notification' in window &&
-        Notification.permission === 'granted'
+        latestUnread.id !== lastNotifiedIdRef.current
       ) {
         lastNotifiedIdRef.current = latestUnread.id
-        try {
-          new Notification('رسالة جديدة من إدارة أكاديمية EPT', {
-            body: latestUnread.body,
-            icon: '/brand/icon-192.png',
-          })
-        } catch {
-          // ignore notification errors on unsupported webviews
-        }
+        void showSystemNotification(
+          'رسالة جديدة من إدارة أكاديمية EPT',
+          latestUnread.body,
+          `ept-support-${latestUnread.id}`,
+        )
       }
     }
   }, [unreadFromAdmin, latestUnread?.id, latestUnread?.body])
