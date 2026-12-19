@@ -1,11 +1,18 @@
 import { useState, type FormEvent } from 'react'
-import { Eye, EyeOff, FolderKanban, Trash2 } from 'lucide-react'
+import { BookOpen, Eye, EyeOff, FolderKanban, Trash2 } from 'lucide-react'
 import { StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { CollapsibleSection } from '@/components/ui/CollapsibleSection'
 import { Checkbox, FileInput, Input, Select, Textarea } from '@/components/ui/Input'
 import { Table } from '@/components/ui/Table'
 import { useAuth } from '@/features/auth/useAuth'
+import {
+  lessonTypeLabels,
+  useCourseLessons,
+  useCreateLesson,
+  useDeleteLesson,
+  type LessonType,
+} from '@/features/courses/useCourseLessons'
 import {
   useCourses,
   useDeleteCourse,
@@ -32,6 +39,7 @@ export function AdminCoursesPage() {
   const [newDeptNameEn, setNewDeptNameEn] = useState('')
   const [newDeptSlug, setNewDeptSlug] = useState('')
   const [deptNameEdits, setDeptNameEdits] = useState<Record<string, string>>({})
+  const [lessonsCourse, setLessonsCourse] = useState<CourseWithDepartment | null>(null)
 
   // Course form state
   const [formOpen, setFormOpen] = useState(false)
@@ -308,6 +316,10 @@ export function AdminCoursesPage() {
               header: 'إدارة',
               render: (row) => (
                 <div className="flex flex-wrap gap-1.5">
+                  <Button size="sm" variant="gold" onClick={() => setLessonsCourse(row)}>
+                    <BookOpen className="h-3.5 w-3.5" />
+                    الدروس
+                  </Button>
                   <Button size="sm" variant="outline" onClick={() => startEdit(row)}>تعديل</Button>
                   <Button
                     size="sm"
@@ -342,6 +354,123 @@ export function AdminCoursesPage() {
           ]}
         />
       )}
+
+      {lessonsCourse && (
+        <CourseLessonsManagerModal course={lessonsCourse} onClose={() => setLessonsCourse(null)} />
+      )}
+    </div>
+  )
+}
+
+function CourseLessonsManagerModal({
+  course,
+  onClose,
+}: {
+  course: CourseWithDepartment
+  onClose: () => void
+}) {
+  const { data: lessons = [] } = useCourseLessons(course.id)
+  const createLesson = useCreateLesson()
+  const deleteLesson = useDeleteLesson()
+  const [titleAr, setTitleAr] = useState('')
+  const [lessonType, setLessonType] = useState<LessonType>('playlist')
+  const [contentUrl, setContentUrl] = useState('')
+  const [isFreePreview, setIsFreePreview] = useState(true)
+
+  async function handleAdd(e: FormEvent) {
+    e.preventDefault()
+    if (!titleAr.trim() || !contentUrl.trim()) return
+    await createLesson.mutateAsync({
+      courseId: course.id,
+      titleAr,
+      lessonType,
+      contentUrl,
+      isFreePreview,
+      sortOrder: lessons.length + 1,
+    })
+    setTitleAr('')
+    setContentUrl('')
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/60 p-4 backdrop-blur-xs"
+      onClick={onClose}
+    >
+      <div
+        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto space-y-4 rounded-3xl border border-navy-200 bg-white p-6 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h3 className="text-lg font-bold text-navy-950">دروس ومحتوى الدورة</h3>
+            <p className="text-xs text-navy-500">
+              {course.title_ar} — أضف روابط يوتيوب (Unlisted) أو بلاي ليست أو كتب PDF من Google Drive بدون استهلاك مساحة الموقع.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl px-2.5 py-1 text-xs font-bold text-navy-500 hover:bg-navy-100"
+          >
+            إغلاق ✕
+          </button>
+        </div>
+
+        <form onSubmit={handleAdd} className="space-y-3 rounded-2xl border border-navy-100 bg-navy-50/40 p-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input label="عنوان الدرس / البلاي ليست / الكتاب" required value={titleAr} onChange={(e) => setTitleAr(e.target.value)} />
+            <Select
+              label="نوع المحتوى"
+              value={lessonType}
+              onChange={(e) => setLessonType(e.target.value as LessonType)}
+              options={Object.entries(lessonTypeLabels).map(([value, label]) => ({ value, label }))}
+            />
+          </div>
+          <Input
+            label="الرابط (YouTube / Playlist / Google Drive)"
+            required
+            dir="ltr"
+            placeholder="https://www.youtube.com/playlist?list=... أو رابط Google Drive"
+            value={contentUrl}
+            onChange={(e) => setContentUrl(e.target.value)}
+          />
+          <Checkbox
+            label="محتوى مجاني (متاح للدراسة مجاناً حتى لو الشهادة بفلوس)"
+            checked={isFreePreview}
+            onChange={(e) => setIsFreePreview(e.target.checked)}
+          />
+          <Button type="submit" size="sm" variant="gold" loading={createLesson.isPending}>
+            + إضافة الدرس
+          </Button>
+        </form>
+
+        <div className="space-y-2">
+          {lessons.length === 0 ? (
+            <p className="text-center text-xs text-navy-500 py-4">لا توجد دروس مضافة لهذه الدورة بعد.</p>
+          ) : (
+            lessons.map((l, idx) => (
+              <div key={l.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-navy-100 bg-white p-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-navy-900">
+                    {idx + 1}. {l.title_ar}
+                  </p>
+                  <p className="text-[11px] text-navy-500">
+                    {lessonTypeLabels[l.lesson_type]} {l.is_free_preview ? '• مجاني ✓' : '• للمشتركين فقط'}
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="danger"
+                  onClick={() => deleteLesson.mutate({ id: l.id, courseId: course.id })}
+                >
+                  حذف
+                </Button>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
     </div>
   )
 }

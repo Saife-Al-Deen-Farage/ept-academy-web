@@ -1,30 +1,47 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { Award, CheckCircle2, ExternalLink, Lock, PlayCircle } from 'lucide-react'
 import { Pill } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { useAuth } from '@/features/auth/useAuth'
+import {
+  lessonTypeLabels,
+  toEmbedUrl,
+  useCourseLessons,
+  useMyLessonProgress,
+  useToggleLessonComplete,
+} from '@/features/courses/useCourseLessons'
 import { useCourse } from '@/features/courses/useCourses'
 import { useMyEnrollments, useRequestEnrollment } from '@/features/enrollments/useEnrollments'
 import { publicMediaUrl } from '@/lib/storage'
-import { formatEgp, getErrorMessage } from '@/lib/utils'
+import { formatEgp, getErrorMessage, safeUrl } from '@/lib/utils'
 
 export function CourseDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
-  const { user } = useAuth()
+  const { user, isAdmin } = useAuth()
   const { data: course, isLoading } = useCourse(id)
   const { data: myEnrollments = [] } = useMyEnrollments(user?.id)
+  const { data: lessons = [] } = useCourseLessons(id)
+  const { data: progress = [] } = useMyLessonProgress(user?.id)
+  const toggleLesson = useToggleLessonComplete()
   const requestEnrollment = useRequestEnrollment()
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [activeLessonId, setActiveLessonId] = useState<string | null>(null)
 
   if (isLoading) return <p className="text-sm text-navy-500">جاري تحميل بيانات الدورة...</p>
   if (!course) return <EmptyState title="الدورة غير موجودة" />
 
   const existing = myEnrollments.find((e) => e.course_id === course.id && e.status !== 'cancelled')
+  const isApprovedEnrolled = existing?.status === 'approved'
   const cover = publicMediaUrl(course.cover_path)
+  const completedIds = new Set(progress.map((p) => p.lesson_id))
+  const completedCount = lessons.filter((l) => completedIds.has(l.id)).length
+  const progressPct = lessons.length > 0 ? Math.round((completedCount / lessons.length) * 100) : 0
+  const hasFreeLessons = lessons.some((l) => l.is_free_preview)
 
   async function handleEnroll() {
     if (!user) {
@@ -86,6 +103,135 @@ export function CourseDetailPage() {
           العودة للدورات
         </ButtonLink>
       </div>
+
+      {lessons.length > 0 && (
+        <div className="space-y-4 border-t border-navy-100 pt-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-bold text-navy-950">محتوى ودروس الدورة ({lessons.length})</h2>
+              {hasFreeLessons && (
+                <p className="text-xs text-emerald-700 font-semibold">
+                  محتوى مجاني متاح للدراسة — وعند إتمام المنهج يمكنك دخول الامتحان النهائي وطلب الشهادة المعتمدة (حسب رسوم الشهادة المحددة).
+                </p>
+              )}
+            </div>
+            {user && (
+              <span className="rounded-xl bg-navy-100 px-3 py-1 text-xs font-bold text-navy-900">
+                نسبة الإنجاز: {progressPct}% ({completedCount}/{lessons.length})
+              </span>
+            )}
+          </div>
+
+          {user && (
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-navy-100">
+              <div
+                className="h-full rounded-full bg-gradient-to-l from-gold-400 to-emerald-500 transition-all"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+          )}
+
+          <div className="space-y-3">
+            {lessons.map((lesson, idx) => {
+              const unlocked = isAdmin || isApprovedEnrolled || course.price_egp === 0 || lesson.is_free_preview
+              const done = completedIds.has(lesson.id)
+              const embedUrl = unlocked ? toEmbedUrl(lesson.content_url) : null
+              const isOpen = activeLessonId === lesson.id
+              return (
+                <div key={lesson.id} className="rounded-2xl border border-navy-100 bg-white p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      {unlocked ? (
+                        done ? (
+                          <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+                        ) : (
+                          <PlayCircle className="h-5 w-5 text-gold-600 shrink-0" />
+                        )
+                      ) : (
+                        <Lock className="h-5 w-5 text-navy-400 shrink-0" />
+                      )}
+                      <div>
+                        <p className="text-sm font-bold text-navy-950">
+                          {idx + 1}. {lesson.title_ar}
+                        </p>
+                        <p className="text-[11px] text-navy-500">
+                          {lessonTypeLabels[lesson.lesson_type]} {lesson.is_free_preview ? '• مجاني' : '• للمشتركين'}
+                        </p>
+                      </div>
+                    </div>
+
+                    {unlocked && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        {embedUrl && (
+                          <Button
+                            size="sm"
+                            variant={isOpen ? 'outline' : 'primary'}
+                            onClick={() => setActiveLessonId(isOpen ? null : lesson.id)}
+                          >
+                            {isOpen ? 'إخفاء العرض' : 'عرض هنا'}
+                          </Button>
+                        )}
+                        {safeUrl(lesson.content_url) && (
+                          <a
+                            href={safeUrl(lesson.content_url)!}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-xl border border-navy-200 px-3 py-1.5 text-xs font-bold text-navy-800 hover:bg-navy-50"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            فتح الرابط
+                          </a>
+                        )}
+                        {user && (
+                          <Button
+                            size="sm"
+                            variant={done ? 'outline' : 'gold'}
+                            loading={toggleLesson.isPending}
+                            onClick={() =>
+                              toggleLesson.mutate({ userId: user.id, lessonId: lesson.id, completed: done })
+                            }
+                          >
+                            {done ? 'مكتمل ✓' : 'تم الانتهاء'}
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {isOpen && embedUrl && (
+                    <div className="aspect-video w-full overflow-hidden rounded-xl border border-navy-100 bg-navy-950">
+                      <iframe
+                        src={embedUrl}
+                        title={lesson.title_ar}
+                        className="h-full w-full"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                      />
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+
+          {user && lessons.length > 0 && completedCount === lessons.length && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-emerald-400 bg-emerald-50 p-4">
+              <div className="flex items-center gap-2 text-emerald-950">
+                <Award className="h-6 w-6 text-emerald-600" />
+                <div>
+                  <p className="text-sm font-bold">مبروك! أتممت جميع دروس الدورة 🎉</p>
+                  <p className="text-xs text-emerald-800">
+                    يمكنك الآن دخول الامتحان النهائي والحصول على الشهادة المعتمدة.
+                  </p>
+                </div>
+              </div>
+              <ButtonLink to="/certificates" variant="gold" size="sm">
+                دخول الامتحان وطلب الشهادة
+              </ButtonLink>
+            </div>
+          )}
+        </div>
+      )}
     </Card>
   )
 }
