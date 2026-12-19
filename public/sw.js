@@ -19,14 +19,36 @@ self.addEventListener('fetch', (event) => {
   }
 })
 
+self.addEventListener('push', (event) => {
+  let payload = { title: 'أكاديمية EPT', body: 'لديك إشعار جديد', url: '/' }
+  try {
+    if (event.data) {
+      payload = { ...payload, ...event.data.json() }
+    }
+  } catch {
+    if (event.data) {
+      payload.body = event.data.text()
+    }
+  }
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: '/brand/icon-192.png',
+      badge: '/brand/icon-192.png',
+      data: { url: payload.url || '/' },
+    })
+  )
+})
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/'
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
       if (clients.length > 0) {
         return clients[0].focus()
       }
-      return self.clients.openWindow('/')
+      return self.clients.openWindow(targetUrl)
     })
   )
 })

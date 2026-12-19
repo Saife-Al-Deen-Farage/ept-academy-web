@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, Bell, Crown, MapPin, Megaphone, Menu, MessageCircle, Moon, RefreshCw, Sun, X } from 'lucide-react'
-import { showSystemNotification } from '@/lib/pushNotify'
+import { showSystemNotification, subscribeToWebPush } from '@/lib/pushNotify'
 import { AcademyAssistant } from '@/components/AcademyAssistant'
 import { InstallAppButton } from '@/components/InstallAppButton'
 import { MascotBuddy } from '@/components/MascotBuddy'
@@ -108,6 +108,9 @@ export function Layout() {
     if (typeof window === 'undefined' || !('Notification' in window)) return
     const res = await Notification.requestPermission().catch(() => 'default' as NotificationPermission)
     setNotifPermission(res)
+    if (res === 'granted' && user?.id) {
+      await subscribeToWebPush(user.id)
+    }
   }
 
   function dismissTopNotice(id: string) {

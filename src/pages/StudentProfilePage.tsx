@@ -325,12 +325,21 @@ export function StudentProfilePage() {
               onChange={(e) => setPhone(e.target.value.replace(/[^\d+]/g, ''))}
               dir="ltr"
             />
-            <Select
-              label="الصفة / المرحلة"
-              value={occupation}
-              onChange={(e) => setOccupation(e.target.value as Occupation)}
-              options={Object.entries(occupationLabels).map(([value, label]) => ({ value, label }))}
-            />
+            <div className="space-y-1">
+              <Select
+                label="الصفة / المرحلة"
+                value={occupation}
+                onChange={(e) => setOccupation(e.target.value as Occupation)}
+                options={Object.entries(occupationLabels).map(([value, label]) => ({ value, label }))}
+              />
+              <p className="text-[11px] text-navy-500">
+                تحديد الصفة هنا للتعريف فقط ولا يمنح صلاحيات مدرب. للحصول على صلاحيات المدرب، يجب{' '}
+                <a href="/instructor/apply" className="font-bold text-gold-700 hover:underline">
+                  تقديم طلب انضمام كمدرب
+                </a>{' '}
+                وانتظار موافقة الإدارة.
+              </p>
+            </div>
             <Input
               label="تاريخ الميلاد"
               type="date"
