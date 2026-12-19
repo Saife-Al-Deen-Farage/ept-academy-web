@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { AlertCircle, Bell, Download, Inbox, Trash2 } from 'lucide-react'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -107,20 +107,39 @@ export function AdminDashboardPage() {
           <h1 className="text-2xl font-bold text-navy-900">لوحة تحكم الإدارة</h1>
           <p className="text-xs text-navy-500">متابعة الطلبات المعلقة والإيرادات المعتمدة</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <ButtonLink to="/admin/courses" size="sm" variant="outline">الدورات</ButtonLink>
-          <ButtonLink to="/admin/scholarship" size="sm" variant="outline">المنحة الشاملة</ButtonLink>
-          <ButtonLink to="/admin/products" size="sm" variant="outline">المنتجات</ButtonLink>
-          <ButtonLink to="/admin/content" size="sm" variant="outline">الإعلانات والشرف</ButtonLink>
-          <ButtonLink to="/admin/promo" size="sm" variant="outline">الأكواد والإشعارات</ButtonLink>
-          <ButtonLink to="/admin/exams" size="sm" variant="outline">الامتحانات والشهادات</ButtonLink>
-          <ButtonLink to="/admin/schedule" size="sm" variant="outline">جدول المواعيد</ButtonLink>
-          <ButtonLink to="/admin/community" size="sm" variant="outline">المدربين والغرف</ButtonLink>
-          <ButtonLink to="/admin/settings" size="sm" variant="outline">الإعدادات والمستخدمين</ButtonLink>
-          <ButtonLink to="/admin/inbox" size="sm" variant={unreadSupportCount > 0 ? 'gold' : 'outline'}>
-            <Inbox className="h-3.5 w-3.5" />
-            الإنبوكس {unreadSupportCount > 0 ? `(${unreadSupportCount})` : ''}
-          </ButtonLink>
+        <div className="flex flex-wrap gap-2.5 pt-1">
+          {[
+            { to: '/admin/courses', label: 'الدورات', count: (counts?.enrollments ?? 0) + (counts?.payments ?? 0) },
+            { to: '/admin/scholarship', label: 'المنحة الشاملة', count: (counts?.scholarships ?? 0) + pendingVipSubs },
+            { to: '/admin/products', label: 'المنتجات', count: counts?.orders ?? 0 },
+            { to: '/admin/content', label: 'الإعلانات والشرف', count: 0 },
+            { to: '/admin/promo', label: 'الأكواد والإشعارات', count: 0 },
+            { to: '/admin/exams', label: 'الامتحانات والشهادات', count: pendingCertReviews },
+            { to: '/admin/schedule', label: 'جدول المواعيد', count: schedules.length === 0 ? 1 : 0 },
+            { to: '/admin/community', label: 'المدربين والغرف', count: pendingRooms + pendingInstructors + pendingRoomTickets },
+            { to: '/admin/settings', label: 'الإعدادات والمستخدمين', count: missingBank ? 1 : 0 },
+            { to: '/admin/inbox', label: 'الإنبوكس', count: unreadSupportCount, icon: <Inbox className="h-3.5 w-3.5" /> },
+          ].map((tab: { to: string; label: string; count: number; icon?: ReactNode }) => (
+            <ButtonLink
+              key={tab.to}
+              to={tab.to}
+              size="sm"
+              variant="outline"
+              className={
+                tab.count > 0
+                  ? 'relative border-2 border-rose-500 bg-rose-50 text-rose-900 hover:bg-rose-100'
+                  : 'relative'
+              }
+            >
+              {tab.icon}
+              {tab.label}
+              {tab.count > 0 && (
+                <span className="absolute -top-2.5 -left-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 text-[10px] font-extrabold text-white shadow-sm ring-2 ring-white animate-pulse">
+                  {tab.count}
+                </span>
+              )}
+            </ButtonLink>
+          ))}
         </div>
       </div>
 
