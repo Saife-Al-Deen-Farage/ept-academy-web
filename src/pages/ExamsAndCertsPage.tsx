@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { FileInput, Input } from '@/components/ui/Input'
 import { useAuth } from '@/features/auth/useAuth'
+import { useMyEnrollments } from '@/features/enrollments/useEnrollments'
 import {
   deduplicateStudentCerts,
   getBestAttemptScore,
@@ -23,11 +24,12 @@ import { formatEgp, getErrorMessage, safeUrl } from '@/lib/utils'
 import type { Exam } from '@/types/db'
 
 export function ExamsAndCertsPage() {
-  const { user, profile } = useAuth()
+  const { user, profile, isAdmin } = useAuth()
   const { data: exams = [], isLoading } = usePublishedExams(true)
   const { data: rawMyCerts = [] } = useMyCertificates(user?.id)
   const myCerts = deduplicateStudentCerts(rawMyCerts)
   const { data: attempts = [] } = useMyAttempts(user?.id)
+  const { data: myEnrollments = [] } = useMyEnrollments(user?.id)
 
   const [activeExam, setActiveExam] = useState<Exam | null>(null)
   const { data: questions = [] } = useExamQuestions(activeExam?.id)
@@ -607,18 +609,29 @@ export function ExamsAndCertsPage() {
                             ) : (
                               <div className="flex flex-wrap items-center gap-2 border-t border-navy-50 pt-3">
                                 {user ? (
-                                  <Button
-                                    size="sm"
-                                    variant="primary"
-                                    onClick={() => {
-                                      setActivePortal(null)
-                                      setActiveExam(exam)
-                                      setResult(null)
-                                      setAnswers({})
-                                    }}
-                                  >
-                                    بدء الاختبار
-                                  </Button>
+                                  exam.course_id &&
+                                  !isAdmin &&
+                                  !myEnrollments.some(
+                                    (en) => en.course_id === exam.course_id && en.status === 'approved',
+                                  ) ? (
+                                    <ButtonLink to={`/courses/${exam.course_id}`} size="sm" variant="outline">
+                                      <Lock className="h-3.5 w-3.5" />
+                                      مطلوب الاشتراك وإتمام الدورة أولاً
+                                    </ButtonLink>
+                                  ) : (
+                                    <Button
+                                      size="sm"
+                                      variant="primary"
+                                      onClick={() => {
+                                        setActivePortal(null)
+                                        setActiveExam(exam)
+                                        setResult(null)
+                                        setAnswers({})
+                                      }}
+                                    >
+                                      بدء الاختبار
+                                    </Button>
+                                  )
                                 ) : (
                                   <ButtonLink to="/signup" size="sm" variant="gold">
                                     سجّل الآن لبدء الاختبار
