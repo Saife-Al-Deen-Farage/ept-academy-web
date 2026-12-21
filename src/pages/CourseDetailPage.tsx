@@ -61,7 +61,7 @@ export function CourseDetailPage() {
 
   return (
     <Card className="space-y-5">
-      {cover && <img src={cover} alt={course.title_ar} className="max-h-72 w-full rounded-2xl object-cover" />}
+      {cover && <img src={cover} alt={course.title_ar} className="max-h-80 w-full rounded-2xl bg-navy-950/5 object-contain" />}
 
       <div className="space-y-2">
         <Pill tone="neutral">{course.departments?.name_ar}</Pill>

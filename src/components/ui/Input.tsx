@@ -201,7 +201,11 @@ export function FileInput({
           )}
         >
           {shown ? (
-            <img src={shown} alt="" className="h-full w-full object-cover" />
+            <img
+              src={shown}
+              alt=""
+              className={cn('h-full w-full', shape === 'circle' ? 'object-cover' : 'object-contain bg-navy-50')}
+            />
           ) : file ? (
             <span className="px-3 text-center text-xs font-medium text-navy-700">{file.name}</span>
           ) : (

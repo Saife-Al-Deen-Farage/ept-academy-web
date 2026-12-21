@@ -280,7 +280,7 @@ export function CoursesPage() {
               <InteractiveCard key={course.id} className="flex flex-col justify-between gap-4">
                 <div className="space-y-2.5">
                   {cover && (
-                    <img src={cover} alt={course.title_ar} className="aspect-video w-full rounded-xl object-cover" />
+                    <img src={cover} alt={course.title_ar} className="max-h-56 w-full rounded-xl bg-navy-950/5 object-contain" />
                   )}
                   <div className="flex flex-wrap gap-1.5">
                     <Pill tone="neutral">{course.departments?.name_ar}</Pill>

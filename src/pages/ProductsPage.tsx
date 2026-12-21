@@ -146,7 +146,7 @@ export function ProductsPage() {
                 className={`flex flex-col justify-between gap-4 ${isSelected ? 'ring-2 ring-gold-400' : ''}`}
               >
                 <div className="space-y-2.5">
-                  {img && <img src={img} alt={product.title_ar} className="aspect-video w-full rounded-xl object-cover" />}
+                  {img && <img src={img} alt={product.title_ar} className="max-h-60 w-full rounded-xl bg-navy-950/5 object-contain" />}
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-base font-bold text-navy-950">{product.title_ar}</h2>
                     {pct && <Pill tone="gold">خصم {pct}%</Pill>}

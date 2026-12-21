@@ -301,7 +301,7 @@ export function HomePage() {
                 <InteractiveCard key={course.id} className="flex flex-col justify-between gap-4">
                   <div className="space-y-2.5">
                     {cover && (
-                      <img src={cover} alt={course.title_ar} className="aspect-video w-full rounded-xl object-cover" />
+                      <img src={cover} alt={course.title_ar} className="max-h-56 w-full rounded-xl bg-navy-950/5 object-contain" />
                     )}
                     <Pill tone="neutral">{course.departments?.name_ar}</Pill>
                     <h3 className="text-base font-bold text-navy-950">{course.title_ar}</h3>
@@ -376,7 +376,7 @@ export function HomePage() {
               const img = publicMediaUrl(ev.image_path)
               return (
                 <Card key={ev.id} className="space-y-3">
-                  {img && <img src={img} alt={ev.title_ar} className="aspect-video w-full rounded-xl object-cover" />}
+                  {img && <img src={img} alt={ev.title_ar} className="max-h-56 w-full rounded-xl bg-navy-950/5 object-contain" />}
                   <h3 className="text-base font-bold text-navy-950">{ev.title_ar}</h3>
                   {ev.body_ar && <p className="text-sm text-navy-600">{ev.body_ar}</p>}
                   {ev.starts_at && <p className="text-xs text-navy-400">{formatDateAr(ev.starts_at)}</p>}

@@ -471,7 +471,7 @@ export function LiveRoomsPage() {
               return (
                 <Card key={room.id} className="flex flex-col justify-between gap-4">
                   <div className="space-y-2">
-                    {cover && <img src={cover} alt={room.title_ar} className="aspect-video w-full rounded-xl object-cover" />}
+                    {cover && <img src={cover} alt={room.title_ar} className="max-h-56 w-full rounded-xl bg-navy-950/5 object-contain" />}
                     <div className="flex items-center justify-between gap-2">
                       <Pill tone={room.is_paid ? 'gold' : 'approved'}>
                         {room.is_paid ? formatEgp(room.approved_price_egp || room.requested_price_egp) : 'مجانية'}
