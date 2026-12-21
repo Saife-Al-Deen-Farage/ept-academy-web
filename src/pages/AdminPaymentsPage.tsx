@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Table } from '@/components/ui/Table'
@@ -12,6 +13,22 @@ import {
 import { paymentMethodLabels } from '@/lib/labels'
 import { openReceipt } from '@/lib/storage'
 import { formatDateTimeAr, formatEgp, whatsappLink } from '@/lib/utils'
+
+function formatFullDayTimeAr(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  try {
+    return new Intl.DateTimeFormat('ar-EG', {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(iso))
+  } catch {
+    return formatDateTimeAr(iso)
+  }
+}
 
 export function AdminPaymentsPage() {
   const { user } = useAuth()
@@ -58,13 +75,23 @@ export function AdminPaymentsPage() {
             { key: 'item', header: 'البيان', render: (row) => paymentItemTitle(row) },
             {
               key: 'amount',
-              header: 'التحويل',
+              header: 'التحويل وتاريخ الطلب',
               render: (row) => (
-                <div className="text-xs space-y-0.5">
-                  <p className="text-sm font-bold text-navy-950">{formatEgp(row.amount_egp)}</p>
+                <div className="text-xs space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p className="text-sm font-bold text-navy-950">{formatEgp(row.amount_egp)}</p>
+                    <StatusBadge status={row.status} label="قيد المراجعة" />
+                  </div>
                   <p>{paymentMethodLabels[row.method]}</p>
                   {row.sender_number && <p dir="ltr">من: {row.sender_number}</p>}
-                  {row.transferred_at && <p>{formatDateTimeAr(row.transferred_at)}</p>}
+                  <p className="font-semibold text-navy-800">
+                    أُرسل الطلب: {formatFullDayTimeAr(row.submitted_at)}
+                  </p>
+                  {row.transferred_at && (
+                    <p className="text-navy-500">
+                      وقت التحويل المسجل: {formatFullDayTimeAr(row.transferred_at)}
+                    </p>
+                  )}
                 </div>
               ),
             },
