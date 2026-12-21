@@ -2141,7 +2141,11 @@ export function AdminExamsCertsPage() {
                           })
                         }
                       >
-                        {c.status === 'rejected' ? 'رفع الحجب وإصدار' : 'تأكيد الرسوم وإصدار'}
+                        {c.status === 'rejected'
+                          ? 'رفع الحجب وإصدار'
+                          : c.fee_egp <= 0
+                            ? 'اعتماد وإصدار الشهادة'
+                            : 'تأكيد الرسوم وإصدار'}
                       </Button>
                     ) : (
                       <a

@@ -59,10 +59,23 @@ export function ExamsAndCertsPage() {
     try {
       const res = await submitAttempt.mutateAsync({ examId: activeExam.id, answers })
       setResult(res)
+      if (res.passed && user) {
+        const alreadyRequested = myCerts.some(
+          (c) => c.exam_id === activeExam.id && c.status !== 'rejected',
+        )
+        if (!alreadyRequested) {
+          await requestCert.mutateAsync({
+            studentId: user.id,
+            exam: activeExam,
+            holderName: profile?.full_name || user.email || 'طالب بالأكاديمية',
+            proofFile: null,
+          })
+        }
+      }
     } catch (e) {
       setErr(getErrorMessage(e, 'تعذر إرسال الإجابات'))
     }
-  }, [activeExam, answers, submitAttempt])
+  }, [activeExam, answers, submitAttempt, user, myCerts, requestCert, profile?.full_name])
 
   useEffect(() => {
     autoSubmittedRef.current = false
@@ -130,11 +143,16 @@ export function ExamsAndCertsPage() {
         proofFile: file ?? null,
       })
       setProofFile(null)
-      const isInstantFree = exam.certificate_fee_egp <= 0 && !exam.external_provider
+      const isInstantFree =
+        exam.certificate_fee_egp <= 0 && !exam.external_provider && exam.cert_auto_issue !== false
+      const needsAdminReview =
+        exam.certificate_fee_egp <= 0 && !exam.external_provider && exam.cert_auto_issue === false
       setMsg(
         isInstantFree
           ? 'تم إصدار شهادتك المجانية فوراً! يمكنك تحميلها PDF أو مشاركتها الآن من قسم شهاداتي أدناه.'
-          : 'تم تسجيل طلب الشهادة بنجاح! يمكنك متابعة حالتها أسفل الصفحة.',
+          : needsAdminReview
+            ? 'انتظر حتى يعتمد الأدمن شهادتك بعد أن يراجع بياناتك التي اشتركت بها في الإيفنت، وسيتم الرد عليك قريباً.'
+            : 'تم تسجيل طلب الشهادة بنجاح! يمكنك متابعة حالتها أسفل الصفحة.',
       )
     } catch (e) {
       setErr(getErrorMessage(e, 'تعذر طلب الشهادة'))
@@ -208,7 +226,7 @@ export function ExamsAndCertsPage() {
                         {existing.status === 'issued'
                           ? 'تم إصدار شهادتك بالفعل ✓ يمكنك تحميلها من قسم شهاداتي أدناه.'
                           : existing.status === 'pending_review'
-                            ? 'تم إرسال طلب الشهادة وإيصال السداد — قيد مراجعة الإدارة.'
+                            ? 'انتظر حتى يعتمد الأدمن شهادتك بعد أن يراجع بياناتك التي اشتركت بها في الإيفنت، وسيتم الرد عليك قريباً.'
                             : 'تم تسجيل طلب الشهادة — يمكنك سداد الرسوم من قسم شهاداتي أدناه.'}
                       </p>
                     )
