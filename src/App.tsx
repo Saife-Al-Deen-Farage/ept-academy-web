@@ -18,6 +18,7 @@ const VerifyCertificatePage = lazy(() => import('@/pages/VerifyCertificatePage')
 const LeaderboardPage = lazy(() => import('@/pages/LeaderboardPage').then((m) => ({ default: m.LeaderboardPage })))
 const LiveRoomsPage = lazy(() => import('@/pages/LiveRoomsPage').then((m) => ({ default: m.LiveRoomsPage })))
 const InstructorApplyPage = lazy(() => import('@/pages/InstructorApplyPage').then((m) => ({ default: m.InstructorApplyPage })))
+const UpperVibeEventPage = lazy(() => import('@/pages/UpperVibeEventPage').then((m) => ({ default: m.UpperVibeEventPage })))
 const StudentCoursesPage = lazy(() => import('@/pages/StudentCoursesPage').then((m) => ({ default: m.StudentCoursesPage })))
 const StudentScholarshipPage = lazy(() => import('@/pages/StudentScholarshipPage').then((m) => ({ default: m.StudentScholarshipPage })))
 const StudentPaymentsPage = lazy(() => import('@/pages/StudentPaymentsPage').then((m) => ({ default: m.StudentPaymentsPage })))
@@ -63,6 +64,7 @@ export function App() {
               <Route path="/verify/:code" element={<VerifyCertificatePage />} />
               <Route path="/leaderboard" element={<LeaderboardPage />} />
               <Route path="/rooms" element={<LiveRoomsPage />} />
+              <Route path="/upper-vibe" element={<UpperVibeEventPage />} />
               <Route path="/privacy" element={<PrivacyPage />} />
               <Route path="/signin" element={<SignInPage />} />
               <Route path="/signup" element={<SignUpPage />} />

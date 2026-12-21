@@ -99,6 +99,14 @@ export function CourseDetailPage() {
             طلب التسجيل في الدورة
           </Button>
         )}
+        {course.price_egp > 0 && !isApprovedEnrolled && (
+          <ButtonLink
+            to={user ? `/student/pay?courseId=${course.id}&amount=${course.price_egp}` : '/signin'}
+            variant="gold"
+          >
+            الدفع المباشر (متاح كود الخصم)
+          </ButtonLink>
+        )}
         <ButtonLink to="/courses" variant="outline">
           العودة للدورات
         </ButtonLink>

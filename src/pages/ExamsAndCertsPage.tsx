@@ -24,7 +24,7 @@ import type { Exam } from '@/types/db'
 
 export function ExamsAndCertsPage() {
   const { user, profile } = useAuth()
-  const { data: exams = [], isLoading } = usePublishedExams(Boolean(user))
+  const { data: exams = [], isLoading } = usePublishedExams(true)
   const { data: rawMyCerts = [] } = useMyCertificates(user?.id)
   const myCerts = deduplicateStudentCerts(rawMyCerts)
   const { data: attempts = [] } = useMyAttempts(user?.id)
@@ -106,22 +106,6 @@ export function ExamsAndCertsPage() {
 
   const internationalExams = exams.filter((e) => e.exam_kind === 'international_prep')
   const academyExams = exams.filter((e) => e.exam_kind !== 'international_prep')
-
-  if (!user) {
-    return (
-      <Card className="mx-auto max-w-xl space-y-4 text-center py-10">
-        <Lock className="mx-auto h-10 w-10 text-gold-600" />
-        <h1 className="text-2xl font-bold text-navy-900">قسم الشهادات والامتحانات الدولية</h1>
-        <p className="text-sm text-navy-600">
-          للدخول إلى الامتحانات المعتمدة، ونماذج الشهادات، ومسار شهادات جوجل وأمازون، يرجى تسجيل الدخول أولاً.
-        </p>
-        <div className="flex justify-center gap-3 pt-2">
-          <ButtonLink to="/signin" variant="primary">تسجيل الدخول</ButtonLink>
-          <ButtonLink to="/signup" variant="gold">إنشاء حساب طالب</ButtonLink>
-        </div>
-      </Card>
-    )
-  }
 
   async function handleRequestCertificate(exam: Exam, file?: File | null) {
     if (!user) return
@@ -426,7 +410,18 @@ export function ExamsAndCertsPage() {
               </div>
 
               {activePortal === 'my_certs' ? (
-                myCerts.length === 0 ? (
+                !user ? (
+                  <div className="space-y-4 py-6 text-center">
+                    <Lock className="mx-auto h-9 w-9 text-gold-600" />
+                    <p className="text-sm font-semibold text-navy-700">
+                      سجّل الدخول لعرض شهاداتك المعتمدة برمز QR وتحميلها PDF أو إضافتها إلى LinkedIn.
+                    </p>
+                    <div className="flex justify-center gap-3">
+                      <ButtonLink to="/signin" variant="primary">تسجيل الدخول</ButtonLink>
+                      <ButtonLink to="/signup" variant="gold">إنشاء حساب طالب</ButtonLink>
+                    </div>
+                  </div>
+                ) : myCerts.length === 0 ? (
                   <EmptyState title="لم تصدر لك شهادات بعد" />
                 ) : (
                   <div className="space-y-6">
@@ -530,37 +525,56 @@ export function ExamsAndCertsPage() {
                                     الانتقال إلى منصة الامتحان ({exam.external_provider})
                                   </a>
                                 )}
-                                <FileInput
-                                  label="ارفع صورة/PDF شهادة Google أو Amazon بعد اجتيازها"
-                                  accept="image/*,application/pdf"
-                                  file={proofFile}
-                                  onChange={setProofFile}
-                                />
-                                <Button
-                                  size="sm"
-                                  variant="gold"
-                                  disabled={!proofFile}
-                                  loading={requestCert.isPending}
-                                  onClick={() => handleRequestCertificate(exam, proofFile)}
-                                >
-                                  <FileCheck2 className="h-4 w-4" />
-                                  إرسال الشهادة للحصول على شهادة الأكاديمية
-                                </Button>
+                                {!user ? (
+                                  <div className="flex flex-wrap gap-2 pt-1">
+                                    <ButtonLink to="/signin" size="sm" variant="primary">
+                                      سجّل الدخول لرفع الشهادة
+                                    </ButtonLink>
+                                    <ButtonLink to="/signup" size="sm" variant="gold">
+                                      إنشاء حساب
+                                    </ButtonLink>
+                                  </div>
+                                ) : (
+                                  <>
+                                    <FileInput
+                                      label="ارفع صورة/PDF شهادة Google أو Amazon بعد اجتيازها"
+                                      accept="image/*,application/pdf"
+                                      file={proofFile}
+                                      onChange={setProofFile}
+                                    />
+                                    <Button
+                                      size="sm"
+                                      variant="gold"
+                                      disabled={!proofFile}
+                                      loading={requestCert.isPending}
+                                      onClick={() => handleRequestCertificate(exam, proofFile)}
+                                    >
+                                      <FileCheck2 className="h-4 w-4" />
+                                      إرسال الشهادة للحصول على شهادة الأكاديمية
+                                    </Button>
+                                  </>
+                                )}
                               </div>
                             ) : (
                               <div className="flex flex-wrap items-center gap-2 border-t border-navy-50 pt-3">
-                                <Button
-                                  size="sm"
-                                  variant="primary"
-                                  onClick={() => {
-                                    setActivePortal(null)
-                                    setActiveExam(exam)
-                                    setResult(null)
-                                    setAnswers({})
-                                  }}
-                                >
-                                  بدء الاختبار
-                                </Button>
+                                {user ? (
+                                  <Button
+                                    size="sm"
+                                    variant="primary"
+                                    onClick={() => {
+                                      setActivePortal(null)
+                                      setActiveExam(exam)
+                                      setResult(null)
+                                      setAnswers({})
+                                    }}
+                                  >
+                                    بدء الاختبار
+                                  </Button>
+                                ) : (
+                                  <ButtonLink to="/signup" size="sm" variant="gold">
+                                    سجّل الآن لبدء الاختبار
+                                  </ButtonLink>
+                                )}
                                 {passedBefore &&
                                   (() => {
                                     const existing = myCerts.find((c) => c.exam_id === exam.id && c.status !== 'rejected')
