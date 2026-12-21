@@ -153,6 +153,28 @@ export function HomePage() {
         </section>
       </Reveal>
 
+      {/* New Valley x Upper Vibe Event Banner */}
+      <Reveal>
+        <section className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border-2 border-gold-400 bg-gradient-to-l from-navy-950 via-navy-900 to-navy-950 p-6 text-white shadow-lift">
+          <div className="space-y-1.5 max-w-2xl">
+            <Pill tone="gold">
+              <Sparkles className="h-3.5 w-3.5" />
+              إعلان هام — إيفنت الوادي الجديد × Upper Vibe
+            </Pill>
+            <h2 className="text-lg font-bold sm:text-xl">
+              خصم 50% لطلاب الوادي الجديد و Upper Vibe + امتحان شهادة الحضور المجانية
+            </h2>
+            <p className="text-xs text-navy-100 sm:text-sm">
+              استخدم كود الخصم <strong className="text-gold-300" dir="ltr">UPPERVIBE</strong> للحصول على خصم 50% على
+              الورش الأونلاين + اشتراك Canva Pro لمدة سنة + شهادة حضور مجانية معتمدة بـ QR Code.
+            </p>
+          </div>
+          <ButtonLink to="/new-valley" variant="gold" size="md">
+            عرض تفاصيل الإيفنت والخصومات
+          </ButtonLink>
+        </section>
+      </Reveal>
+
       {/* Featured Comprehensive Scholarship - VIP Gold/Navy */}
       {scholarship && (
         <Reveal delay={0.05}>
