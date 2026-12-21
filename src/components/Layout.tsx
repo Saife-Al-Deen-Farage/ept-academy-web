@@ -47,6 +47,19 @@ export function Layout() {
   const [confirmPhone, setConfirmPhone] = useState('')
   const [confirmSaving, setConfirmSaving] = useState(false)
   const [confirmError, setConfirmError] = useState('')
+  const [receiptModal, setReceiptModal] = useState<{ url: string; isPdf: boolean } | null>(null)
+
+  useEffect(() => {
+    function onOpenReceipt(e: Event) {
+      const ce = e as CustomEvent<{ url: string; isPdf: boolean }>
+      if (ce.detail?.url) {
+        e.preventDefault()
+        setReceiptModal(ce.detail)
+      }
+    }
+    window.addEventListener('ept:open-receipt', onOpenReceipt)
+    return () => window.removeEventListener('ept:open-receipt', onOpenReceipt)
+  }, [])
   const [notifPermission, setNotifPermission] = useState<NotificationPermission | 'unsupported'>(() => {
     if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported'
     return Notification.permission
@@ -528,6 +541,50 @@ export function Layout() {
       <StudentSupportWidget />
       <AcademyAssistant />
       <MascotBuddy />
+
+      {receiptModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/80 p-4 backdrop-blur-xs"
+          onClick={() => setReceiptModal(null)}
+        >
+          <div
+            className="w-full max-w-2xl space-y-3 rounded-3xl border border-navy-200 bg-white p-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-base font-bold text-navy-950">معاينة إيصال الدفع</h3>
+              <div className="flex items-center gap-2">
+                <a
+                  href={receiptModal.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-xl border border-navy-200 px-3 py-1 text-xs font-bold text-navy-700 hover:bg-navy-50"
+                >
+                  فتح بالحجم الكامل ↗
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setReceiptModal(null)}
+                  className="rounded-xl bg-navy-100 px-3 py-1 text-xs font-bold text-navy-900 hover:bg-navy-200"
+                >
+                  إغلاق ✕
+                </button>
+              </div>
+            </div>
+            <div className="max-h-[75vh] overflow-auto rounded-2xl bg-navy-50 p-2 flex items-center justify-center">
+              {receiptModal.isPdf ? (
+                <iframe src={receiptModal.url} title="إيصال الدفع" className="h-[70vh] w-full rounded-xl" />
+              ) : (
+                <img
+                  src={receiptModal.url}
+                  alt="إيصال الدفع"
+                  className="max-h-[72vh] w-auto rounded-xl object-contain"
+                />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {user && profile && !isAdmin && profile.name_confirmed === false && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/75 p-4 backdrop-blur-sm">

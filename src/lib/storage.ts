@@ -45,6 +45,13 @@ export async function getReceiptSignedUrl(path: string): Promise<string> {
 
 export async function openReceipt(path: string): Promise<void> {
   const url = await getReceiptSignedUrl(path)
+  if (typeof window !== 'undefined') {
+    const isPdf = path.toLowerCase().split('?')[0].endsWith('.pdf')
+    const handled = !window.dispatchEvent(
+      new CustomEvent('ept:open-receipt', { detail: { url, isPdf }, cancelable: true }),
+    )
+    if (handled) return
+  }
   window.open(url, '_blank', 'noopener,noreferrer')
 }
 
