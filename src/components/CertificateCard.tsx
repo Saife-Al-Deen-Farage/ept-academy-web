@@ -326,7 +326,6 @@ export function CertificateCard({
     `كل الشكر والتقدير لـ @EPT Academy على الدعم والتدريب العملي.`,
     `📄 رابط التحقق من الشهادة: ${verifyUrl}`,
     `✅ كود التحقق: ${cert.cert_code}`,
-    `🔗 صفحة الأكاديمية: https://www.linkedin.com/company/146195376/`,
     `#EPT_Academy #شهادة_معتمدة #تطوير_المهارات`,
   ].join('\n\n')
   const linkedInPostUrl = `https://www.linkedin.com/feed/?shareActive=true&text=${encodeURIComponent(linkedInPostText)}`
