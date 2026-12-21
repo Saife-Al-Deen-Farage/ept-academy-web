@@ -412,7 +412,24 @@ export function LiveRoomsPage() {
                 <div className="max-h-56 space-y-2 overflow-y-auto">
                   {messages.map((m) => (
                     <div key={m.id} className="rounded-lg bg-white p-2.5 text-xs shadow-xs">
-                      <p className="text-navy-900">{m.body}</p>
+                      <p className="text-navy-900 whitespace-pre-wrap break-words">
+                        {m.body.split(/(https?:\/\/[^\s]+)/g).map((part, i) =>
+                          /^https?:\/\//.test(part) ? (
+                            <a
+                              key={i}
+                              href={part}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="font-bold text-gold-700 underline hover:text-gold-600"
+                              dir="ltr"
+                            >
+                              {part}
+                            </a>
+                          ) : (
+                            part
+                          ),
+                        )}
+                      </p>
                       <p className="mt-0.5 text-[10px] text-navy-400">{formatDateTimeAr(m.created_at)}</p>
                     </div>
                   ))}
@@ -437,9 +454,14 @@ export function LiveRoomsPage() {
       )}
 
       {(() => {
-        const visibleRooms = rooms.filter(
-          (r) => (r.is_active && r.price_status === 'approved') || isAdmin || (user && r.instructor_id === user.id),
-        )
+        const visibleRooms = rooms.filter((r) => {
+          const canSeePrivate =
+            !r.is_members_only ||
+            isAdmin ||
+            (user && (r.instructor_id === user.id || r.allowed_member_ids?.includes(user.id)))
+          if (!canSeePrivate) return false
+          return (r.is_active && r.price_status === 'approved') || isAdmin || (user && r.instructor_id === user.id)
+        })
         if (isLoading) return <p className="text-sm text-navy-500">جاري تحميل الغرف...</p>
         if (visibleRooms.length === 0) return <EmptyState title="لا توجد غرف محاضرات متاحة حالياً" />
         return (

@@ -198,6 +198,8 @@ export function useUpdateLiveRoom() {
       certificateRightsAr?: string
       certificateTemplateId?: string | null
       certificateApproved?: boolean
+      isMembersOnly?: boolean
+      allowedMemberIds?: string[]
     }) => {
       const updates: Partial<LiveRoom> = {}
       if (params.titleAr !== undefined) updates.title_ar = params.titleAr.trim()
@@ -211,6 +213,8 @@ export function useUpdateLiveRoom() {
       if (params.certificateRightsAr !== undefined) updates.certificate_rights_ar = params.certificateRightsAr.trim()
       if (params.certificateTemplateId !== undefined) updates.certificate_template_id = params.certificateTemplateId
       if (params.certificateApproved !== undefined) updates.certificate_approved = params.certificateApproved
+      if (params.isMembersOnly !== undefined) updates.is_members_only = params.isMembersOnly
+      if (params.allowedMemberIds !== undefined) updates.allowed_member_ids = params.allowedMemberIds
       if (params.coverFile) {
         updates.cover_path = await uploadPublicMedia(params.coverFile, 'rooms')
       }

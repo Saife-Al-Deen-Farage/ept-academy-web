@@ -1,10 +1,12 @@
 import { useState, type ReactNode } from 'react'
-import { AlertCircle, Bell, Download, Inbox, Trash2 } from 'lucide-react'
+import { AlertCircle, Bell, Download, Inbox, MessageCircle, MessageSquare, Trash2 } from 'lucide-react'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/EmptyState'
-import { Input, Select } from '@/components/ui/Input'
+import { Input, Select, Textarea } from '@/components/ui/Input'
 import { Table } from '@/components/ui/Table'
+import { useAuth } from '@/features/auth/useAuth'
+import { useAllProfiles } from '@/features/profile/useProfile'
 import { useCourses } from '@/features/courses/useCourses'
 import { useAllExamsAdmin } from '@/features/exams/useExams'
 import { useCertificatesAdmin } from '@/features/exams/useExams'
@@ -22,15 +24,21 @@ import {
 } from '@/features/revenue/useRevenue'
 import { useSchedules } from '@/features/schedule/useSchedule'
 import { useBankSettings } from '@/features/settings/useSettings'
-import { useAdminSupportInbox } from '@/features/support/useSupportMessages'
+import { useAdminSupportInbox, useSendAdminSupportReply } from '@/features/support/useSupportMessages'
 import { downloadExcel } from '@/lib/csv'
 import { paymentMethodLabels, revenueSourceLabels } from '@/lib/labels'
-import { formatDateTimeAr, formatEgp } from '@/lib/utils'
+import { formatDateTimeAr, formatEgp, whatsappLink } from '@/lib/utils'
 import type { RevenueEntry } from '@/types/db'
 
 export function AdminDashboardPage() {
+  const { user } = useAuth()
   const [range, setRange] = useState<RevenueRange>('30d')
   const [selectedMonth, setSelectedMonth] = useState('')
+  const { data: profiles = [] } = useAllProfiles()
+  const sendReply = useSendAdminSupportReply()
+  const [chatTarget, setChatTarget] = useState<{ studentId: string; name: string; item: string } | null>(null)
+  const [chatBody, setChatBody] = useState('')
+  const [chatSent, setChatSent] = useState('')
   const { data: counts } = useAdminCounts()
   const { data: entries = [], isLoading } = useRevenueEntries(range, selectedMonth)
   const deleteRevenue = useDeleteRevenueEntry()
@@ -335,6 +343,54 @@ export function AdminDashboardPage() {
               { key: 'sender', header: 'المحول منه', render: (r) => <span dir="ltr">{r.sender_number || '—'}</span> },
               { key: 'date', header: 'تاريخ الاعتماد', render: (r) => formatDateTimeAr(r.decided_at) },
               {
+                key: 'contact',
+                header: 'تواصل',
+                render: (r) => {
+                  const phone = r.payer_phone || r.sender_number
+                  const wa = phone
+                    ? whatsappLink(phone, `مرحباً ${r.payer_name}، بخصوص (${r.item_title || revenueSourceLabels[r.source]}) في أكاديمية EPT.`)
+                    : null
+                  const matchedProfile = profiles.find(
+                    (p) =>
+                      (r.payer_phone && p.phone === r.payer_phone) ||
+                      (r.payer_name && p.full_name.trim() === r.payer_name.trim()),
+                  )
+                  return (
+                    <div className="flex flex-wrap gap-1.5">
+                      {matchedProfile && (
+                        <Button
+                          size="sm"
+                          variant="gold"
+                          onClick={() => {
+                            setChatTarget({
+                              studentId: matchedProfile.id,
+                              name: r.payer_name,
+                              item: r.item_title || revenueSourceLabels[r.source],
+                            })
+                            setChatBody('')
+                            setChatSent('')
+                          }}
+                        >
+                          <MessageSquare className="h-3.5 w-3.5" />
+                          شات
+                        </Button>
+                      )}
+                      {wa && (
+                        <a
+                          href={wa}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex h-8 items-center gap-1 rounded-xl bg-emerald-600 px-2.5 text-xs font-bold text-white hover:bg-emerald-500"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" />
+                          واتساب
+                        </a>
+                      )}
+                    </div>
+                  )
+                },
+              },
+              {
                 key: 'actions',
                 header: 'حذف',
                 render: (r) => (
@@ -357,6 +413,61 @@ export function AdminDashboardPage() {
           />
         )}
       </section>
+
+      {chatTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/60 p-4 backdrop-blur-xs"
+          onClick={() => setChatTarget(null)}
+        >
+          <div
+            className="w-full max-w-md space-y-4 rounded-3xl border border-navy-200 bg-white p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-navy-950">مراسلة {chatTarget.name}</h3>
+              <button
+                type="button"
+                onClick={() => setChatTarget(null)}
+                className="rounded-xl px-2 py-1 text-xs font-bold text-navy-500 hover:bg-navy-100"
+              >
+                ✕
+              </button>
+            </div>
+            <p className="text-xs text-navy-500">بخصوص: {chatTarget.item}</p>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault()
+                if (!user || !chatBody.trim()) return
+                await sendReply.mutateAsync({
+                  adminId: user.id,
+                  studentId: chatTarget.studentId,
+                  body: chatBody.trim(),
+                })
+                setChatBody('')
+                setChatSent('تم إرسال الرسالة للطالب في شات الموقع وإشعاره بنجاح ✓')
+              }}
+              className="space-y-3"
+            >
+              <Textarea
+                label="نص الرسالة (يمكنك وضع روابط واتساب / تليجرام / بيانات الحساب)"
+                rows={3}
+                required
+                value={chatBody}
+                onChange={(e) => setChatBody(e.target.value)}
+              />
+              {chatSent && <p className="rounded-xl bg-emerald-50 p-2.5 text-xs font-bold text-emerald-800">{chatSent}</p>}
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" onClick={() => setChatTarget(null)}>
+                  إغلاق
+                </Button>
+                <Button type="submit" variant="gold" loading={sendReply.isPending}>
+                  إرسال في الشات
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

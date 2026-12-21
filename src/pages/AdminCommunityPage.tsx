@@ -1,12 +1,17 @@
 import { useState } from 'react'
-import { Award } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { Award, Send, Users } from 'lucide-react'
 import { StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Input, Select, Textarea } from '@/components/ui/Input'
 import { Table } from '@/components/ui/Table'
 import { useAuth } from '@/features/auth/useAuth'
+import { useCourses } from '@/features/courses/useCourses'
 import { useCertificateTemplates } from '@/features/exams/useExams'
+import { useAllProfiles } from '@/features/profile/useProfile'
+import { useSendBulkSupportMessage } from '@/features/support/useSupportMessages'
+import { supabase } from '@/lib/supabase'
 import {
   useDecideInstructorApp,
   useDecideRoomPrice,
@@ -15,6 +20,7 @@ import {
   useInstructorAppsAdmin,
   useLiveRooms,
   useRoomTicketsAdmin,
+  useSendRoomMessage,
   useUpdateLiveRoom,
 } from '@/features/community/useCommunity'
 import { openReceipt, publicMediaUrl } from '@/lib/storage'
@@ -38,6 +44,7 @@ export function AdminCommunityPage() {
   const [titleMap, setTitleMap] = useState<Record<string, string>>({})
 
   const [certModalRoom, setCertModalRoom] = useState<LiveRoom | null>(null)
+  const [membersModalRoom, setMembersModalRoom] = useState<LiveRoom | null>(null)
   const [certEnabled, setCertEnabled] = useState(false)
   const [certApproved, setCertApproved] = useState(false)
   const [certTitle, setCertTitle] = useState('')
@@ -217,6 +224,14 @@ export function AdminCommunityPage() {
                         اعتماد وفتح
                       </Button>
                     )}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setMembersModalRoom(r)}
+                    >
+                      <Users className="h-3.5 w-3.5" />
+                      الأعضاء والرسائل{r.is_members_only ? ` (${r.allowed_member_ids?.length ?? 0})` : ''}
+                    </Button>
                     <Button
                       size="sm"
                       variant={r.has_certificate && !r.certificate_approved ? 'gold' : 'outline'}
@@ -473,6 +488,226 @@ export function AdminCommunityPage() {
           </div>
         </div>
       )}
+      {membersModalRoom && (
+        <RoomMembersModal room={membersModalRoom} onClose={() => setMembersModalRoom(null)} />
+      )}
+    </div>
+  )
+}
+
+function RoomMembersModal({ room, onClose }: { room: LiveRoom; onClose: () => void }) {
+  const { user } = useAuth()
+  const { data: profiles = [] } = useAllProfiles()
+  const { data: courses = [] } = useCourses(true)
+  const updateRoom = useUpdateLiveRoom()
+  const sendBulk = useSendBulkSupportMessage()
+  const sendRoomMsg = useSendRoomMessage()
+
+  const { data: approvedEnrollments = [] } = useQuery({
+    queryKey: ['approved-enrollments-all'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('enrollments')
+        .select('student_id, course_id')
+        .eq('status', 'approved')
+      if (error) throw error
+      return data ?? []
+    },
+  })
+
+  const [courseFilter, setCourseFilter] = useState('')
+  const [search, setSearch] = useState('')
+  const [isMembersOnly, setIsMembersOnly] = useState(Boolean(room.is_members_only))
+  const [selectedIds, setSelectedIds] = useState<string[]>(room.allowed_member_ids ?? [])
+  const [groupMsg, setGroupMsg] = useState('')
+  const [groupLink, setGroupLink] = useState('')
+  const [statusMsg, setStatusMsg] = useState('')
+
+  const filteredProfiles = profiles.filter((p) => {
+    if (courseFilter) {
+      const enrolled = approvedEnrollments.some((e) => e.course_id === courseFilter && e.student_id === p.id)
+      if (!enrolled) return false
+    }
+    if (search.trim()) {
+      const q = search.trim().toLowerCase()
+      return p.full_name.toLowerCase().includes(q) || p.phone.includes(q)
+    }
+    return true
+  })
+
+  function toggleStudent(id: string) {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  }
+
+  function selectAllFiltered() {
+    const next = new Set(selectedIds)
+    filteredProfiles.forEach((p) => next.add(p.id))
+    setSelectedIds(Array.from(next))
+  }
+
+  function deselectAllFiltered() {
+    const filteredSet = new Set(filteredProfiles.map((p) => p.id))
+    setSelectedIds((prev) => prev.filter((id) => !filteredSet.has(id)))
+  }
+
+  async function handleSaveMembers() {
+    await updateRoom.mutateAsync({
+      id: room.id,
+      isMembersOnly,
+      allowedMemberIds: selectedIds,
+    })
+    setStatusMsg(`تم حفظ إعدادات الغرفة (${selectedIds.length} عضو محدد) ✓`)
+  }
+
+  async function handleSendGroupMessage() {
+    if (!groupMsg.trim() && !groupLink.trim()) return
+    const fullText = [
+      `[${room.title_ar}]`,
+      groupMsg.trim(),
+      groupLink.trim() ? `رابط الجروب: ${groupLink.trim()}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n')
+
+    if (selectedIds.length > 0) {
+      await sendBulk.mutateAsync({ studentIds: selectedIds, body: fullText })
+    }
+    if (user) {
+      await sendRoomMsg.mutateAsync({ roomId: room.id, senderId: user.id, body: fullText })
+    }
+    setGroupMsg('')
+    setGroupLink('')
+    setStatusMsg(
+      selectedIds.length > 0
+        ? `تم إرسال الرسالة والرابط لـ ${selectedIds.length} عضو + داخل شات الغرفة بنجاح ✓`
+        : 'تم نشر الرسالة والرابط داخل شات الغرفة بنجاح ✓',
+    )
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/60 p-4 backdrop-blur-xs"
+      onClick={onClose}
+    >
+      <div
+        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto space-y-4 rounded-3xl border border-navy-200 bg-white p-6 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h3 className="text-lg font-bold text-navy-950">أعضاء الغرفة والرسائل الجماعية</h3>
+            <p className="text-xs text-navy-500">الغرفة: {room.title_ar}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl px-2.5 py-1 text-xs font-bold text-navy-500 hover:bg-navy-100"
+          >
+            إغلاق ✕
+          </button>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Select
+            label="تصفية حسب المشتركين في دورة معينة"
+            value={courseFilter}
+            onChange={(e) => setCourseFilter(e.target.value)}
+            options={[
+              { value: '', label: 'كل المستخدمين والطلاب' },
+              ...courses.map((c) => ({ value: c.id, label: c.title_ar })),
+            ]}
+          />
+          <Input
+            label="بحث بالاسم أو الهاتف"
+            placeholder="ابحث لاستثناء أو تحديد طالب..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex gap-2">
+            <Button type="button" size="sm" variant="outline" onClick={selectAllFiltered}>
+              تحديد الكل ({filteredProfiles.length})
+            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={deselectAllFiltered}>
+              إلغاء تحديد الكل
+            </Button>
+          </div>
+          <span className="text-xs font-bold text-navy-800">المحددون: {selectedIds.length}</span>
+        </div>
+
+        <div className="max-h-48 overflow-y-auto rounded-2xl border border-navy-100 divide-y divide-navy-50">
+          {filteredProfiles.length === 0 ? (
+            <p className="p-4 text-center text-xs text-navy-500">لا يوجد طلاب مطابقون للتصفية</p>
+          ) : (
+            filteredProfiles.map((p) => (
+              <label
+                key={p.id}
+                className="flex items-center justify-between gap-3 px-3 py-2 text-xs hover:bg-navy-50/50 cursor-pointer"
+              >
+                <span className="flex items-center gap-2 font-semibold text-navy-900">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.includes(p.id)}
+                    onChange={() => toggleStudent(p.id)}
+                  />
+                  {p.full_name || 'بدون اسم'}
+                </span>
+                <span className="text-navy-500" dir="ltr">
+                  {p.phone}
+                </span>
+              </label>
+            ))
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gold-300 bg-gold-50/60 p-3">
+          <label className="flex items-center gap-2 text-xs font-bold text-navy-950">
+            <input
+              type="checkbox"
+              checked={isMembersOnly}
+              onChange={(e) => setIsMembersOnly(e.target.checked)}
+            />
+            قصر ظهور ودخول هذه الغرفة على الأعضاء المحددين فقط
+          </label>
+          <Button type="button" size="sm" variant="gold" loading={updateRoom.isPending} onClick={handleSaveMembers}>
+            حفظ أعضاء الغرفة
+          </Button>
+        </div>
+
+        <div className="space-y-3 rounded-2xl border border-navy-100 bg-navy-50/40 p-4">
+          <p className="text-xs font-bold text-navy-950">
+            إرسال رسالة جماعية + رابط (واتساب / تليجرام) لأعضاء المجموعة:
+          </p>
+          <Textarea
+            label="نص الرسالة الجماعية"
+            rows={2}
+            placeholder="مثال: أهلاً بكم في مجموعة التصميم، انضموا لجروب الواتساب من الرابط أدناه..."
+            value={groupMsg}
+            onChange={(e) => setGroupMsg(e.target.value)}
+          />
+          <Input
+            label="رابط جروب واتساب / تليجرام (اختياري)"
+            dir="ltr"
+            placeholder="https://chat.whatsapp.com/... أو https://t.me/..."
+            value={groupLink}
+            onChange={(e) => setGroupLink(e.target.value)}
+          />
+          <Button
+            type="button"
+            size="sm"
+            variant="primary"
+            loading={sendBulk.isPending || sendRoomMsg.isPending}
+            onClick={handleSendGroupMessage}
+          >
+            <Send className="h-3.5 w-3.5" />
+            إرسال للأعضاء المحددين ({selectedIds.length}) + شات الغرفة
+          </Button>
+        </div>
+
+        {statusMsg && <p className="rounded-xl bg-emerald-50 p-3 text-xs font-bold text-emerald-800">{statusMsg}</p>}
+      </div>
     </div>
   )
 }

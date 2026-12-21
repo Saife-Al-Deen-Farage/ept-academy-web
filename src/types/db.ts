@@ -1257,6 +1257,8 @@ export interface Database {
           certificate_rights_ar: string
           certificate_template_id: string | null
           certificate_approved: boolean
+          is_members_only: boolean
+          allowed_member_ids: string[]
           created_at: string
         }
         Insert: {
@@ -1280,6 +1282,8 @@ export interface Database {
           certificate_rights_ar?: string
           certificate_template_id?: string | null
           certificate_approved?: boolean
+          is_members_only?: boolean
+          allowed_member_ids?: string[]
           created_at?: string
         }
         Update: {
@@ -1303,6 +1307,8 @@ export interface Database {
           certificate_rights_ar?: string
           certificate_template_id?: string | null
           certificate_approved?: boolean
+          is_members_only?: boolean
+          allowed_member_ids?: string[]
           created_at?: string
         }
         Relationships: []
