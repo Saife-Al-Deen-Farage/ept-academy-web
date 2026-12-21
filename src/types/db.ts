@@ -896,6 +896,7 @@ export interface Database {
           target_stage: EducationStage | null
           target_grade: number | null
           created_by: string | null
+          ends_at: string | null
           created_at: string
         }
         Insert: {
@@ -909,6 +910,7 @@ export interface Database {
           target_stage?: EducationStage | null
           target_grade?: number | null
           created_by?: string | null
+          ends_at?: string | null
           created_at?: string
         }
         Update: {
@@ -922,6 +924,7 @@ export interface Database {
           target_stage?: EducationStage | null
           target_grade?: number | null
           created_by?: string | null
+          ends_at?: string | null
           created_at?: string
         }
         Relationships: []
@@ -978,6 +981,7 @@ export interface Database {
           template_id: string | null
           is_published: boolean
           created_by: string | null
+          ends_at: string | null
           created_at: string
         }
         Insert: {
@@ -1004,6 +1008,7 @@ export interface Database {
           template_id?: string | null
           is_published?: boolean
           created_by?: string | null
+          ends_at?: string | null
           created_at?: string
         }
         Update: {
@@ -1030,6 +1035,7 @@ export interface Database {
           template_id?: string | null
           is_published?: boolean
           created_by?: string | null
+          ends_at?: string | null
           created_at?: string
         }
         Relationships: []
@@ -1452,6 +1458,7 @@ export interface Database {
           new_start_time: string | null
           reason: string
           created_by: string | null
+          ends_at: string | null
           created_at: string
         }
         Insert: {
@@ -1463,6 +1470,7 @@ export interface Database {
           new_start_time?: string | null
           reason?: string
           created_by?: string | null
+          ends_at?: string | null
           created_at?: string
         }
         Update: {
@@ -1474,6 +1482,7 @@ export interface Database {
           new_start_time?: string | null
           reason?: string
           created_by?: string | null
+          ends_at?: string | null
           created_at?: string
         }
         Relationships: []

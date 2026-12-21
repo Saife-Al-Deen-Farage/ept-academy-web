@@ -14,7 +14,7 @@ import { useAnnouncements, useHonors, usePartners } from '@/features/content/use
 import { useCourses } from '@/features/courses/useCourses'
 import { discountPercent, useProducts } from '@/features/products/useProducts'
 import { useFeaturedScholarship } from '@/features/scholarship/useScholarship'
-import { useSiteSettings } from '@/features/settings/useSettings'
+import { useMemberCounterSettings, usePublicMemberCounts, useSiteSettings } from '@/features/settings/useSettings'
 import { publicMediaUrl } from '@/lib/storage'
 import { formatDateAr, formatEgp, isInternalUrl, safeUrl } from '@/lib/utils'
 
@@ -55,6 +55,8 @@ export function HomePage() {
   const [activeSlide, setActiveSlide] = useState(0)
   const [lightboxSrc, setLightboxSrc] = useState<{ src: string; caption: string } | null>(null)
   const { data: site } = useSiteSettings()
+  const { data: counterSettings } = useMemberCounterSettings()
+  const { data: liveCounts } = usePublicMemberCounts()
   const { data: courses = [], isLoading: loadingCourses } = useCourses(false)
   const { data: scholarship } = useFeaturedScholarship()
   const { data: offers = [] } = useAnnouncements({ placement: 'offer' })
@@ -106,6 +108,27 @@ export function HomePage() {
                   المنتجات الرقمية
                 </ButtonLink>
               </div>
+              {counterSettings?.enabled && liveCounts && (() => {
+                const realVal =
+                  counterSettings.scope === 'students'
+                    ? liveCounts.students_count
+                    : counterSettings.scope === 'instructors'
+                      ? liveCounts.instructors_count
+                      : liveCounts.total_count
+                const shownCount =
+                  counterSettings.mode === 'with_base'
+                    ? counterSettings.base_offset + realVal
+                    : realVal
+                return (
+                  <div className="inline-flex items-center gap-2 rounded-2xl border border-gold-400/40 bg-white/10 px-4 py-2 text-xs font-bold text-gold-200 backdrop-blur-xs">
+                    <Users className="h-4 w-4 text-gold-400" />
+                    <span>
+                      انضم إلى <strong className="text-white text-sm">{shownCount.toLocaleString('ar-EG')}</strong>{' '}
+                      {counterSettings.label_ar}
+                    </span>
+                  </div>
+                )
+              })()}
             </div>
 
             <div className="flex flex-col items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">

@@ -72,13 +72,66 @@ export function useThemeSettings() {
   })
 }
 
+export interface MemberCounterSettings {
+  enabled: boolean
+  mode: 'real' | 'with_base'
+  scope: 'total' | 'students' | 'instructors'
+  base_offset: number
+  label_ar: string
+}
+
+export interface PublicMemberCounts {
+  students_count: number
+  instructors_count: number
+  total_count: number
+}
+
+export function useMemberCounterSettings() {
+  return useQuery({
+    queryKey: ['settings', 'member_counter'],
+    queryFn: async (): Promise<MemberCounterSettings> => {
+      const { data, error } = await supabase
+        .from('settings')
+        .select('value')
+        .eq('key', 'member_counter')
+        .maybeSingle()
+      if (error) throw error
+      const v = (data?.value ?? {}) as Partial<MemberCounterSettings>
+      return {
+        enabled: v.enabled ?? true,
+        mode: v.mode === 'with_base' ? 'with_base' : 'real',
+        scope: v.scope === 'students' || v.scope === 'instructors' ? v.scope : 'total',
+        base_offset: Number(v.base_offset) || 0,
+        label_ar: v.label_ar || 'طالب ومستخدم مسجل بالأكاديمية',
+      }
+    },
+  })
+}
+
+export function usePublicMemberCounts() {
+  return useQuery({
+    queryKey: ['public-member-counts'],
+    refetchInterval: 30000,
+    queryFn: async (): Promise<PublicMemberCounts> => {
+      const { data, error } = await (supabase as unknown as { rpc: (fn: string) => Promise<{ data: any; error: any }> }).rpc('get_public_member_counts')
+      if (error) throw error
+      const row = Array.isArray(data) ? data[0] : data
+      return {
+        students_count: Number(row?.students_count) || 0,
+        instructors_count: Number(row?.instructors_count) || 0,
+        total_count: Number(row?.total_count) || 0,
+      }
+    },
+  })
+}
+
 /** Admin only (enforced by RLS). */
 export function useSaveSetting() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (params: {
-      key: 'bank_transfer' | 'site' | 'theme'
-      value: BankTransferSettings | SiteSettings | ThemeSettings
+      key: 'bank_transfer' | 'site' | 'theme' | 'member_counter'
+      value: BankTransferSettings | SiteSettings | ThemeSettings | MemberCounterSettings
     }) => {
       const { error } = await supabase
         .from('settings')

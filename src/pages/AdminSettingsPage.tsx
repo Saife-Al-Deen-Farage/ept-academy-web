@@ -14,9 +14,12 @@ import {
   emptyBankSettings,
   emptySiteSettings,
   useBankSettings,
+  useMemberCounterSettings,
+  usePublicMemberCounts,
   useSaveSetting,
   useSiteSettings,
   useThemeSettings,
+  type MemberCounterSettings,
   type SiteThemeId,
   type ThemeSettings,
 } from '@/features/settings/useSettings'
@@ -30,6 +33,8 @@ export function AdminSettingsPage() {
   const { data: siteData } = useSiteSettings()
   const { data: bankData } = useBankSettings()
   const { data: themeData } = useThemeSettings()
+  const { data: counterData } = useMemberCounterSettings()
+  const { data: liveCounts } = usePublicMemberCounts()
   const { data: profiles = [] } = useAllProfiles()
   const saveSetting = useSaveSetting()
   const changeRole = useChangeRole()
@@ -42,6 +47,18 @@ export function AdminSettingsPage() {
   const [directMsgSent, setDirectMsgSent] = useState(false)
   const [permDraft, setPermDraft] = useState<UserPermissionsMap>({})
   const [permSaved, setPermSaved] = useState(false)
+  const [counterDraft, setCounterDraft] = useState<MemberCounterSettings>({
+    enabled: true,
+    mode: 'real',
+    scope: 'total',
+    base_offset: 0,
+    label_ar: 'طالب ومستخدم مسجل بالأكاديمية',
+  })
+  const [counterSavedMsg, setCounterSavedMsg] = useState('')
+
+  useEffect(() => {
+    if (counterData) setCounterDraft(counterData)
+  }, [counterData])
 
   function openUserModal(u: Profile) {
     setSelectedUser(u)
@@ -253,6 +270,127 @@ export function AdminSettingsPage() {
               <Button type="submit" variant="gold" loading={saveSetting.isPending}>حفظ بيانات التحويل</Button>
             </form>
           </CollapsibleSection>
+        </div>
+      </CollapsibleSection>
+
+      {/* Public Member Counter Control */}
+      <CollapsibleSection
+        title="عداد المسجلين على الموقع"
+        subtitle="التحكم في إظهار أو إخفاء عدد الطلاب والمدربين أو البدء من رقم أساسي (مثل 500 + المسجلين الجدد)"
+        badge={counterDraft.enabled ? 'ظاهر' : 'مخفي'}
+        icon={<Users className="h-5 w-5" />}
+        defaultOpen={false}
+      >
+        <div className="space-y-4">
+          {liveCounts && (
+            <div className="flex flex-wrap gap-2 text-xs">
+              <span className="rounded-xl bg-navy-100 px-3 py-1.5 font-bold text-navy-900">
+                الطلاب الفعليون: {liveCounts.students_count}
+              </span>
+              <span className="rounded-xl bg-navy-100 px-3 py-1.5 font-bold text-navy-900">
+                المدربون الفعليون: {liveCounts.instructors_count}
+              </span>
+              <span className="rounded-xl bg-emerald-100 px-3 py-1.5 font-bold text-emerald-900">
+                الإجمالي الفعلي: {liveCounts.total_count}
+              </span>
+            </div>
+          )}
+
+          <label className="flex items-center gap-2 text-sm font-bold text-navy-900">
+            <input
+              type="checkbox"
+              checked={counterDraft.enabled}
+              onChange={(e) => setCounterDraft({ ...counterDraft, enabled: e.target.checked })}
+            />
+            إظهار عداد المسجلين للزوار والطلاب في الصفحة الرئيسية
+          </label>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Select
+              label="طريقة الحساب"
+              value={counterDraft.mode}
+              onChange={(e) =>
+                setCounterDraft({
+                  ...counterDraft,
+                  mode: e.target.value === 'with_base' ? 'with_base' : 'real',
+                })
+              }
+              options={[
+                { value: 'real', label: 'العدد الفعلي الحقيقي فقط' },
+                { value: 'with_base', label: 'يبدأ من رقم أساسي تحدده + المسجلين الفعليين' },
+              ]}
+            />
+            <Select
+              label="الفئة المحسوبة"
+              value={counterDraft.scope}
+              onChange={(e) =>
+                setCounterDraft({
+                  ...counterDraft,
+                  scope: e.target.value as MemberCounterSettings['scope'],
+                })
+              }
+              options={[
+                { value: 'total', label: 'الإجمالي (طلاب + مدربين + إدارة)' },
+                { value: 'students', label: 'الطلاب فقط' },
+                { value: 'instructors', label: 'المدربين فقط' },
+              ]}
+            />
+            {counterDraft.mode === 'with_base' && (
+              <Input
+                label="الرقم الأساسي المضاف (مثال: 500)"
+                type="number"
+                min="0"
+                dir="ltr"
+                value={String(counterDraft.base_offset)}
+                onChange={(e) =>
+                  setCounterDraft({
+                    ...counterDraft,
+                    base_offset: Math.max(0, Number(e.target.value) || 0),
+                  })
+                }
+              />
+            )}
+            <Input
+              label="النص الظاهر بجانب الرقم"
+              value={counterDraft.label_ar}
+              onChange={(e) => setCounterDraft({ ...counterDraft, label_ar: e.target.value })}
+            />
+          </div>
+
+          {(() => {
+            const realVal =
+              counterDraft.scope === 'students'
+                ? (liveCounts?.students_count ?? 0)
+                : counterDraft.scope === 'instructors'
+                  ? (liveCounts?.instructors_count ?? 0)
+                  : (liveCounts?.total_count ?? 0)
+            const previewVal =
+              counterDraft.mode === 'with_base' ? counterDraft.base_offset + realVal : realVal
+            return (
+              <p className="rounded-xl bg-gold-50 p-3 text-xs font-bold text-navy-900 border border-gold-300">
+                المعاينة للطلاب الآن:{' '}
+                {counterDraft.enabled
+                  ? `${previewVal.toLocaleString('ar-EG')} ${counterDraft.label_ar} (وأي شخص جديد يسجل يزيد +1 تلقائياً)`
+                  : 'مخفي عن الزوار'}
+              </p>
+            )
+          })()}
+
+          <div className="flex items-center gap-3">
+            <Button
+              type="button"
+              variant="gold"
+              loading={saveSetting.isPending}
+              onClick={async () => {
+                await saveSetting.mutateAsync({ key: 'member_counter', value: counterDraft })
+                setCounterSavedMsg('تم حفظ إعدادات العداد ✓')
+                setTimeout(() => setCounterSavedMsg(''), 2500)
+              }}
+            >
+              حفظ إعدادات العداد
+            </Button>
+            {counterSavedMsg && <span className="text-xs font-bold text-emerald-700">{counterSavedMsg}</span>}
+          </div>
         </div>
       </CollapsibleSection>
 

@@ -90,6 +90,34 @@ export function Layout() {
   })
 
   const activeTopNotice = myNotices.find((n) => !dismissedNoticeIds.includes(n.id)) ?? null
+  const [noticeNowTick, setNoticeNowTick] = useState(() => Date.now())
+
+  useEffect(() => {
+    if (!activeTopNotice?.ends_at) return
+    const timer = window.setInterval(() => setNoticeNowTick(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [activeTopNotice?.ends_at])
+
+  function formatNoticeTimer(endsAt: string | null | undefined): { ended: boolean; text: string } | null {
+    if (!endsAt) return null
+    const diffMs = new Date(endsAt).getTime() - noticeNowTick
+    const ended = diffMs <= 0
+    const absSec = Math.floor(Math.abs(diffMs) / 1000)
+    const days = Math.floor(absSec / 86400)
+    const hours = Math.floor((absSec % 86400) / 3600)
+    const mins = Math.floor((absSec % 3600) / 60)
+    const secs = absSec % 60
+    const parts = [
+      days > 0 ? `${days} يوم` : '',
+      hours > 0 || days > 0 ? `${hours} س` : '',
+      `${mins} د`,
+      !ended ? `${secs} ث` : '',
+    ].filter(Boolean)
+    return {
+      ended,
+      text: ended ? `⏱️ تم انتهاء الحدث منذ ${parts.join(' و ')}` : `⏳ متبقي: ${parts.join(' : ')}`,
+    }
+  }
 
   useEffect(() => {
     if (!user || isAdmin || myNotices.length === 0) return
@@ -363,7 +391,23 @@ export function Layout() {
                 <Megaphone className="h-4 w-4" />
               </span>
               <div className="min-w-0 text-xs">
-                <p className="font-bold text-gold-300">{activeTopNotice.title_ar}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-bold text-gold-300">{activeTopNotice.title_ar}</p>
+                  {(() => {
+                    const t = formatNoticeTimer(activeTopNotice.ends_at)
+                    if (!t) return null
+                    return (
+                      <span
+                        className={cn(
+                          'rounded-full px-2.5 py-0.5 text-[11px] font-extrabold',
+                          t.ended ? 'bg-rose-500/25 text-rose-200' : 'bg-gold-400/20 text-gold-200',
+                        )}
+                      >
+                        {t.text}
+                      </span>
+                    )
+                  })()}
+                </div>
                 {activeTopNotice.body_ar && (
                   <p className="text-navy-100 line-clamp-2">{activeTopNotice.body_ar}</p>
                 )}

@@ -45,6 +45,8 @@ export function AdminPromoAndNoticesPage() {
   const [targetOccupation, setTargetOccupation] = useState('school_student')
   const [targetStage, setTargetStage] = useState<EducationStage | ''>('')
   const [targetGrade, setTargetGrade] = useState('')
+  const [noticeHours, setNoticeHours] = useState('')
+  const [noticeEndsAt, setNoticeEndsAt] = useState('')
 
   async function handleAddPromo(e: FormEvent) {
     e.preventDefault()
@@ -75,6 +77,12 @@ export function AdminPromoAndNoticesPage() {
   async function handleAddNotice(e: FormEvent) {
     e.preventDefault()
     const effectiveTargetKind: NoticeTargetKind = isAdmin ? targetKind : 'course'
+    const computedEndsAt =
+      noticeHours.trim() !== '' && Number(noticeHours) > 0
+        ? new Date(Date.now() + Number(noticeHours) * 3600 * 1000).toISOString()
+        : noticeEndsAt
+          ? fromDateTimeLocal(noticeEndsAt)
+          : null
     await createNotice.mutateAsync({
       title_ar: noticeTitle.trim(),
       body_ar: noticeBody.trim(),
@@ -84,10 +92,13 @@ export function AdminPromoAndNoticesPage() {
       target_occupation: effectiveTargetKind === 'occupation' ? targetOccupation : null,
       target_stage: effectiveTargetKind === 'occupation' && targetOccupation === 'school_student' && targetStage ? targetStage : null,
       target_grade: effectiveTargetKind === 'occupation' && targetGrade ? Number(targetGrade) : null,
+      ends_at: computedEndsAt,
       created_by: user?.id ?? null,
     })
     setNoticeTitle('')
     setNoticeBody('')
+    setNoticeHours('')
+    setNoticeEndsAt('')
     setWaGroupUrl('')
   }
 
@@ -258,6 +269,30 @@ export function AdminPromoAndNoticesPage() {
                 )}
               </>
             )}
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input
+              label="تايمر تنازلي بالساعات من الآن (اختياري — مثال: 48)"
+              type="number"
+              min="1"
+              dir="ltr"
+              placeholder="48"
+              value={noticeHours}
+              onChange={(e) => {
+                setNoticeHours(e.target.value)
+                if (e.target.value) setNoticeEndsAt('')
+              }}
+            />
+            <Input
+              label="أو حدد تاريخ ووقت الانتهاء يدوياً"
+              type="datetime-local"
+              dir="ltr"
+              value={noticeEndsAt}
+              onChange={(e) => {
+                setNoticeEndsAt(e.target.value)
+                if (e.target.value) setNoticeHours('')
+              }}
+            />
           </div>
           <Textarea label="نص الرسالة" rows={2} value={noticeBody} onChange={(e) => setNoticeBody(e.target.value)} />
           <Button type="submit" loading={createNotice.isPending}>إرسال الإشعار للفئة</Button>
