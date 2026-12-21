@@ -101,7 +101,9 @@ export function SubmitPaymentPage() {
         promoCodeId: appliedPromo?.id ?? null,
         discountEgp,
       })
-      navigate(purpose === 'scholarship' ? '/student/scholarship' : '/student/payments')
+      navigate(purpose === 'scholarship' ? '/student/scholarship' : '/student/payments', {
+        state: { justSubmitted: true },
+      })
     } catch (err) {
       setError(getErrorMessage(err, 'حدث خطأ أثناء إرسال الإيصال'))
     }

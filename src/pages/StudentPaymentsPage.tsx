@@ -1,3 +1,5 @@
+import { useLocation } from 'react-router-dom'
+import { CheckCircle2 } from 'lucide-react'
 import { StatusBadge } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -10,7 +12,10 @@ import { formatDateAr, formatEgp } from '@/lib/utils'
 
 export function StudentPaymentsPage() {
   const { user } = useAuth()
+  const location = useLocation()
+  const justSubmitted = Boolean((location.state as { justSubmitted?: boolean } | null)?.justSubmitted)
   const { data: payments = [], isLoading } = useMyPayments(user?.id)
+  const hasPending = payments.some((p) => p.status === 'pending')
 
   if (isLoading) return <p className="text-sm text-navy-500">جاري تحميل المدفوعات...</p>
 
@@ -22,6 +27,27 @@ export function StudentPaymentsPage() {
           إرسال إيصال جديد
         </ButtonLink>
       </div>
+
+      {(justSubmitted || hasPending) && (
+        <div className="space-y-3 rounded-2xl border-2 border-emerald-400 bg-emerald-50 p-4 text-emerald-950 shadow-xs">
+          <div className="flex items-center gap-2 font-bold text-emerald-900">
+            <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+            <span>تم استلام إيصال الدفع بنجاح — انتظر، جاري مراجعة البيانات ✓</span>
+          </div>
+          <p className="text-xs leading-relaxed sm:text-sm">
+            سيتم مراجعة الإيصال واعتماده من الإدارة قريباً؛ وبعد الاعتماد مباشرة ستجد الكورس أو الورشة مفعّلة في حسابك ضمن قسم{' '}
+            <strong>«دوراتي»</strong>، كما سيتم إضافتك في <strong>غرفة المحاضرات</strong> الخاصة بالمجموعة والتي يُرسل عليها رابط الميتينج عند بدء الشرح مع المدرب.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <ButtonLink to="/student/courses" size="sm" variant="primary">
+              دوراتي
+            </ButtonLink>
+            <ButtonLink to="/rooms" size="sm" variant="outline">
+              غرف المحاضرات
+            </ButtonLink>
+          </div>
+        </div>
+      )}
 
       {payments.length === 0 ? (
         <EmptyState
