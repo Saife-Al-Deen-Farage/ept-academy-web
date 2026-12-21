@@ -565,6 +565,7 @@ export interface Database {
           target_audience: TargetAudience
           target_stage: EducationStage | null
           target_grade: number | null
+          tiers?: Array<{ label: string; price_egp: number }>
         }
         Insert: {
           id?: string
@@ -581,6 +582,7 @@ export interface Database {
           target_audience?: TargetAudience
           target_stage?: EducationStage | null
           target_grade?: number | null
+          tiers?: Array<{ label: string; price_egp: number }>
         }
         Update: {
           id?: string
@@ -597,6 +599,7 @@ export interface Database {
           target_audience?: TargetAudience
           target_stage?: EducationStage | null
           target_grade?: number | null
+          tiers?: Array<{ label: string; price_egp: number }>
         }
         Relationships: []
       }
@@ -704,6 +707,7 @@ export interface Database {
           target_audience: TargetAudience
           target_stage: EducationStage | null
           target_grade: number | null
+          tiers?: Array<{ label: string; price_egp: number }>
         }
         Insert: {
           id?: string
@@ -724,6 +728,7 @@ export interface Database {
           target_audience?: TargetAudience
           target_stage?: EducationStage | null
           target_grade?: number | null
+          tiers?: Array<{ label: string; price_egp: number }>
         }
         Update: {
           id?: string
@@ -744,6 +749,7 @@ export interface Database {
           target_audience?: TargetAudience
           target_stage?: EducationStage | null
           target_grade?: number | null
+          tiers?: Array<{ label: string; price_egp: number }>
         }
         Relationships: []
       }

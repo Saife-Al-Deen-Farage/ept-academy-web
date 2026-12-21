@@ -41,6 +41,11 @@ export function ProductsPage() {
   const [error, setError] = useState('')
   const [submittedEmail, setSubmittedEmail] = useState('')
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({})
+  const [selectedTierIdx, setSelectedTierIdx] = useState(0)
+
+  const productTiers = Array.isArray(selectedProduct?.tiers) ? selectedProduct.tiers : []
+  const activeTier = productTiers[selectedTierIdx] ?? null
+  const activeBasePrice = activeTier ? activeTier.price_egp : (selectedProduct?.price_egp ?? 0)
 
   useEffect(() => {
     if (profile) {
@@ -54,7 +59,10 @@ export function ProductsPage() {
 
   useEffect(() => {
     if (selectedProduct) {
-      setAmountEgp(String(selectedProduct.price_egp))
+      const tiers = Array.isArray(selectedProduct.tiers) ? selectedProduct.tiers : []
+      const initialPrice = tiers.length > 0 ? tiers[0].price_egp : selectedProduct.price_egp
+      setSelectedTierIdx(0)
+      setAmountEgp(String(initialPrice))
       setAppliedPromo(null)
       setDiscountEgp(0)
       setSubmittedEmail('')
@@ -84,6 +92,10 @@ export function ProductsPage() {
       return
     }
 
+    const finalNote = activeTier
+      ? `[الباقة: ${activeTier.label}]${note.trim() ? ` — ${note.trim()}` : ''}`
+      : note
+
     setError('')
     try {
       await placeOrder.mutateAsync({
@@ -97,7 +109,7 @@ export function ProductsPage() {
         senderNumber,
         transferredAt: fromDateTimeLocal(transferredAt),
         receiptFile,
-        note,
+        note: finalNote,
         promoCodeId: appliedPromo?.id ?? null,
         discountEgp,
       })
@@ -162,7 +174,14 @@ export function ProductsPage() {
                 </div>
                 <div className="flex items-center justify-between border-t border-navy-50 pt-3">
                   <div className="flex items-center gap-2">
-                    <span className="text-base font-bold text-navy-900">{formatEgp(product.price_egp)}</span>
+                    <span className="text-base font-bold text-navy-900">
+                      {Array.isArray(product.tiers) && product.tiers.length > 0
+                        ? `تبدأ من ${formatEgp(product.price_egp)}`
+                        : formatEgp(product.price_egp)}
+                    </span>
+                    {Array.isArray(product.tiers) && product.tiers.length > 0 && (
+                      <Pill tone="approved">{product.tiers.length} باقات</Pill>
+                    )}
                     {product.compare_at_price_egp && (
                       <span className="text-xs text-navy-400 line-through">
                         {formatEgp(product.compare_at_price_egp)}
@@ -267,14 +286,43 @@ export function ProductsPage() {
                     </div>
 
                     <form onSubmit={handleOrder} className="space-y-4">
+                      {productTiers.length > 0 && (
+                        <div className="space-y-2 rounded-2xl border border-gold-300 bg-gold-50/50 p-4">
+                          <p className="text-xs font-bold text-navy-950">اختر الباقة المناسبة لك:</p>
+                          <div className="grid gap-2 sm:grid-cols-2">
+                            {productTiers.map((tier, idx) => (
+                              <button
+                                key={tier.label}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedTierIdx(idx)
+                                  setAppliedPromo(null)
+                                  setDiscountEgp(0)
+                                  setAmountEgp(String(tier.price_egp))
+                                }}
+                                className={`flex items-center justify-between gap-2 rounded-xl border p-3 text-right text-xs transition ${
+                                  selectedTierIdx === idx
+                                    ? 'border-gold-500 bg-gold-100 font-bold text-navy-950 ring-2 ring-gold-300'
+                                    : 'border-navy-200 bg-white text-navy-800 hover:border-gold-300'
+                                }`}
+                              >
+                                <span>{tier.label}</span>
+                                <span className="shrink-0 font-extrabold text-navy-950">
+                                  {formatEgp(tier.price_egp)}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                       <PromoCodeBox
-                        basePrice={selectedProduct.price_egp}
+                        basePrice={activeBasePrice}
                         target="product"
                         applied={appliedPromo}
                         onApply={(promo, disc) => {
                           setAppliedPromo(promo)
                           setDiscountEgp(disc)
-                          setAmountEgp(String(Math.max(0, selectedProduct.price_egp - disc)))
+                          setAmountEgp(String(Math.max(0, activeBasePrice - disc)))
                         }}
                       />
                       <div className="grid gap-4 sm:grid-cols-2">
