@@ -206,6 +206,23 @@ export function SubmitPaymentPage() {
             }}
           />
 
+          {appliedPromo?.code?.toUpperCase() === 'UPPERVIBE' && (
+            <div className="space-y-1.5 rounded-2xl border-2 border-emerald-400 bg-emerald-50/90 p-4 text-xs text-emerald-950 shadow-xs">
+              <p className="text-sm font-extrabold text-emerald-900">
+                🎉 تفاصيل باقة كود UPPERVIBE:
+              </p>
+              <p className="leading-relaxed">
+                • <strong>180 ج.م</strong> لحضور الورشة (3 سيشنز أونلاين) +{' '}
+                <strong>70 ج.م</strong> ثمن طلب الشهادة المعتمدة بعد الامتحان النهائي (الإجمالي 250 ج.م).
+              </p>
+              <p className="leading-relaxed">
+                • تشمل الشهادة: <strong>رقم تحقق ID + رمز QR Code</strong> + إمكانية{' '}
+                <strong>المشاركة المباشرة على LinkedIn</strong> +{' '}
+                <strong>اشتراك Canva Pro لمدة سنة</strong>.
+              </p>
+            </div>
+          )}
+
           <div className="grid gap-4 sm:grid-cols-2">
             <Input
               label="المبلغ المدفوع (ج.م)"
