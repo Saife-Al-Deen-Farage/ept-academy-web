@@ -120,10 +120,10 @@ export function HomePage() {
                     ? counterSettings.base_offset + realVal
                     : realVal
                 return (
-                  <div className="inline-flex items-center gap-2 rounded-2xl border border-gold-400/40 bg-white/10 px-4 py-2 text-xs font-bold text-gold-200 backdrop-blur-xs">
-                    <Users className="h-4 w-4 text-gold-400" />
+                  <div className="inline-flex items-center gap-2.5 rounded-2xl border-2 border-gold-400 bg-gold-400/20 px-4 py-2.5 text-sm font-bold text-white shadow-sm backdrop-blur-xs">
+                    <Users className="h-5 w-5 text-gold-300" />
                     <span>
-                      انضم إلى <strong className="text-white text-sm">{shownCount.toLocaleString('ar-EG')}</strong>{' '}
+                      انضم إلى <strong className="text-gold-300 text-base">{shownCount.toLocaleString('ar-EG')}</strong>{' '}
                       {counterSettings.label_ar}
                     </span>
                   </div>

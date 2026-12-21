@@ -54,10 +54,14 @@ export function AdminSettingsPage() {
     base_offset: 0,
     label_ar: 'طالب ومستخدم مسجل بالأكاديمية',
   })
+  const [baseOffsetText, setBaseOffsetText] = useState('0')
   const [counterSavedMsg, setCounterSavedMsg] = useState('')
 
   useEffect(() => {
-    if (counterData) setCounterDraft(counterData)
+    if (counterData) {
+      setCounterDraft(counterData)
+      setBaseOffsetText(String(counterData.base_offset ?? 0))
+    }
   }, [counterData])
 
   function openUserModal(u: Profile) {
@@ -296,14 +300,31 @@ export function AdminSettingsPage() {
             </div>
           )}
 
-          <label className="flex items-center gap-2 text-sm font-bold text-navy-900">
-            <input
-              type="checkbox"
-              checked={counterDraft.enabled}
-              onChange={(e) => setCounterDraft({ ...counterDraft, enabled: e.target.checked })}
-            />
-            إظهار عداد المسجلين للزوار والطلاب في الصفحة الرئيسية
-          </label>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-navy-100 bg-navy-50/50 p-3">
+            <label className="flex items-center gap-2 text-sm font-bold text-navy-900">
+              <input
+                type="checkbox"
+                checked={counterDraft.enabled}
+                onChange={(e) => setCounterDraft({ ...counterDraft, enabled: e.target.checked })}
+              />
+              إظهار عداد المسجلين للزوار والطلاب في الصفحة الرئيسية
+            </label>
+            <Button
+              type="button"
+              size="sm"
+              variant={counterDraft.enabled ? 'danger' : 'gold'}
+              loading={saveSetting.isPending}
+              onClick={async () => {
+                const next = { ...counterDraft, enabled: !counterDraft.enabled }
+                setCounterDraft(next)
+                await saveSetting.mutateAsync({ key: 'member_counter', value: next })
+                setCounterSavedMsg(next.enabled ? 'تم إظهار العداد على الموقع ✓' : 'تم إخفاء العداد عن الموقع ✓')
+                setTimeout(() => setCounterSavedMsg(''), 2500)
+              }}
+            >
+              {counterDraft.enabled ? 'إخفاء العداد الآن' : 'إظهار العداد الآن'}
+            </Button>
+          </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Select
@@ -341,13 +362,15 @@ export function AdminSettingsPage() {
                 type="number"
                 min="0"
                 dir="ltr"
-                value={String(counterDraft.base_offset)}
-                onChange={(e) =>
+                value={baseOffsetText}
+                onChange={(e) => {
+                  const val = e.target.value
+                  setBaseOffsetText(val)
                   setCounterDraft({
                     ...counterDraft,
-                    base_offset: Math.max(0, Number(e.target.value) || 0),
+                    base_offset: Math.max(0, Number(val) || 0),
                   })
-                }
+                }}
               />
             )}
             <Input
