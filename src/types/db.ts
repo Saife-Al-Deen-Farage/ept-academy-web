@@ -91,6 +91,7 @@ export interface Database {
           referred_by: string | null
           points: number
           permissions: Record<string, Record<string, boolean>>
+          name_confirmed: boolean
         }
         Insert: {
           id: string
@@ -109,6 +110,7 @@ export interface Database {
           referred_by?: string | null
           points?: number
           permissions?: Record<string, Record<string, boolean>>
+          name_confirmed?: boolean
         }
         Update: {
           id?: string
@@ -127,6 +129,7 @@ export interface Database {
           referred_by?: string | null
           points?: number
           permissions?: Record<string, Record<string, boolean>>
+          name_confirmed?: boolean
         }
         Relationships: []
       }

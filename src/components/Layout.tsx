@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, Bell, Crown, MapPin, Megaphone, Menu, MessageCircle, Moon, RefreshCw, Sun, X } from 'lucide-react'
 import { showSystemNotification, subscribeToWebPush } from '@/lib/pushNotify'
+import { supabase } from '@/lib/supabase'
 import { AcademyAssistant } from '@/components/AcademyAssistant'
 import { InstallAppButton } from '@/components/InstallAppButton'
 import { MascotBuddy } from '@/components/MascotBuddy'
@@ -37,11 +38,15 @@ function NavItem({ to, label, onClick }: { to: string; label: string; onClick?: 
 }
 
 export function Layout() {
-  const { user, profile, isAdmin, isStaff, signOut } = useAuth()
+  const { user, profile, isAdmin, isStaff, signOut, refreshProfile } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const queryClient = useQueryClient()
   const [refreshing, setRefreshing] = useState(false)
+  const [confirmName, setConfirmName] = useState('')
+  const [confirmPhone, setConfirmPhone] = useState('')
+  const [confirmSaving, setConfirmSaving] = useState(false)
+  const [confirmError, setConfirmError] = useState('')
   const [notifPermission, setNotifPermission] = useState<NotificationPermission | 'unsupported'>(() => {
     if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported'
     return Notification.permission
@@ -523,6 +528,82 @@ export function Layout() {
       <StudentSupportWidget />
       <AcademyAssistant />
       <MascotBuddy />
+
+      {user && profile && !isAdmin && profile.name_confirmed === false && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/75 p-4 backdrop-blur-sm">
+          <form
+            onSubmit={async (e: FormEvent) => {
+              e.preventDefault()
+              const trimmedName = confirmName.trim()
+              const trimmedPhone = (confirmPhone || profile.phone || '').replace(/[^\d+]/g, '').trim()
+              if (trimmedName.length < 4) {
+                setConfirmError('يرجى كتابة اسمك الكامل الحقيقي (الاسم الثنائي أو الثلاثي على الأقل).')
+                return
+              }
+              if (trimmedPhone.length < 10) {
+                setConfirmError('يرجى إدخال رقم هاتف صحيح للتواصل.')
+                return
+              }
+              setConfirmError('')
+              setConfirmSaving(true)
+              try {
+                const { error } = await supabase
+                  .from('profiles')
+                  .update({
+                    full_name: trimmedName,
+                    phone: trimmedPhone,
+                    name_confirmed: true,
+                  })
+                  .eq('id', user.id)
+                if (error) throw error
+                await refreshProfile()
+              } catch (err) {
+                setConfirmError(err instanceof Error ? err.message : 'تعذر حفظ البيانات')
+              } finally {
+                setConfirmSaving(false)
+              }
+            }}
+            className="w-full max-w-md space-y-4 rounded-3xl border-2 border-gold-400 bg-white p-6 shadow-2xl"
+          >
+            <div className="space-y-1">
+              <h3 className="text-lg font-bold text-navy-950">تأكيد بياناتك الشخصية</h3>
+              <p className="text-xs leading-relaxed text-navy-600">
+                أهلاً بك في أكاديمية EPT! يرجى كتابة <strong>اسمك الحقيقي يدوياً</strong> (كما تحب أن يظهر في شهاداتك المعتمدة) وتأكيد رقم هاتفك قبل المتابعة، بدلاً من الاعتماد على اسم حساب Google / Facebook.
+              </p>
+            </div>
+            <div className="space-y-3">
+              <label className="block space-y-1 text-xs font-bold text-navy-800">
+                <span>الاسم الكامل الحقيقي *</span>
+                <input
+                  type="text"
+                  required
+                  placeholder="مثال: أحمد محمد علي"
+                  value={confirmName}
+                  onChange={(e) => setConfirmName(e.target.value)}
+                  className="w-full rounded-xl border border-navy-200 bg-white px-3 py-2.5 text-sm text-navy-950 focus:border-gold-400 focus:outline-none"
+                />
+              </label>
+              <label className="block space-y-1 text-xs font-bold text-navy-800">
+                <span>رقم الهاتف / الواتساب *</span>
+                <input
+                  type="tel"
+                  required
+                  dir="ltr"
+                  inputMode="numeric"
+                  placeholder="010..."
+                  value={confirmPhone || profile.phone || ''}
+                  onChange={(e) => setConfirmPhone(e.target.value.replace(/[^\d+]/g, ''))}
+                  className="w-full rounded-xl border border-navy-200 bg-white px-3 py-2.5 text-sm text-navy-950 focus:border-gold-400 focus:outline-none"
+                />
+              </label>
+            </div>
+            {confirmError && <p className="text-xs font-bold text-rose-600">{confirmError}</p>}
+            <Button type="submit" variant="gold" className="w-full" loading={confirmSaving}>
+              تأكيد وحفظ البيانات للمتابعة
+            </Button>
+          </form>
+        </div>
+      )}
     </div>
   )
 }

@@ -115,18 +115,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const hasSession = Boolean(data.session)
     let avatarUploaded = false
 
-    // A photo can only be uploaded once the user has a session.
-    if (hasSession && newUserId && params.avatarFile) {
-      try {
-        const path = await uploadAvatar(params.avatarFile, newUserId)
-        const { error: updateError } = await supabase
-          .from('profiles')
-          .update({ avatar_path: path })
-          .eq('id', newUserId)
-        if (!updateError) avatarUploaded = true
-      } catch {
-        avatarUploaded = false
+    if (hasSession && newUserId) {
+      let avatarPath: string | null = null
+      if (params.avatarFile) {
+        try {
+          avatarPath = await uploadAvatar(params.avatarFile, newUserId)
+          avatarUploaded = true
+        } catch {
+          avatarUploaded = false
+        }
       }
+      await supabase
+        .from('profiles')
+        .update({
+          name_confirmed: true,
+          ...(avatarPath ? { avatar_path: avatarPath } : {}),
+        })
+        .eq('id', newUserId)
     }
 
     return { hasSession, avatarUploaded }
