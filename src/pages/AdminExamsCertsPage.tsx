@@ -88,6 +88,7 @@ export function AdminExamsCertsPage() {
   const [durationMinutes, setDurationMinutes] = useState('0')
   const [accessCode, setAccessCode] = useState('')
   const [examTemplateId, setExamTemplateId] = useState('')
+  const [certAutoIssue, setCertAutoIssue] = useState(true)
   const [isPublished, setIsPublished] = useState(true)
 
   // Question form
@@ -209,6 +210,7 @@ export function AdminExamsCertsPage() {
     setDurationMinutes('0')
     setAccessCode('')
     setExamTemplateId('')
+    setCertAutoIssue(true)
     setIsPublished(true)
   }
 
@@ -232,6 +234,7 @@ export function AdminExamsCertsPage() {
     setDurationMinutes(String(exam.duration_minutes))
     setAccessCode(exam.access_code ?? '')
     setExamTemplateId(exam.template_id ?? '')
+    setCertAutoIssue(exam.cert_auto_issue !== false)
     setIsPublished(exam.is_published)
     setActiveSection('exam')
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -258,6 +261,7 @@ export function AdminExamsCertsPage() {
       duration_minutes: Math.max(0, Number(durationMinutes) || 0),
       access_code: accessCode.trim(),
       template_id: examTemplateId || null,
+      cert_auto_issue: certAutoIssue,
       is_published: isPublished,
       ...(editingExamId ? {} : { created_by: user?.id ?? null }),
     })
@@ -702,7 +706,14 @@ export function AdminExamsCertsPage() {
               )}
             </div>
           )}
-          <Checkbox label="منشور للطلاب" checked={isPublished} onChange={(e) => setIsPublished(e.target.checked)} />
+          <div className="space-y-2">
+            <Checkbox
+              label="إصدار الشهادة تلقائياً فور النجاح (عند إلغاء التحديد: تذهب لمراجعة واعتماد الأدمن أولاً حتى لو كانت مجانية)"
+              checked={certAutoIssue}
+              onChange={(e) => setCertAutoIssue(e.target.checked)}
+            />
+            <Checkbox label="منشور للطلاب" checked={isPublished} onChange={(e) => setIsPublished(e.target.checked)} />
+          </div>
           <div className="flex flex-wrap gap-2">
             <Button type="submit" loading={saveExam.isPending}>
               {editingExamId ? 'حفظ التعديلات' : 'حفظ الاختبار'}

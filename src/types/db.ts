@@ -974,6 +974,7 @@ export interface Database {
           points_reward: number
           duration_minutes: number
           access_code: string
+          cert_auto_issue: boolean
           template_id: string | null
           is_published: boolean
           created_by: string | null
@@ -999,6 +1000,7 @@ export interface Database {
           points_reward?: number
           duration_minutes?: number
           access_code?: string
+          cert_auto_issue?: boolean
           template_id?: string | null
           is_published?: boolean
           created_by?: string | null
@@ -1024,6 +1026,7 @@ export interface Database {
           points_reward?: number
           duration_minutes?: number
           access_code?: string
+          cert_auto_issue?: boolean
           template_id?: string | null
           is_published?: boolean
           created_by?: string | null

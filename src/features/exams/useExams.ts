@@ -206,7 +206,7 @@ export function useRequestCertificate() {
       }
       const effective = getEffectiveCertFee(params.exam)
       const needsFee = effective.fee > 0
-      const autoIssue = !needsFee && !params.exam.external_provider
+      const autoIssue = !needsFee && !params.exam.external_provider && params.exam.cert_auto_issue !== false
       const savedBg = typeof window !== 'undefined' ? localStorage.getItem('ept_cert_bg') || '#0B2C71' : '#0B2C71'
       const savedAccent = typeof window !== 'undefined' ? localStorage.getItem('ept_cert_accent') || '#F6BC33' : '#F6BC33'
 
