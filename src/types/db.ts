@@ -964,6 +964,7 @@ export interface Database {
           passing_score: number
           points_reward: number
           duration_minutes: number
+          access_code: string
           template_id: string | null
           is_published: boolean
           created_by: string | null
@@ -988,6 +989,7 @@ export interface Database {
           passing_score?: number
           points_reward?: number
           duration_minutes?: number
+          access_code?: string
           template_id?: string | null
           is_published?: boolean
           created_by?: string | null
@@ -1012,6 +1014,7 @@ export interface Database {
           passing_score?: number
           points_reward?: number
           duration_minutes?: number
+          access_code?: string
           template_id?: string | null
           is_published?: boolean
           created_by?: string | null

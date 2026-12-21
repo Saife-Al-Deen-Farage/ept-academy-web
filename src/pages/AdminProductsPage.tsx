@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { MessageSquare } from 'lucide-react'
 import { TargetAudienceFields } from '@/components/TargetAudienceFields'
 import { StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -15,6 +16,7 @@ import {
   useSaveProduct,
   type ProductOrderWithProduct,
 } from '@/features/products/useProducts'
+import { useSendAdminSupportReply } from '@/features/support/useSupportMessages'
 import { paymentMethodLabels } from '@/lib/labels'
 import { openReceipt, publicMediaUrl, uploadPublicMedia } from '@/lib/storage'
 import { formatDateTimeAr, formatEgp } from '@/lib/utils'
@@ -29,6 +31,12 @@ export function AdminProductsPage() {
   const saveProduct = useSaveProduct()
   const decideOrder = useDecideProductOrder()
   const markFulfilled = useMarkOrderFulfilled()
+  const sendReply = useSendAdminSupportReply()
+  const [deliverOrder, setDeliverOrder] = useState<ProductOrderWithProduct | null>(null)
+  const [acctEmail, setAcctEmail] = useState('')
+  const [acctPassword, setAcctPassword] = useState('')
+  const [acctNote, setAcctNote] = useState('')
+  const [deliverSentMsg, setDeliverSentMsg] = useState('')
 
   const [editingId, setEditingId] = useState<string | undefined>()
   const [titleAr, setTitleAr] = useState('')
@@ -262,13 +270,31 @@ export function AdminProductsPage() {
                       </div>
                     </div>
                   ) : r.status === 'approved' ? (
-                    <Button
-                      size="sm"
-                      variant={r.fulfilled_at ? 'success' : 'gold'}
-                      onClick={() => markFulfilled.mutate({ id: r.id, fulfilled: !r.fulfilled_at })}
-                    >
-                      {r.fulfilled_at ? 'تم إرسال الدعوة ✓' : 'تأكيد إرسال التفعيل'}
-                    </Button>
+                    <div className="flex flex-wrap gap-1.5">
+                      <Button
+                        size="sm"
+                        variant={r.fulfilled_at ? 'success' : 'gold'}
+                        onClick={() => markFulfilled.mutate({ id: r.id, fulfilled: !r.fulfilled_at })}
+                      >
+                        {r.fulfilled_at ? 'تم إرسال الدعوة ✓' : 'تأكيد إرسال التفعيل'}
+                      </Button>
+                      {r.student_id && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setDeliverOrder(r)
+                            setAcctEmail('')
+                            setAcctPassword('')
+                            setAcctNote('')
+                            setDeliverSentMsg('')
+                          }}
+                        >
+                          <MessageSquare className="h-3.5 w-3.5" />
+                          إرسال بيانات الحساب
+                        </Button>
+                      )}
+                    </div>
                   ) : (
                     <span className="text-xs text-rose-600">{r.decision_reason || 'مرفوض'}</span>
                   ),
@@ -277,6 +303,89 @@ export function AdminProductsPage() {
           />
         )}
       </section>
+
+      {deliverOrder && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/60 p-4 backdrop-blur-xs"
+          onClick={() => setDeliverOrder(null)}
+        >
+          <div
+            className="w-full max-w-md space-y-4 rounded-3xl border border-navy-200 bg-white p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-navy-950">إرسال بيانات الحساب للطالب</h3>
+              <button
+                type="button"
+                onClick={() => setDeliverOrder(null)}
+                className="rounded-xl px-2 py-1 text-xs font-bold text-navy-500 hover:bg-navy-100"
+              >
+                ✕
+              </button>
+            </div>
+            <p className="text-xs text-navy-600">
+              الطالب: <strong>{deliverOrder.buyer_name}</strong> — المنتج:{' '}
+              <strong>{deliverOrder.products?.title_ar}</strong>
+            </p>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault()
+                if (!user || !deliverOrder.student_id) return
+                const lines = [
+                  `تم تفعيل طلبك (${deliverOrder.products?.title_ar ?? 'المنتج الرقمي'}) بنجاح 🎉`,
+                  acctEmail.trim() ? `البريد الإلكتروني: ${acctEmail.trim()}` : '',
+                  acctPassword.trim() ? `كلمة المرور: ${acctPassword.trim()}` : '',
+                  acctNote.trim() ? `ملاحظات: ${acctNote.trim()}` : '',
+                ].filter(Boolean)
+                await sendReply.mutateAsync({
+                  adminId: user.id,
+                  studentId: deliverOrder.student_id,
+                  body: lines.join('\n'),
+                })
+                if (!deliverOrder.fulfilled_at) {
+                  await markFulfilled.mutateAsync({ id: deliverOrder.id, fulfilled: true })
+                }
+                setDeliverSentMsg('تم إرسال البيانات في شات الطالب وإشعاره بنجاح ✓')
+              }}
+              className="space-y-3"
+            >
+              <Input
+                label="إيميل الحساب (مثل: ChatGPT / Canva)"
+                dir="ltr"
+                placeholder="email@example.com"
+                value={acctEmail}
+                onChange={(e) => setAcctEmail(e.target.value)}
+              />
+              <Input
+                label="كلمة المرور (Password)"
+                dir="ltr"
+                placeholder="********"
+                value={acctPassword}
+                onChange={(e) => setAcctPassword(e.target.value)}
+              />
+              <Textarea
+                label="ملاحظة إضافية (اختياري)"
+                rows={2}
+                value={acctNote}
+                onChange={(e) => setAcctNote(e.target.value)}
+              />
+              {deliverSentMsg && (
+                <p className="rounded-xl bg-emerald-50 p-2.5 text-xs font-bold text-emerald-800">
+                  {deliverSentMsg}
+                </p>
+              )}
+              <div className="flex justify-end gap-2 pt-1">
+                <Button type="button" variant="outline" onClick={() => setDeliverOrder(null)}>
+                  إغلاق
+                </Button>
+                <Button type="submit" variant="gold" loading={sendReply.isPending}>
+                  إرسال للطالب في الشات
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

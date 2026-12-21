@@ -6,7 +6,7 @@ import { Pill } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/EmptyState'
-import { FileInput } from '@/components/ui/Input'
+import { FileInput, Input } from '@/components/ui/Input'
 import { useAuth } from '@/features/auth/useAuth'
 import {
   deduplicateStudentCerts,
@@ -43,6 +43,13 @@ export function ExamsAndCertsPage() {
   const [err, setErr] = useState('')
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null)
   const autoSubmittedRef = useRef(false)
+  const [unlockedExamIds, setUnlockedExamIds] = useState<string[]>([])
+  const [accessCodeInput, setAccessCodeInput] = useState('')
+  const [accessCodeErr, setAccessCodeErr] = useState('')
+
+  const isExamUnlocked = Boolean(
+    activeExam && (!activeExam.access_code?.trim() || unlockedExamIds.includes(activeExam.id)),
+  )
 
   const handleSubmitExam = useCallback(async () => {
     if (!activeExam) return
@@ -57,12 +64,14 @@ export function ExamsAndCertsPage() {
 
   useEffect(() => {
     autoSubmittedRef.current = false
-    if (activeExam && activeExam.duration_minutes > 0 && !result) {
+    setAccessCodeInput('')
+    setAccessCodeErr('')
+    if (activeExam && activeExam.duration_minutes > 0 && !result && isExamUnlocked) {
       setRemainingSeconds(activeExam.duration_minutes * 60)
     } else {
       setRemainingSeconds(null)
     }
-  }, [activeExam?.id, activeExam?.duration_minutes, result])
+  }, [activeExam?.id, activeExam?.duration_minutes, result, isExamUnlocked])
 
   useEffect(() => {
     if (remainingSeconds === null || result) return
@@ -250,6 +259,46 @@ export function ExamsAndCertsPage() {
                 )
               })()}
             </div>
+          ) : !isExamUnlocked ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (!activeExam) return
+                const entered = accessCodeInput.trim().toLowerCase()
+                const expected = (activeExam.access_code || '').trim().toLowerCase()
+                if (entered && entered === expected) {
+                  setUnlockedExamIds((prev) => [...prev, activeExam.id])
+                  setAccessCodeErr('')
+                } else {
+                  setAccessCodeErr('كود الدخول غير صحيح — تأكد من الكود الذي استلمته من المدرب في نهاية السيشن.')
+                }
+              }}
+              className="space-y-4 rounded-2xl border-2 border-gold-300 bg-gold-50/50 p-5"
+            >
+              <div className="flex items-center gap-2 text-navy-950 font-bold">
+                <Lock className="h-5 w-5 text-gold-600" />
+                <span>هذا الامتحان محمي بكود دخول (كلمة سر)</span>
+              </div>
+              <p className="text-xs text-navy-700">
+                أدخل كود الدخول الذي يسلّمه لك المحاضر في نهاية السيشن الأخير لفتح أسئلة الامتحان وبدء التايمر.
+              </p>
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="flex-1 min-w-[200px]">
+                  <Input
+                    label="كود دخول الامتحان"
+                    required
+                    dir="ltr"
+                    placeholder="أدخل الكود هنا..."
+                    value={accessCodeInput}
+                    onChange={(e) => setAccessCodeInput(e.target.value)}
+                  />
+                </div>
+                <Button type="submit" variant="gold">
+                  فتح الامتحان
+                </Button>
+              </div>
+              {accessCodeErr && <p className="text-xs font-bold text-rose-600">{accessCodeErr}</p>}
+            </form>
           ) : questions.length === 0 ? (
             <p className="text-sm text-navy-500">لم تُضف أسئلة لهذا الاختبار بعد.</p>
           ) : (

@@ -86,6 +86,7 @@ export function AdminExamsCertsPage() {
   const [passingScore, setPassingScore] = useState('60')
   const [pointsReward, setPointsReward] = useState('30')
   const [durationMinutes, setDurationMinutes] = useState('0')
+  const [accessCode, setAccessCode] = useState('')
   const [examTemplateId, setExamTemplateId] = useState('')
   const [isPublished, setIsPublished] = useState(true)
 
@@ -93,15 +94,17 @@ export function AdminExamsCertsPage() {
   const [selectedExamId, setSelectedExamId] = useState('')
   const currentExam = exams.find((ex) => ex.id === (selectedExamId || exams[0]?.id))
   const [editDurationMinutes, setEditDurationMinutes] = useState('0')
+  const [editAccessCode, setEditAccessCode] = useState('')
   const [editExamTemplateId, setEditExamTemplateId] = useState('')
   const [durationSavedMsg, setDurationSavedMsg] = useState('')
   const { data: questions = [] } = useExamQuestions(selectedExamId || exams[0]?.id)
 
   useEffect(() => {
     setEditDurationMinutes(String(currentExam?.duration_minutes ?? 0))
+    setEditAccessCode(currentExam?.access_code ?? '')
     setEditExamTemplateId(currentExam?.template_id ?? '')
     setDurationSavedMsg('')
-  }, [currentExam?.id, currentExam?.duration_minutes, currentExam?.template_id])
+  }, [currentExam?.id, currentExam?.duration_minutes, currentExam?.access_code, currentExam?.template_id])
   const [qText, setQText] = useState('')
   const [opt0, setOpt0] = useState('')
   const [opt1, setOpt1] = useState('')
@@ -204,6 +207,7 @@ export function AdminExamsCertsPage() {
     setPassingScore('60')
     setPointsReward('30')
     setDurationMinutes('0')
+    setAccessCode('')
     setExamTemplateId('')
     setIsPublished(true)
   }
@@ -226,6 +230,7 @@ export function AdminExamsCertsPage() {
     setPassingScore(String(exam.passing_score))
     setPointsReward(String(exam.points_reward))
     setDurationMinutes(String(exam.duration_minutes))
+    setAccessCode(exam.access_code ?? '')
     setExamTemplateId(exam.template_id ?? '')
     setIsPublished(exam.is_published)
     setActiveSection('exam')
@@ -251,6 +256,7 @@ export function AdminExamsCertsPage() {
       passing_score: Number(passingScore) || 60,
       points_reward: Number(pointsReward) || 30,
       duration_minutes: Math.max(0, Number(durationMinutes) || 0),
+      access_code: accessCode.trim(),
       template_id: examTemplateId || null,
       is_published: isPublished,
       ...(editingExamId ? {} : { created_by: user?.id ?? null }),
@@ -621,6 +627,13 @@ export function AdminExamsCertsPage() {
               onChange={(e) => setDurationMinutes(e.target.value)}
               dir="ltr"
             />
+            <Input
+              label="كود دخول الامتحان / كلمة السر (اختياري)"
+              placeholder="مثال: UV-PASS3 — اتركه فارغاً إذا كان مفتوحاً"
+              value={accessCode}
+              onChange={(e) => setAccessCode(e.target.value)}
+              dir="ltr"
+            />
             {isAdmin && templates.length > 0 && (
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-navy-800">قالب تصميم الشهادة (اختياري)</label>
@@ -761,6 +774,14 @@ export function AdminExamsCertsPage() {
                     onChange={(e) => setEditDurationMinutes(e.target.value)}
                     dir="ltr"
                   />
+                  <Input
+                    label="كود الدخول (كلمة السر)"
+                    className="w-36"
+                    placeholder="مفتوح"
+                    value={editAccessCode}
+                    onChange={(e) => setEditAccessCode(e.target.value)}
+                    dir="ltr"
+                  />
                   {isAdmin && templates.length > 0 && (
                     <div className="space-y-1">
                       <label className="block text-xs font-semibold text-navy-800">قالب الشهادة</label>
@@ -786,6 +807,7 @@ export function AdminExamsCertsPage() {
                         id: currentExam.id,
                         title_ar: currentExam.title_ar,
                         duration_minutes: Math.max(0, Number(editDurationMinutes) || 0),
+                        access_code: editAccessCode.trim(),
                         template_id: editExamTemplateId || null,
                       })
                       setDurationSavedMsg('تم الحفظ ✓')
