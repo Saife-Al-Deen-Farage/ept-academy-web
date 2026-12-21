@@ -114,7 +114,10 @@ export function SubmitPaymentPage() {
       <Card tone="gold" className="space-y-2">
         <h2 className="text-base font-bold text-navy-950">بيانات التحويل المعتمدة</h2>
         <div className="grid gap-2 text-sm text-navy-800 sm:grid-cols-2">
-          <p>فودافون كاش: <strong dir="ltr">{bank?.vodafone_cash || 'غير محدد بعد'}</strong></p>
+          <p>
+            رقم الهاتف / فودافون كاش للتحويل:{' '}
+            <strong dir="ltr">{bank?.vodafone_cash || '01003164911'}</strong>
+          </p>
           <p className="flex flex-wrap items-center gap-2">
             <span>إنستاباي:</span>
             {(() => {

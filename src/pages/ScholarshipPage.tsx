@@ -366,7 +366,10 @@ export function ScholarshipPage() {
             <h3 className="text-base font-bold text-navy-950">الاشتراك في: {selectedVip.title_ar}</h3>
             <div className="space-y-1 rounded-xl bg-navy-50 p-3 text-xs text-navy-800">
               <p className="font-bold">المبلغ المطلوب: {formatEgp(selectedVip.price_egp)}</p>
-              {bank?.vodafone_cash && <p>فودافون كاش: <strong dir="ltr">{bank.vodafone_cash}</strong></p>}
+              <p>
+                رقم الهاتف / فودافون كاش للتحويل:{' '}
+                <strong dir="ltr">{bank?.vodafone_cash || '01003164911'}</strong>
+              </p>
               {bank?.instapay && extractInstaPayUrl(bank.instapay) && (
                 <a
                   href={extractInstaPayUrl(bank.instapay)!}

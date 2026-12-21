@@ -298,9 +298,10 @@ export function LiveRoomsPage() {
                 <form onSubmit={handleBuyRoomTicket} className="space-y-3">
                   <div className="space-y-1 rounded-xl bg-white p-3 text-xs text-navy-800">
                     <p className="font-bold text-navy-900">بيانات التحويل عبر منصة الأكاديمية:</p>
-                    {bank?.vodafone_cash && (
-                      <p>فودافون كاش: <strong dir="ltr">{bank.vodafone_cash}</strong></p>
-                    )}
+                    <p>
+                      رقم الهاتف / فودافون كاش للتحويل:{' '}
+                      <strong dir="ltr">{bank?.vodafone_cash || '01003164911'}</strong>
+                    </p>
                     {bank?.instapay && (
                       <div className="flex flex-wrap items-center gap-2">
                         <span>إنستاباي:</span>

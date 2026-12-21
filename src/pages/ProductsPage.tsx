@@ -256,11 +256,10 @@ export function ProductsPage() {
                   <>
                     <div className="space-y-1 rounded-xl bg-navy-50 p-4 text-xs text-navy-800">
                       <p className="mb-1 font-bold text-navy-900">بيانات التحويل:</p>
-                      {bank?.vodafone_cash && (
-                        <p>
-                          فودافون كاش: <strong dir="ltr">{bank.vodafone_cash}</strong>
-                        </p>
-                      )}
+                      <p>
+                        رقم الهاتف / فودافون كاش للتحويل:{' '}
+                        <strong dir="ltr">{bank?.vodafone_cash || '01003164911'}</strong>
+                      </p>
                       {bank?.instapay && (
                         <div className="flex flex-wrap items-center gap-2">
                           <span>إنستاباي:</span>
