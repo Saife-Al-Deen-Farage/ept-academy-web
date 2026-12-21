@@ -75,7 +75,12 @@ export function SignUpPage() {
       }
       navigate('/student/courses')
     } catch (err) {
-      setError(getErrorMessage(err, 'تعذر إنشاء الحساب'))
+      const msg = getErrorMessage(err, 'تعذر إنشاء الحساب')
+      if (msg.toLowerCase().includes('rate limit')) {
+        setError('تم الوصول للحد المؤقت لرسائل البريد الإلكتروني — يمكنك التسجيل فوراً بضغطة واحدة عبر زر "التسجيل عبر Google" بالأسفل.')
+      } else {
+        setError(msg)
+      }
     } finally {
       setLoading(false)
     }
