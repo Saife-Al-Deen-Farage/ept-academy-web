@@ -462,6 +462,68 @@ export function HomePage() {
           </div>
         </section>
       )}
+      {/* STEM Methodology Section for Students & Parents */}
+      <Reveal>
+        <section className="space-y-5 rounded-3xl border border-navy-100 bg-white p-6 shadow-xs sm:p-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1">
+              <Pill tone="gold">
+                <Sparkles className="h-3.5 w-3.5" />
+                منهجية STEM العالمية
+              </Pill>
+              <h2 className="text-xl font-bold text-navy-950 sm:text-2xl">
+                كيف نُعلّم التكنولوجيا في EPT Technology وفق معايير STEM؟
+              </h2>
+              <p className="max-w-2xl text-xs leading-relaxed text-navy-600 sm:text-sm">
+                لا نكتفي بالحفظ النظري؛ بل نطبّق مع الطالب نظام <strong>STEM</strong> العالمي الذي يجمع بين العلوم
+                والتكنولوجيا والهندسة والرياضيات في مشاريع عملية داخل المعمل وأونلاين.
+              </p>
+            </div>
+            <ButtonLink to="/courses" variant="primary" size="sm">
+              تصفح برامج التكنولوجيا
+            </ButtonLink>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                letter: 'S',
+                title: 'العلوم (Science)',
+                desc: 'فهم المنهج العلمي، التجربة، اكتشاف الأخطاء (Debugging)، ومبادئ الكهرباء والحساسات في الروبوتات.',
+              },
+              {
+                letter: 'T',
+                title: 'التكنولوجيا (Technology)',
+                desc: 'إتقان البرمجة (Scratch, Python, QUREO)، تصميم الويب، أدوات الذكاء الاصطناعي، والتصميم الإبداعي.',
+              },
+              {
+                letter: 'E',
+                title: 'الهندسة (Engineering)',
+                desc: 'تصميم الخوارزميات وبناء المواقع والدوائر الإلكترونية ومشروعات Arduino خطوة بخطوة.',
+              },
+              {
+                letter: 'M',
+                title: 'الرياضيات (Mathematics)',
+                desc: 'تنمية التفكير المنطقي، حل المشكلات، الإحداثيات، المعادلات، والنسب الهندسية في البرمجة والتصميم.',
+              },
+            ].map((item) => (
+              <div
+                key={item.letter}
+                className="space-y-2 rounded-2xl border border-navy-100 bg-navy-50/40 p-4 transition hover:border-gold-400"
+              >
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-navy-950 text-base font-extrabold text-gold-400">
+                    {item.letter}
+                  </span>
+                  <h3 className="text-sm font-bold text-navy-950">{item.title}</h3>
+                </div>
+                <p className="text-xs leading-relaxed text-navy-600">{item.desc}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      </Reveal>
+
       {/* Explore Campus - Cinematic Showcase */}
       <Reveal>
         <section className="space-y-4">
