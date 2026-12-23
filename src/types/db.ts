@@ -1771,6 +1771,17 @@ export interface Database {
         }
         Returns: undefined
       }
+      get_admin_users_emails: {
+        Args: Record<string, never>
+        Returns: Array<{
+          id: string
+          full_name: string
+          email: string
+          phone: string
+          role: string
+          created_at: string
+        }>
+      }
       get_admin_support_inbox: {
         Args: Record<string, never>
         Returns: Array<{

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Inbox, Mail, Megaphone, Phone, Send, User, UserPlus, Users, X } from 'lucide-react'
+import { Copy, Download, Inbox, Mail, Megaphone, Phone, Send, User, UserPlus, Users, X } from 'lucide-react'
 import { CollapsibleSection } from '@/components/ui/CollapsibleSection'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -15,6 +15,7 @@ import {
   useSendAdminSupportReply,
   useSendBulkSupportMessage,
 } from '@/features/support/useSupportMessages'
+import { downloadCsv } from '@/lib/csv'
 import { supabase } from '@/lib/supabase'
 import { formatDateTimeAr } from '@/lib/utils'
 import type { AdminSupportInboxRow, Lead } from '@/types/db'
@@ -79,6 +80,41 @@ export function AdminInboxPage() {
   const [bulkTitle, setBulkTitle] = useState('')
   const [bulkBody, setBulkBody] = useState('')
   const [publishAsTopBanner, setPublishAsTopBanner] = useState(true)
+
+  // Bulk email exporter state
+  const [emailRoleFilter, setEmailRoleFilter] = useState<'all' | 'student' | 'instructor'>('all')
+  const [emailOrder, setEmailOrder] = useState<'asc' | 'desc'>('asc')
+  const [emailsCopied, setEmailsCopied] = useState(false)
+
+  const { data: exportedEmails = [] } = useQuery({
+    queryKey: ['admin', 'users-emails'],
+    enabled: isAdmin,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('get_admin_users_emails')
+      if (error) throw error
+      return (data ?? []) as Array<{
+        id: string
+        full_name: string
+        email: string
+        phone: string
+        role: string
+        created_at: string
+      }>
+    },
+  })
+
+  const orderedEmailUsers = useMemo(() => {
+    const filtered = exportedEmails.filter((u) => {
+      if (!u.email || !u.email.includes('@')) return false
+      if (emailRoleFilter === 'all') return true
+      return u.role === emailRoleFilter
+    })
+    return [...filtered].sort((a, b) => {
+      const tA = new Date(a.created_at).getTime()
+      const tB = new Date(b.created_at).getTime()
+      return emailOrder === 'asc' ? tA - tB : tB - tA
+    })
+  }, [exportedEmails, emailRoleFilter, emailOrder])
   const [bannerOnly, setBannerOnly] = useState(false)
   const [bulkDoneMsg, setBulkDoneMsg] = useState('')
 
@@ -246,6 +282,103 @@ export function AdminInboxPage() {
           </ButtonLink>
         </div>
       </div>
+
+      <CollapsibleSection
+        title="استخراج وتصدير الإيميلات بالترتيب"
+        subtitle="نسخ جميع إيميلات المستخدمين مرة واحدة بالترتيب أو تحميلها كملف Excel/CSV"
+        badge={`${orderedEmailUsers.length} إيميل`}
+        icon={<Mail className="h-5 w-5" />}
+        defaultOpen={false}
+      >
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={emailRoleFilter}
+                onChange={(e) => setEmailRoleFilter(e.target.value as 'all' | 'student' | 'instructor')}
+                className="h-9 rounded-xl border border-navy-200 bg-white px-3 text-xs font-bold text-navy-900"
+              >
+                <option value="all">كل المستخدمين ({exportedEmails.length})</option>
+                <option value="student">الطلاب فقط</option>
+                <option value="instructor">المدربين فقط</option>
+              </select>
+
+              <select
+                value={emailOrder}
+                onChange={(e) => setEmailOrder(e.target.value as 'asc' | 'desc')}
+                className="h-9 rounded-xl border border-navy-200 bg-white px-3 text-xs font-bold text-navy-900"
+              >
+                <option value="asc">من أول مسجّل للأحدث</option>
+                <option value="desc">من الأحدث للأقدم</option>
+              </select>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="gold"
+                disabled={orderedEmailUsers.length === 0}
+                onClick={() => {
+                  const list = orderedEmailUsers.map((u) => u.email).join('\n')
+                  navigator.clipboard.writeText(list)
+                  setEmailsCopied(true)
+                  setTimeout(() => setEmailsCopied(false), 2500)
+                }}
+              >
+                <Copy className="h-3.5 w-3.5" />
+                {emailsCopied ? `تم نسخ ${orderedEmailUsers.length} إيميل ✓` : 'نسخ كل الإيميلات مرة واحدة'}
+              </Button>
+
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={orderedEmailUsers.length === 0}
+                onClick={() => {
+                  downloadCsv(
+                    'ept-academy-emails.csv',
+                    ['الترتيب', 'الاسم', 'الإيميل', 'الهاتف', 'الدور', 'تاريخ التسجيل'],
+                    orderedEmailUsers.map((u, idx) => [
+                      idx + 1,
+                      u.full_name,
+                      u.email,
+                      u.phone,
+                      u.role === 'instructor' ? 'مدرب' : 'طالب',
+                      formatDateTimeAr(u.created_at),
+                    ]),
+                  )
+                }}
+              >
+                <Download className="h-3.5 w-3.5" />
+                تحميل CSV / Excel
+              </Button>
+            </div>
+          </div>
+
+          <div className="max-h-64 overflow-y-auto rounded-2xl border border-navy-100 bg-white p-3 text-xs">
+            {orderedEmailUsers.length === 0 ? (
+              <p className="text-navy-500">لا توجد إيميلات مطابقة.</p>
+            ) : (
+              <ol className="space-y-1.5">
+                {orderedEmailUsers.map((u, idx) => (
+                  <li
+                    key={u.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border-b border-navy-50 px-2 py-1.5 last:border-b-0"
+                  >
+                    <span className="font-semibold text-navy-900">
+                      {idx + 1}. {u.full_name}
+                    </span>
+                    <span className="font-mono text-navy-600" dir="ltr">
+                      {u.email}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        </div>
+      </CollapsibleSection>
 
       <CollapsibleSection
         title="عملاء واستفسارات صفحات الهبوط (دبلومة الأطفال)"
