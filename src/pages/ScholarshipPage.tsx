@@ -138,6 +138,48 @@ export function ScholarshipPage() {
         </Card>
       )}
 
+      {/* Flexible Kids Subscription Plans & Lecture Format */}
+      <Card className="space-y-4 border-gold-300 bg-gold-50/40">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold text-navy-950">باقات الاشتراك المرنة للأطفال ونظام المحاضرات</h2>
+            <p className="text-xs text-navy-600">
+              معدل المحاضرات: <strong className="text-navy-950">محاضرتان في الأسبوع</strong> — مدة المحاضرة:{' '}
+              <strong className="text-navy-950">ساعتان (الساعة الأولى شرح + الساعة الثانية تطبيق عملي)</strong>
+            </p>
+          </div>
+          <ButtonLink to="/kids-coding" variant="gold" size="sm">
+            صفحة دبلومة الأطفال وحجز المستوى
+          </ButtonLink>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="rounded-xl border border-navy-100 bg-white p-4">
+            <p className="text-xs font-bold text-navy-500">الاشتراك الشهري — طفل واحد</p>
+            <p className="mt-1 text-xl font-extrabold text-navy-950">350 ج.م / شهرياً</p>
+            <p className="mt-1 text-xs text-navy-600">محاضرتان أسبوعياً × ساعتان (ساعة شرح + ساعة تطبيق).</p>
+          </div>
+          <div className="rounded-xl border-2 border-gold-400 bg-white p-4">
+            <p className="text-xs font-bold text-gold-700">عرض الصديقين (2 صحاب على نفس الجهاز)</p>
+            <p className="mt-1 text-xl font-extrabold text-navy-950">
+              500 ج.م / شهرياً <span className="text-xs font-normal text-navy-400 line-through">700 ج.م</span>
+            </p>
+            <p className="mt-1 text-xs text-navy-600">250 ج.م فقط لكل طالب على نفس الجهاز والتطبيق العملي.</p>
+          </div>
+          <div className="rounded-xl border border-navy-100 bg-white p-4">
+            <p className="text-xs font-bold text-emerald-700">الاشتراك السنوي الشامل</p>
+            <p className="mt-1 text-xl font-extrabold text-navy-950">700 ج.م / سنوياً</p>
+            <p className="mt-1 text-xs text-navy-600">تغطية كاملة لمسار المنحة الشاملة طوال العام مع الشهادة المعتمدة.</p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <ButtonLink to="/products" variant="primary" size="sm">
+            اشترك وادفع أونلاين الآن (350 / 500 / 700 ج.م)
+          </ButtonLink>
+        </div>
+      </Card>
+
       {program.description_ar && (
         <Card className="space-y-2">
           <h2 className="text-lg font-bold text-navy-900">تفاصيل الخطة</h2>

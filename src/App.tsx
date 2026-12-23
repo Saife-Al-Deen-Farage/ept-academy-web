@@ -20,6 +20,7 @@ const LiveRoomsPage = lazy(() => import('@/pages/LiveRoomsPage').then((m) => ({ 
 const InstructorApplyPage = lazy(() => import('@/pages/InstructorApplyPage').then((m) => ({ default: m.InstructorApplyPage })))
 const UpperVibeEventPage = lazy(() => import('@/pages/UpperVibeEventPage').then((m) => ({ default: m.UpperVibeEventPage })))
 const NewValleyEventPage = lazy(() => import('@/pages/NewValleyEventPage').then((m) => ({ default: m.NewValleyEventPage })))
+const KidsCodingLandingPage = lazy(() => import('@/pages/KidsCodingLandingPage').then((m) => ({ default: m.KidsCodingLandingPage })))
 const StudentCoursesPage = lazy(() => import('@/pages/StudentCoursesPage').then((m) => ({ default: m.StudentCoursesPage })))
 const StudentScholarshipPage = lazy(() => import('@/pages/StudentScholarshipPage').then((m) => ({ default: m.StudentScholarshipPage })))
 const StudentPaymentsPage = lazy(() => import('@/pages/StudentPaymentsPage').then((m) => ({ default: m.StudentPaymentsPage })))
@@ -67,6 +68,7 @@ export function App() {
               <Route path="/rooms" element={<LiveRoomsPage />} />
               <Route path="/upper-vibe" element={<UpperVibeEventPage />} />
               <Route path="/new-valley" element={<NewValleyEventPage />} />
+              <Route path="/kids-coding" element={<KidsCodingLandingPage />} />
               <Route path="/privacy" element={<PrivacyPage />} />
               <Route path="/signin" element={<SignInPage />} />
               <Route path="/signup" element={<SignUpPage />} />
