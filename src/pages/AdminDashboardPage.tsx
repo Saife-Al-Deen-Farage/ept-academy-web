@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { AlertCircle, Bell, Download, Inbox, MessageCircle, MessageSquare, Trash2 } from 'lucide-react'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -27,6 +28,7 @@ import { useBankSettings } from '@/features/settings/useSettings'
 import { useAdminSupportInbox, useSendAdminSupportReply } from '@/features/support/useSupportMessages'
 import { downloadExcel } from '@/lib/csv'
 import { paymentMethodLabels, revenueSourceLabels } from '@/lib/labels'
+import { supabase } from '@/lib/supabase'
 import { formatDateTimeAr, formatEgp, whatsappLink } from '@/lib/utils'
 import type { RevenueEntry } from '@/types/db'
 
@@ -64,6 +66,18 @@ export function AdminDashboardPage() {
   ).length
   const pendingInstructors = instructorApps.filter((a) => a.status === 'pending').length
   const pendingVipSubs = vipSubs.filter((v) => v.status === 'pending').length
+
+  const { data: newLeadsCount = 0 } = useQuery({
+    queryKey: ['admin', 'new-leads-count'],
+    queryFn: async () => {
+      const { count } = await supabase
+        .from('leads')
+        .select('*', { count: 'exact', head: true })
+        .eq('status', 'new')
+      return count ?? 0
+    },
+  })
+  const inboxTotalCount = unreadSupportCount + newLeadsCount
 
   const zeroPriceCourses = courses.filter((c) => c.is_published && c.price_egp <= 0).length
   const missingBank = !bank?.vodafone_cash && !bank?.instapay && !bank?.account_number
@@ -128,7 +142,7 @@ export function AdminDashboardPage() {
             { to: '/admin/schedule', label: 'جدول المواعيد', count: schedules.length === 0 ? 1 : 0 },
             { to: '/admin/community', label: 'المدربين والغرف', count: pendingRooms + pendingInstructors + pendingRoomTickets },
             { to: '/admin/settings', label: 'الإعدادات والمستخدمين', count: missingBank ? 1 : 0 },
-            { to: '/admin/inbox', label: 'الإنبوكس', count: unreadSupportCount, icon: <Inbox className="h-3.5 w-3.5" /> },
+            { to: '/admin/inbox', label: 'الإنبوكس', count: inboxTotalCount, icon: <Inbox className="h-3.5 w-3.5" /> },
             { to: '/admin/inbox#export-emails', label: 'تصدير الإيميلات (Google Play)', count: 0 },
           ].map((tab: { to: string; label: string; count: number; icon?: ReactNode }) => (
             <ButtonLink
@@ -146,7 +160,7 @@ export function AdminDashboardPage() {
               {tab.label}
               {tab.count > 0 && (
                 <span className="absolute -top-2.5 -left-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 text-[10px] font-extrabold text-white shadow-sm ring-2 ring-white animate-pulse">
-                  {tab.count}
+                  {tab.count > 99 ? '+99' : tab.count}
                 </span>
               )}
             </ButtonLink>
@@ -154,22 +168,27 @@ export function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* Unread Student Support Messages Alert */}
-      {unreadSupportCount > 0 && (
+      {/* Unread Student Support Messages & New Leads Alert */}
+      {inboxTotalCount > 0 && (
         <Card className="border-rose-300 bg-rose-50/80 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 text-rose-950">
             <Bell className="h-5 w-5 animate-pulse text-rose-600" />
             <div>
               <p className="text-sm font-bold">
-                لديك {unreadSupportCount} رسالة جديدة غير مقروءة من الطلاب في الإنبوكس!
+                لديك {inboxTotalCount > 99 ? '+99' : inboxTotalCount} إشعار جديد في الإنبوكس
+                {unreadSupportCount > 0 && newLeadsCount > 0
+                  ? ` (${unreadSupportCount} رسالة طلاب + ${newLeadsCount} استفسار دبلومة أطفال)`
+                  : newLeadsCount > 0
+                    ? ` (${newLeadsCount} استفسار ولي أمر جديد من دبلومة الأطفال)`
+                    : ` (${unreadSupportCount} رسالة غير مقروءة من الطلاب)`}!
               </p>
               <p className="text-xs text-rose-800">
-                يمكنك عرض اسم الطالب وإيميله ورقم هاتفه والرد عليه مباشرة من صندوق الرسائل.
+                يمكنك عرض اسم المرسل ورقم هاتفه والتواصل معه مباشرة من صندوق الرسائل والعملاء.
               </p>
             </div>
           </div>
           <ButtonLink to="/admin/inbox" size="sm" variant="gold">
-            فتح صندوق الرسائل ({unreadSupportCount})
+            فتح الإنبوكس ({inboxTotalCount > 99 ? '+99' : inboxTotalCount})
           </ButtonLink>
         </Card>
       )}
@@ -207,7 +226,7 @@ export function AdminDashboardPage() {
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            { label: 'رسائل جديدة (الإنبوكس)', count: unreadSupportCount, to: '/admin/inbox', cta: 'فتح الإنبوكس' },
+            { label: 'رسائل واستفسارات جديدة (الإنبوكس)', count: inboxTotalCount, to: '/admin/inbox', cta: 'فتح الإنبوكس' },
             { label: 'إيصالات دفع معلقة', count: counts?.payments ?? 0, to: '/admin/payments', cta: 'مراجعة الإيصالات' },
             { label: 'طلبات الدورات', count: counts?.enrollments ?? 0, to: '/admin/enrollments', cta: 'مراجعة الطلبات' },
             { label: 'تذاكر الغرف المدفوعة', count: pendingRoomTickets, to: '/admin/community', cta: 'مراجعة التذاكر' },

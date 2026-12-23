@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, Bell, Crown, MapPin, Megaphone, Menu, MessageCircle, Moon, RefreshCw, Sun, X } from 'lucide-react'
 import { showSystemNotification, subscribeToWebPush } from '@/lib/pushNotify'
 import { supabase } from '@/lib/supabase'
@@ -65,7 +65,20 @@ export function Layout() {
     return Notification.permission
   })
   const { data: inboxRows = [] } = useAdminSupportInbox(isAdmin)
-  const unreadInboxCount = inboxRows.filter((m) => m.sender_role === 'student' && !m.is_read_by_admin).length
+  const unreadMessagesCount = inboxRows.filter((m) => m.sender_role === 'student' && !m.is_read_by_admin).length
+  const { data: newLeadsCount = 0 } = useQuery({
+    queryKey: ['admin', 'new-leads-count'],
+    enabled: isAdmin,
+    queryFn: async () => {
+      const { count } = await supabase
+        .from('leads')
+        .select('*', { count: 'exact', head: true })
+        .eq('status', 'new')
+      return count ?? 0
+    },
+  })
+  const unreadInboxCount = unreadMessagesCount + newLeadsCount
+  const inboxBadgeText = unreadInboxCount > 99 ? '+99' : String(unreadInboxCount)
   const [menuOpen, setMenuOpen] = useState(false)
   const [userTheme, setUserTheme] = useState<'dark_tech' | 'obsidian_gold' | 'classic' | null>(() => {
     if (typeof window === 'undefined') return null
@@ -303,7 +316,7 @@ export function Layout() {
                 <Bell className={`h-4 w-4 ${unreadInboxCount > 0 ? 'animate-pulse text-rose-600' : 'text-navy-600'}`} />
                 {unreadInboxCount > 0 && (
                   <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 text-[10px] font-extrabold text-white">
-                    {unreadInboxCount}
+                    {inboxBadgeText}
                   </span>
                 )}
               </Link>
@@ -349,7 +362,7 @@ export function Layout() {
                 <NavItem to="/admin" label="لوحة تحكم الأدمن" onClick={() => setMenuOpen(false)} />
                 <NavItem
                   to="/admin/inbox"
-                  label={unreadInboxCount > 0 ? `رسائل الطلاب (${unreadInboxCount} جديد)` : 'رسائل الطلاب (الإنبوكس)'}
+                  label={unreadInboxCount > 0 ? `رسائل الطلاب (${inboxBadgeText} جديد)` : 'رسائل الطلاب (الإنبوكس)'}
                   onClick={() => setMenuOpen(false)}
                 />
               </>
