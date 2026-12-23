@@ -116,12 +116,12 @@ const PLANS = [
   },
   {
     id: 'scholarship-single',
-    badge: 'المنحة الشاملة — منهج تقني كامل',
-    title: 'المنحة الشاملة المتكاملة (طالب واحد)',
+    badge: 'المنحة الشاملة — الاشتراك السنوي',
+    title: 'المنحة الشاملة المتكاملة (اشتراك سنوي — طالب واحد)',
     price: 7000,
     compareAt: 9500,
-    period: 'كامل المنحة',
-    highlight: 'مش برمجة بس: صيانة + أنظمة تشغيل + برمجة + تطبيقات + مونتاج + تصميم + أردوينو وروبوتيكس',
+    period: 'اشتراك سنوي كامل',
+    highlight: 'مش برمجة بس: صيانة + أنظمة تشغيل + برمجة + تطبيقات + مونتاج + تصميم + أردوينو وروبوتيكس طوال السنة',
     features: [
       'منهج تقني شامل يغطي 6 مسارات + الأردوينو والروبوتيكس ضمن الرسوم',
       'محاضرتان أسبوعياً × ساعتان (ساعة شرح + ساعة تطبيق عملي)',
@@ -130,11 +130,11 @@ const PLANS = [
   },
   {
     id: 'scholarship-team',
-    badge: 'عرض التيم للمنحة — خصم 4,000 ج.م',
-    title: 'تيم المنحة الشاملة (2 صحاب على نفس الجهاز)',
+    badge: 'تيم الاشتراك السنوي — خصم 4,000 ج.م',
+    title: 'تيم المنحة الشاملة السنوية (2 صحاب على نفس الجهاز)',
     price: 10000,
     compareAt: 14000,
-    period: 'للاثنين معاً (5,000 ج.م للفرد)',
+    period: 'سنوياً للاثنين معاً (5,000 ج.م للفرد)',
     highlight: 'بدلاً من 14,000 ج.م: 5,000 ج.م فقط لكل طالب في نظام التيم',
     featured: true,
     features: [
@@ -211,7 +211,7 @@ export function KidsCodingLandingPage() {
             </p>
             <p className="text-sm leading-relaxed text-navy-100 sm:text-base">
               اختر بين <strong className="text-white">الاشتراك الشهري لمسار البرمجة</strong> (350 ج.م فردي / 500 ج.م تيم 2 صحاب)
-              أو <strong className="text-gold-300">المنحة الشاملة المتكاملة</strong> (7,000 ج.م فردي / 5,000 ج.م للفرد في نظام التيم)
+              أو <strong className="text-gold-300">المنحة الشاملة المتكاملة (الاشتراك السنوي)</strong> (7,000 ج.م سنوياً فردي / 5,000 ج.م سنوياً للفرد في نظام التيم)
               بمعدل <strong className="text-white">محاضرتين أسبوعياً — ساعتان للمحاضرة (ساعة شرح + ساعة تطبيق)</strong>.
             </p>
             <div className="flex flex-wrap gap-3 pt-2">
@@ -221,7 +221,11 @@ export function KidsCodingLandingPage() {
               >
                 قارن الباقات واشترك الآن
               </a>
-              <ButtonLink to={buyHref} variant="outline" className="border-white/25 text-white hover:bg-white/10">
+              <ButtonLink
+                to={buyHref}
+                variant="outline"
+                className="!border-white/40 !bg-white/10 !text-white hover:!bg-white/20"
+              >
                 الدفع أونلاين من المتجر
               </ButtonLink>
             </div>

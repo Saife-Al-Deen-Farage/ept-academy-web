@@ -129,6 +129,7 @@ export function AdminDashboardPage() {
             { to: '/admin/community', label: 'المدربين والغرف', count: pendingRooms + pendingInstructors + pendingRoomTickets },
             { to: '/admin/settings', label: 'الإعدادات والمستخدمين', count: missingBank ? 1 : 0 },
             { to: '/admin/inbox', label: 'الإنبوكس', count: unreadSupportCount, icon: <Inbox className="h-3.5 w-3.5" /> },
+            { to: '/admin/inbox#export-emails', label: 'تصدير الإيميلات (Google Play)', count: 0 },
           ].map((tab: { to: string; label: string; count: number; icon?: ReactNode }) => (
             <ButtonLink
               key={tab.to}

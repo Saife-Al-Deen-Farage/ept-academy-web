@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -9,6 +10,7 @@ import { useCourses } from '@/features/courses/useCourses'
 import { useAllNoticesAdmin, useCreateNotice, useDeleteNotice } from '@/features/notices/useNotices'
 import { useDeletePromoCode, usePromoCodesAdmin, useSavePromoCode } from '@/features/promo/usePromoCodes'
 import { educationStageLabels, gradeLabel, gradesPerStage, occupationLabels } from '@/lib/labels'
+import { supabase } from '@/lib/supabase'
 import { formatDateAr, formatEgp, fromDateTimeLocal, getErrorMessage } from '@/lib/utils'
 import type { DiscountType, EducationStage, NoticeTargetKind, PromoCode, PromoTarget } from '@/types/db'
 
@@ -22,6 +24,44 @@ export function AdminPromoAndNoticesPage() {
   const deletePromo = useDeletePromoCode()
   const createNotice = useCreateNotice()
   const deleteNotice = useDeleteNotice()
+
+  const { data: promoStatsMap = {} } = useQuery({
+    queryKey: ['admin', 'promo-commission-stats'],
+    enabled: isAdmin,
+    queryFn: async () => {
+      const [{ data: payRows }, { data: ordRows }] = await Promise.all([
+        supabase
+          .from('payments')
+          .select('promo_code_id, amount_egp')
+          .eq('status', 'approved')
+          .not('promo_code_id', 'is', null),
+        supabase
+          .from('product_orders')
+          .select('promo_code_id, amount_egp')
+          .eq('status', 'approved')
+          .not('promo_code_id', 'is', null),
+      ])
+      const stats: Record<string, { count: number; totalEgp: number }> = {}
+      for (const row of [...(payRows ?? []), ...(ordRows ?? [])]) {
+        const pid = row.promo_code_id as string | null
+        if (!pid) continue
+        if (!stats[pid]) stats[pid] = { count: 0, totalEgp: 0 }
+        stats[pid].count += 1
+        stats[pid].totalEgp += Number(row.amount_egp) || 0
+      }
+      return stats
+    },
+  })
+
+  const totalPendingCommission = useMemo(
+    () =>
+      promos.reduce((sum, p) => {
+        const st = promoStatsMap[p.id]
+        if (!st || !p.commission_percent) return sum
+        return sum + (st.totalEgp * Number(p.commission_percent)) / 100
+      }, 0),
+    [promos, promoStatsMap],
+  )
 
   // Promo form
   const [code, setCode] = useState('')
@@ -170,14 +210,36 @@ export function AdminPromoAndNoticesPage() {
               },
               {
                 key: 'uses',
-                header: 'عدد المشترين عبر الكود',
-                render: (r) => (
-                  <span className="font-bold text-navy-900">
-                    {r.uses_count} {r.max_uses ? `/ ${r.max_uses}` : ''}
-                  </span>
-                ),
+                header: 'المشترين والمبيعات',
+                render: (r) => {
+                  const st = promoStatsMap[r.id]
+                  const approvedCount = st?.count ?? 0
+                  const totalEgp = st?.totalEgp ?? 0
+                  return (
+                    <div className="text-xs">
+                      <p className="font-bold text-navy-900">
+                        {approvedCount} معتمد (إجمالي الاستخدام: {r.uses_count}
+                        {r.max_uses ? ` / ${r.max_uses}` : ''})
+                      </p>
+                      <p className="text-navy-500">المبيعات: {formatEgp(totalEgp)}</p>
+                    </div>
+                  )
+                },
               },
-              { key: 'comm', header: 'العمولة', render: (r) => `${r.commission_percent}%` },
+              {
+                key: 'comm',
+                header: 'نسبة ومستحق المدرس',
+                render: (r) => {
+                  const totalEgp = promoStatsMap[r.id]?.totalEgp ?? 0
+                  const due = (totalEgp * Number(r.commission_percent || 0)) / 100
+                  return (
+                    <div className="text-xs">
+                      <p className="font-bold text-navy-900">{r.commission_percent}%</p>
+                      <p className="font-bold text-emerald-700">{formatEgp(due)}</p>
+                    </div>
+                  )
+                },
+              },
               {
                 key: 'status',
                 header: 'الحالة',
@@ -185,11 +247,36 @@ export function AdminPromoAndNoticesPage() {
               },
               {
                 key: 'del',
-                header: 'حذف',
-                render: (r) => <Button size="sm" variant="danger" onClick={() => deletePromo.mutate(r.id)}>حذف</Button>,
+                header: 'إدارة',
+                render: (r) => (
+                  <div className="flex flex-wrap gap-1.5">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        savePromo.mutate({
+                          id: r.id,
+                          code: r.code,
+                          is_active: !r.is_active,
+                        })
+                      }
+                    >
+                      {r.is_active ? 'إيقاف' : 'تفعيل'}
+                    </Button>
+                    <Button size="sm" variant="danger" onClick={() => deletePromo.mutate(r.id)}>
+                      حذف
+                    </Button>
+                  </div>
+                ),
               },
             ]}
           />
+        )}
+        {promos.length > 0 && (
+          <p className="text-xs font-bold text-navy-700">
+            إجمالي عمولات المدرسين والمسوقين المستحقة (من المدفوعات المعتمدة):{' '}
+            <span className="text-emerald-700">{formatEgp(totalPendingCommission)}</span>
+          </p>
         )}
       </Card>
       )}

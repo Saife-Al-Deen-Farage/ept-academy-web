@@ -168,16 +168,16 @@ export function ScholarshipPage() {
             <p className="mt-1 text-xs text-navy-600">250 ج.م للفرد — يتشاركان الجهاز والمشاريع في مسار البرمجة.</p>
           </div>
           <div className="rounded-xl border border-navy-100 bg-white p-4">
-            <p className="text-xs font-bold text-navy-700">المنحة الشاملة المتكاملة (فردي)</p>
-            <p className="mt-1 text-xl font-extrabold text-navy-950">7,000 ج.م</p>
+            <p className="text-xs font-bold text-navy-700">المنحة الشاملة المتكاملة (الاشتراك السنوي — فردي)</p>
+            <p className="mt-1 text-xl font-extrabold text-navy-950">7,000 ج.م / سنوياً</p>
             <p className="mt-1 text-xs text-navy-600">
-              منهج تقني كامل: صيانة، أنظمة تشغيل، برمجة، تطبيقات، مونتاج، تصميم، وأردوينو وروبوتيكس ضمن الرسوم.
+              منهج تقني كامل طوال السنة: صيانة، أنظمة تشغيل، برمجة، تطبيقات، مونتاج، تصميم، وأردوينو وروبوتيكس ضمن الرسوم.
             </p>
           </div>
           <div className="rounded-xl border-2 border-emerald-400 bg-white p-4">
-            <p className="text-xs font-bold text-emerald-700">تيم المنحة الشاملة (خصم 4,000 ج.م)</p>
+            <p className="text-xs font-bold text-emerald-700">تيم الاشتراك السنوي للمنحة (خصم 4,000 ج.م)</p>
             <p className="mt-1 text-xl font-extrabold text-navy-950">
-              5,000 ج.م للفرد <span className="text-xs font-normal text-navy-400 line-through">7,000 ج.م</span>
+              5,000 ج.م / سنوياً للفرد <span className="text-xs font-normal text-navy-400 line-through">7,000 ج.م</span>
             </p>
             <p className="mt-1 text-xs text-navy-600">
               10,000 ج.م للاثنين بدلاً من 14,000 ج.م — يتشاركان نفس الجهاز والمشاريع والمنهج التقني الكامل.

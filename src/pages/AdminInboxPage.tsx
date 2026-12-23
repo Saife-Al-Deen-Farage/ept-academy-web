@@ -84,7 +84,7 @@ export function AdminInboxPage() {
   // Bulk email exporter state
   const [emailRoleFilter, setEmailRoleFilter] = useState<'all' | 'student' | 'instructor'>('all')
   const [emailOrder, setEmailOrder] = useState<'asc' | 'desc'>('asc')
-  const [emailsCopied, setEmailsCopied] = useState(false)
+  const [emailsCopied, setEmailsCopied] = useState<'lines' | 'csv' | null>(null)
 
   const { data: exportedEmails = [] } = useQuery({
     queryKey: ['admin', 'users-emails'],
@@ -283,12 +283,13 @@ export function AdminInboxPage() {
         </div>
       </div>
 
+      <div id="export-emails">
       <CollapsibleSection
-        title="استخراج وتصدير الإيميلات بالترتيب"
-        subtitle="نسخ جميع إيميلات المستخدمين مرة واحدة بالترتيب أو تحميلها كملف Excel/CSV"
+        title="استخراج وتصدير الإيميلات بالترتيب (Gmail / Google Play Console)"
+        subtitle="نسخ جميع إيميلات المستخدمين مرة واحدة بالترتيب أو بصيغة Google Play أو تحميلها كملف Excel/CSV"
         badge={`${orderedEmailUsers.length} إيميل`}
         icon={<Mail className="h-5 w-5" />}
-        defaultOpen={false}
+        defaultOpen={typeof window !== 'undefined' && window.location.hash === '#export-emails'}
       >
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -322,12 +323,28 @@ export function AdminInboxPage() {
                 onClick={() => {
                   const list = orderedEmailUsers.map((u) => u.email).join('\n')
                   navigator.clipboard.writeText(list)
-                  setEmailsCopied(true)
-                  setTimeout(() => setEmailsCopied(false), 2500)
+                  setEmailsCopied('lines')
+                  setTimeout(() => setEmailsCopied(null), 2500)
                 }}
               >
                 <Copy className="h-3.5 w-3.5" />
-                {emailsCopied ? `تم نسخ ${orderedEmailUsers.length} إيميل ✓` : 'نسخ كل الإيميلات مرة واحدة'}
+                {emailsCopied === 'lines' ? `تم نسخ ${orderedEmailUsers.length} إيميل ✓` : 'نسخ كل الإيميلات (سطر/إيميل)'}
+              </Button>
+
+              <Button
+                type="button"
+                size="sm"
+                variant="primary"
+                disabled={orderedEmailUsers.length === 0}
+                onClick={() => {
+                  const list = orderedEmailUsers.map((u) => u.email).join(', ')
+                  navigator.clipboard.writeText(list)
+                  setEmailsCopied('csv')
+                  setTimeout(() => setEmailsCopied(null), 2500)
+                }}
+              >
+                <Copy className="h-3.5 w-3.5" />
+                {emailsCopied === 'csv' ? `تم نسخ ${orderedEmailUsers.length} إيميل لـ Google Play ✓` : 'نسخ لـ Google Play Console (,)'}
               </Button>
 
               <Button
@@ -406,6 +423,7 @@ export function AdminInboxPage() {
           </div>
         </div>
       </CollapsibleSection>
+      </div>
 
       <CollapsibleSection
         title="عملاء واستفسارات صفحات الهبوط (دبلومة الأطفال)"
