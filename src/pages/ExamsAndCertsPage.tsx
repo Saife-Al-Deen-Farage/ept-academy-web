@@ -133,6 +133,16 @@ export function ExamsAndCertsPage() {
   const internationalExams = exams.filter((e) => e.exam_kind === 'international_prep')
   const academyExams = exams.filter((e) => e.exam_kind !== 'international_prep')
 
+  const intlCerts = myCerts.filter((c) => {
+    const ex = exams.find((e) => e.id === c.exam_id)
+    return ex?.exam_kind === 'international_prep' && c.status !== 'rejected'
+  })
+  const intlCertsCount = intlCerts.length
+  const paidIntlCount = intlCerts.filter((c) => Number(c.fee_egp) > 0).length
+  const isThirdIntlFree =
+    Boolean(user) && intlCertsCount % 3 === 2 && paidIntlCount >= Math.floor(intlCertsCount / 3) * 2 + 2
+  const remainingForFree = isThirdIntlFree ? 0 : 2 - (intlCertsCount % 3)
+
   async function handleRequestCertificate(exam: Exam, file?: File | null) {
     if (!user) return
     setErr('')
@@ -531,7 +541,32 @@ export function ExamsAndCertsPage() {
                   return (
                     <div className="space-y-4">
                       {activePortal === 'international' && (
-                        <div className="flex flex-wrap gap-2 rounded-2xl border border-navy-100 bg-navy-50/50 p-3">
+                        <div className="space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-gold-400 bg-gold-50/90 p-3.5 text-xs text-navy-950">
+                            <div className="space-y-0.5">
+                              <p className="font-extrabold text-sm">
+                                🎁 عرض الشهادات الدولية (2 + 1 مجاناً) — عبر كل الأقسام!
+                              </p>
+                              <p className="text-navy-700">
+                                اطلب أي شهادتين دوليتين (حتى من أقسام مختلفة مثل Microsoft + Google أو Amazon) واحصل على الشهادة الثالثة مجاناً!
+                              </p>
+                            </div>
+                            {user && (
+                              <span
+                                className={`rounded-xl px-3 py-1.5 text-xs font-extrabold ${
+                                  isThirdIntlFree
+                                    ? 'bg-emerald-600 text-white animate-pulse'
+                                    : 'bg-navy-950 text-gold-300'
+                                }`}
+                              >
+                                {isThirdIntlFree
+                                  ? '🎉 شهادتك الدولية القادمة مجانية الآن!'
+                                  : `رصيدك: ${intlCertsCount} • متبقي ${remainingForFree} للمجانية`}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap gap-2 rounded-2xl border border-navy-100 bg-navy-50/50 p-3">
                           {[
                             { id: 'all' as const, label: `جميع الشهادات (${internationalExams.length})` },
                             { id: 'microsoft' as const, label: 'شهادات Microsoft' },
@@ -551,8 +586,9 @@ export function ExamsAndCertsPage() {
                               {tab.label}
                             </button>
                           ))}
-                        </div>
-                      )}
+                            </div>
+                          </div>
+                        )}
 
                       {isLoading ? (
                         <p className="text-sm text-navy-500">جاري التحميل...</p>
@@ -636,7 +672,12 @@ export function ExamsAndCertsPage() {
                               )}
                               <p className="text-xs text-navy-500">
                                 رسوم الشهادة:{' '}
-                                {eff.isPromoActive ? (
+                                {exam.exam_kind === 'international_prep' && isThirdIntlFree && eff.fee > 0 ? (
+                                  <>
+                                    <span className="text-navy-400 line-through">{formatEgp(eff.fee)}</span>{' '}
+                                    <strong className="text-emerald-700">مجاناً الآن! (عرض 2 + 1)</strong>
+                                  </>
+                                ) : eff.isPromoActive ? (
                                   <>
                                     <span className="text-navy-400 line-through">{formatEgp(eff.originalFee)}</span>{' '}
                                     <strong className="text-emerald-700">

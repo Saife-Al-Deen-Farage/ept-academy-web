@@ -205,7 +205,23 @@ export function useRequestCertificate() {
         proofPath = await uploadReceipt(params.proofFile, params.studentId)
       }
       const effective = getEffectiveCertFee(params.exam)
-      const needsFee = effective.fee > 0
+      let finalFee = effective.fee
+      if (params.exam.exam_kind === 'international_prep' && finalFee > 0) {
+        const { data: intlRows } = await supabase
+          .from('certificates')
+          .select('id, fee_egp, exams!inner(exam_kind)')
+          .eq('student_id', params.studentId)
+          .neq('status', 'rejected')
+          .eq('exams.exam_kind', 'international_prep')
+        const totalIntl = intlRows?.length ?? 0
+        const paidIntl = (intlRows ?? []).filter((r: { fee_egp: number }) => Number(r.fee_egp) > 0).length
+        const qualifiesForThirdFree =
+          totalIntl % 3 === 2 && paidIntl >= Math.floor(totalIntl / 3) * 2 + 2
+        if (qualifiesForThirdFree) {
+          finalFee = 0
+        }
+      }
+      const needsFee = finalFee > 0
       const autoIssue = !needsFee && !params.exam.external_provider && params.exam.cert_auto_issue !== false
       const savedBg = typeof window !== 'undefined' ? localStorage.getItem('ept_cert_bg') || '#0B2C71' : '#0B2C71'
       const savedAccent = typeof window !== 'undefined' ? localStorage.getItem('ept_cert_accent') || '#F6BC33' : '#F6BC33'
@@ -244,7 +260,7 @@ export function useRequestCertificate() {
         holder_name: params.holderName.trim(),
         provider_name: params.exam.external_provider || 'أكاديمية EPT',
         external_proof_path: proofPath,
-        fee_egp: effective.fee,
+        fee_egp: finalFee,
         fee_paid: !needsFee,
         status: autoIssue ? 'issued' : needsFee ? 'pending_fee' : 'pending_review',
         issued_at: autoIssue ? new Date().toISOString() : null,
