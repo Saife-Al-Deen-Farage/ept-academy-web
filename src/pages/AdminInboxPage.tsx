@@ -7,7 +7,7 @@ import { Card } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Textarea } from '@/components/ui/Input'
 import { useAuth } from '@/features/auth/useAuth'
-import { useCreateNotice } from '@/features/notices/useNotices'
+import { useAllNoticesAdmin, useCreateNotice, useDeleteNotice, useUpdateNotice } from '@/features/notices/useNotices'
 import { useAllProfiles } from '@/features/profile/useProfile'
 import {
   useAdminSupportInbox,
@@ -38,6 +38,9 @@ export function AdminInboxPage() {
   const sendReply = useSendAdminSupportReply()
   const sendBulk = useSendBulkSupportMessage()
   const createNotice = useCreateNotice()
+  const { data: activeNotices = [] } = useAllNoticesAdmin()
+  const updateNotice = useUpdateNotice()
+  const deleteNotice = useDeleteNotice()
   const markRead = useMarkSupportReadByAdmin()
   const queryClient = useQueryClient()
 
@@ -80,6 +83,8 @@ export function AdminInboxPage() {
   const [bulkTitle, setBulkTitle] = useState('')
   const [bulkBody, setBulkBody] = useState('')
   const [publishAsTopBanner, setPublishAsTopBanner] = useState(true)
+  const [bannerDurationMode, setBannerDurationMode] = useState<'timer' | 'pinned'>('timer')
+  const [bannerHours, setBannerHours] = useState('48')
 
   // Bulk email exporter state
   const [emailRoleFilter, setEmailRoleFilter] = useState<'all' | 'student' | 'instructor'>('all')
@@ -215,6 +220,10 @@ export function AdminInboxPage() {
     if (!bulkBody.trim()) return
 
     if (publishAsTopBanner || bannerOnly) {
+      const endsAt =
+        bannerDurationMode === 'pinned'
+          ? null
+          : new Date(Date.now() + Math.max(1, Number(bannerHours) || 48) * 3600 * 1000).toISOString()
       await createNotice.mutateAsync({
         title_ar: bulkTitle.trim() || 'إعلان وإشعار هام من الإدارة',
         body_ar: bulkBody.trim(),
@@ -224,6 +233,7 @@ export function AdminInboxPage() {
         target_occupation: null,
         target_stage: null,
         target_grade: null,
+        ends_at: endsAt,
         created_by: user?.id ?? null,
       })
     }
@@ -282,6 +292,51 @@ export function AdminInboxPage() {
           </ButtonLink>
         </div>
       </div>
+
+      {activeNotices.length > 0 && (
+        <CollapsibleSection
+          title="الإعلانات والتنبيهات المنشورة (تثبيت دائم / حذف)"
+          subtitle="تحكم في الإعلانات الظاهرة أعلى الموقع وفي البوت: ثبّتها دائماً أو احذفها في أي وقت"
+          badge={`${activeNotices.length}`}
+          icon={<Megaphone className="h-5 w-5" />}
+          defaultOpen={false}
+        >
+          <div className="space-y-2">
+            {activeNotices.map((n) => {
+              const isExpired = Boolean(n.ends_at && new Date(n.ends_at).getTime() <= Date.now())
+              return (
+                <div key={n.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-navy-100 bg-white p-3 text-xs">
+                  <div>
+                    <p className="font-bold text-navy-950">{n.title_ar}</p>
+                    <p className="text-navy-500">
+                      {!n.ends_at ? 'مثبّت دائم ✓' : isExpired ? 'منتهي ومخفي تلقائياً' : `تايمر ينتهي: ${formatDateTimeAr(n.ends_at)}`}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        updateNotice.mutate({
+                          id: n.id,
+                          updates: {
+                            ends_at: n.ends_at ? null : new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
+                          },
+                        })
+                      }
+                    >
+                      {n.ends_at ? 'تثبيت دائم' : 'مؤقت 24س'}
+                    </Button>
+                    <Button size="sm" variant="danger" onClick={() => deleteNotice.mutate(n.id)}>
+                      حذف
+                    </Button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </CollapsibleSection>
+      )}
 
       <div id="export-emails">
       <CollapsibleSection
@@ -821,6 +876,48 @@ export function AdminInboxPage() {
                   />
                   نشر كإعلان أعلى الموقع وفي بوت الـ AI فقط (بدون إرسال رسائل في الشات الفردي)
                 </label>
+                {(publishAsTopBanner || bannerOnly) && (
+                  <div className="space-y-2 rounded-xl border border-navy-200 bg-white p-2.5">
+                    <p className="text-[11px] font-bold text-navy-900">مدة بقاء الإعلان (إجراء أساسي):</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setBannerDurationMode('timer')}
+                        className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold ${
+                          bannerDurationMode === 'timer'
+                            ? 'border-gold-500 bg-gold-100 text-navy-950'
+                            : 'border-navy-200 text-navy-700'
+                        }`}
+                      >
+                        تايمر تنازلي ويختفي تلقائياً
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBannerDurationMode('pinned')}
+                        className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold ${
+                          bannerDurationMode === 'pinned'
+                            ? 'border-navy-900 bg-navy-900 text-white'
+                            : 'border-navy-200 text-navy-700'
+                        }`}
+                      >
+                        تثبيت دائم على طول
+                      </button>
+                      {bannerDurationMode === 'timer' && (
+                        <input
+                          type="number"
+                          min="1"
+                          required
+                          dir="ltr"
+                          value={bannerHours}
+                          onChange={(e) => setBannerHours(e.target.value)}
+                          placeholder="48"
+                          className="h-7 w-20 rounded-lg border border-navy-200 px-2 text-xs font-bold text-navy-900"
+                        />
+                      )}
+                      {bannerDurationMode === 'timer' && <span className="text-[11px] text-navy-600">ساعة</span>}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {bulkDoneMsg && (

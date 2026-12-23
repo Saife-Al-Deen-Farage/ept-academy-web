@@ -7,7 +7,7 @@ import { Checkbox, Input, Select, Textarea } from '@/components/ui/Input'
 import { Table } from '@/components/ui/Table'
 import { useAuth } from '@/features/auth/useAuth'
 import { useCourses } from '@/features/courses/useCourses'
-import { useAllNoticesAdmin, useCreateNotice, useDeleteNotice } from '@/features/notices/useNotices'
+import { useAllNoticesAdmin, useCreateNotice, useDeleteNotice, useUpdateNotice } from '@/features/notices/useNotices'
 import { useDeletePromoCode, usePromoCodesAdmin, useSavePromoCode } from '@/features/promo/usePromoCodes'
 import { educationStageLabels, gradeLabel, gradesPerStage, occupationLabels } from '@/lib/labels'
 import { supabase } from '@/lib/supabase'
@@ -23,6 +23,7 @@ export function AdminPromoAndNoticesPage() {
   const savePromo = useSavePromoCode()
   const deletePromo = useDeletePromoCode()
   const createNotice = useCreateNotice()
+  const updateNotice = useUpdateNotice()
   const deleteNotice = useDeleteNotice()
 
   const { data: promoStatsMap = {} } = useQuery({
@@ -85,7 +86,8 @@ export function AdminPromoAndNoticesPage() {
   const [targetOccupation, setTargetOccupation] = useState('school_student')
   const [targetStage, setTargetStage] = useState<EducationStage | ''>('')
   const [targetGrade, setTargetGrade] = useState('')
-  const [noticeHours, setNoticeHours] = useState('')
+  const [noticeDurationMode, setNoticeDurationMode] = useState<'timer' | 'pinned'>('timer')
+  const [noticeHours, setNoticeHours] = useState('48')
   const [noticeEndsAt, setNoticeEndsAt] = useState('')
 
   async function handleAddPromo(e: FormEvent) {
@@ -118,11 +120,13 @@ export function AdminPromoAndNoticesPage() {
     e.preventDefault()
     const effectiveTargetKind: NoticeTargetKind = isAdmin ? targetKind : 'course'
     const computedEndsAt =
-      noticeHours.trim() !== '' && Number(noticeHours) > 0
-        ? new Date(Date.now() + Number(noticeHours) * 3600 * 1000).toISOString()
-        : noticeEndsAt
-          ? fromDateTimeLocal(noticeEndsAt)
-          : null
+      noticeDurationMode === 'pinned'
+        ? null
+        : noticeHours.trim() !== '' && Number(noticeHours) > 0
+          ? new Date(Date.now() + Number(noticeHours) * 3600 * 1000).toISOString()
+          : noticeEndsAt
+            ? fromDateTimeLocal(noticeEndsAt)
+            : new Date(Date.now() + 24 * 3600 * 1000).toISOString()
     await createNotice.mutateAsync({
       title_ar: noticeTitle.trim(),
       body_ar: noticeBody.trim(),
@@ -357,44 +361,99 @@ export function AdminPromoAndNoticesPage() {
               </>
             )}
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Input
-              label="تايمر تنازلي بالساعات من الآن (اختياري — مثال: 48)"
-              type="number"
-              min="1"
-              dir="ltr"
-              placeholder="48"
-              value={noticeHours}
-              onChange={(e) => {
-                setNoticeHours(e.target.value)
-                if (e.target.value) setNoticeEndsAt('')
-              }}
-            />
-            <Input
-              label="أو حدد تاريخ ووقت الانتهاء يدوياً"
-              type="datetime-local"
-              dir="ltr"
-              value={noticeEndsAt}
-              onChange={(e) => {
-                setNoticeEndsAt(e.target.value)
-                if (e.target.value) setNoticeHours('')
-              }}
-            />
+          <div className="space-y-3 rounded-xl border border-navy-100 bg-white p-3.5">
+            <p className="text-xs font-bold text-navy-900">مدة بقاء الرسالة / الإعلان (إجراء أساسي):</p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setNoticeDurationMode('timer')}
+                className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                  noticeDurationMode === 'timer'
+                    ? 'border-gold-500 bg-gold-100 text-navy-950'
+                    : 'border-navy-200 bg-white text-navy-700'
+                }`}
+              >
+                تايمر تنازلي وتختفي تلقائياً بعد الانتهاء
+              </button>
+              <button
+                type="button"
+                onClick={() => setNoticeDurationMode('pinned')}
+                className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                  noticeDurationMode === 'pinned'
+                    ? 'border-navy-900 bg-navy-900 text-white'
+                    : 'border-navy-200 bg-white text-navy-700'
+                }`}
+              >
+                تثبيت دائم (تفضل ظاهرة على طول حتى أحذفها)
+              </button>
+            </div>
+            {noticeDurationMode === 'timer' && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Input
+                  label="تختفي بعد كم ساعة؟ *"
+                  type="number"
+                  min="1"
+                  required={!noticeEndsAt}
+                  dir="ltr"
+                  placeholder="48"
+                  value={noticeHours}
+                  onChange={(e) => {
+                    setNoticeHours(e.target.value)
+                    if (e.target.value) setNoticeEndsAt('')
+                  }}
+                />
+                <Input
+                  label="أو حدد تاريخ ووقت الانتهاء يدوياً"
+                  type="datetime-local"
+                  dir="ltr"
+                  value={noticeEndsAt}
+                  onChange={(e) => {
+                    setNoticeEndsAt(e.target.value)
+                    if (e.target.value) setNoticeHours('')
+                  }}
+                />
+              </div>
+            )}
           </div>
           <Textarea label="نص الرسالة" rows={2} value={noticeBody} onChange={(e) => setNoticeBody(e.target.value)} />
           <Button type="submit" loading={createNotice.isPending}>إرسال الإشعار للفئة</Button>
         </form>
 
         <div className="space-y-2">
-          {notices.map((n) => (
-            <div key={n.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-navy-100 p-3 text-sm">
-              <div>
-                <p className="font-bold text-navy-950">{n.title_ar}</p>
-                <p className="text-xs text-navy-500">{formatDateAr(n.created_at)}</p>
+          {notices.map((n) => {
+            const isExpired = Boolean(n.ends_at && new Date(n.ends_at).getTime() <= Date.now())
+            return (
+              <div key={n.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-navy-100 p-3 text-sm">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-bold text-navy-950">{n.title_ar}</p>
+                    <StatusBadge
+                      status={!n.ends_at ? 'approved' : isExpired ? 'cancelled' : 'pending'}
+                      label={!n.ends_at ? 'مثبّت دائم' : isExpired ? 'منتهي ومخفي' : `مؤقت حتى ${formatDateAr(n.ends_at!)}`}
+                    />
+                  </div>
+                  <p className="text-xs text-navy-500">{formatDateAr(n.created_at)}</p>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      updateNotice.mutate({
+                        id: n.id,
+                        updates: {
+                          ends_at: n.ends_at ? null : new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
+                        },
+                      })
+                    }
+                  >
+                    {n.ends_at ? 'تثبيت دائم' : 'تحويل لمؤقت 24س'}
+                  </Button>
+                  <Button size="sm" variant="danger" onClick={() => deleteNotice.mutate(n.id)}>حذف</Button>
+                </div>
               </div>
-              <Button size="sm" variant="danger" onClick={() => deleteNotice.mutate(n.id)}>حذف</Button>
-            </div>
-          ))}
+            )
+          })}
         </div>
       </Card>
     </div>

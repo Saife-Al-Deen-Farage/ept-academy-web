@@ -102,8 +102,13 @@ export function Layout() {
     }
   })
 
-  const activeTopNotice = myNotices.find((n) => !dismissedNoticeIds.includes(n.id)) ?? null
   const [noticeNowTick, setNoticeNowTick] = useState(() => Date.now())
+  const activeTopNotice =
+    myNotices.find(
+      (n) =>
+        !dismissedNoticeIds.includes(n.id) &&
+        (!n.ends_at || new Date(n.ends_at).getTime() > noticeNowTick),
+    ) ?? null
 
   useEffect(() => {
     if (!activeTopNotice?.ends_at) return

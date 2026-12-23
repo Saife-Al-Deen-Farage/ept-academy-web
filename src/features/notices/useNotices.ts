@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
-import type { StudentNotice, TableInsert } from '@/types/db'
+import type { StudentNotice, TableInsert, TableUpdate } from '@/types/db'
 
 export function useMyNotices(enabled: boolean) {
   return useQuery({
@@ -13,7 +13,8 @@ export function useMyNotices(enabled: boolean) {
         .select('*')
         .order('created_at', { ascending: false })
       if (error) throw error
-      return data
+      const now = Date.now()
+      return data.filter((n) => !n.ends_at || new Date(n.ends_at).getTime() > now)
     },
   })
 }
@@ -37,6 +38,17 @@ export function useCreateNotice() {
   return useMutation({
     mutationFn: async (payload: TableInsert<'student_notices'>) => {
       const { error } = await supabase.from('student_notices').insert(payload)
+      if (error) throw error
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['student-notices'] }),
+  })
+}
+
+export function useUpdateNotice() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (params: { id: string; updates: TableUpdate<'student_notices'> }) => {
+      const { error } = await supabase.from('student_notices').update(params.updates).eq('id', params.id)
       if (error) throw error
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['student-notices'] }),
