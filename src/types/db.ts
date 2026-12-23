@@ -168,6 +168,8 @@ export interface Database {
           title_en: string | null
           description_ar: string
           price_egp: number
+          compare_at_price_egp: number | null
+          discount_label_ar: string
           duration_text: string
           cover_path: string | null
           is_published: boolean
@@ -183,6 +185,8 @@ export interface Database {
           title_en?: string | null
           description_ar?: string
           price_egp?: number
+          compare_at_price_egp?: number | null
+          discount_label_ar?: string
           duration_text?: string
           cover_path?: string | null
           is_published?: boolean
@@ -198,6 +202,8 @@ export interface Database {
           title_en?: string | null
           description_ar?: string
           price_egp?: number
+          compare_at_price_egp?: number | null
+          discount_label_ar?: string
           duration_text?: string
           cover_path?: string | null
           is_published?: boolean

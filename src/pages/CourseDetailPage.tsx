@@ -73,12 +73,26 @@ export function CourseDetailPage() {
         )}
       </div>
 
-      <p className="text-sm leading-relaxed text-navy-700 sm:text-base">{course.description_ar}</p>
+      <p className="whitespace-pre-line text-sm leading-relaxed text-navy-700 sm:text-base">{course.description_ar}</p>
 
       <div className="grid gap-3 rounded-xl bg-navy-50/70 p-4 sm:grid-cols-2">
         <div>
           <p className="text-xs text-navy-500">السعر</p>
-          <p className="text-base font-bold text-navy-950">{formatEgp(course.price_egp)}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-base font-bold text-navy-950">{formatEgp(course.price_egp)}</p>
+            {course.compare_at_price_egp && course.compare_at_price_egp > course.price_egp && (
+              <span className="text-xs text-navy-400 line-through">
+                {formatEgp(course.compare_at_price_egp)}
+              </span>
+            )}
+            {(course.discount_label_ar ||
+              (course.compare_at_price_egp && course.compare_at_price_egp > course.price_egp)) && (
+              <Pill tone="rejected">
+                {course.discount_label_ar ||
+                  `خصم ${Math.round(((course.compare_at_price_egp! - course.price_egp) / course.compare_at_price_egp!) * 100)}%`}
+              </Pill>
+            )}
+          </div>
         </div>
         <div>
           <p className="text-xs text-navy-500">المدة</p>

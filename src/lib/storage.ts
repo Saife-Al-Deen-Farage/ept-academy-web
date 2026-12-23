@@ -66,7 +66,7 @@ export async function uploadPublicMedia(file: File, folder: string): Promise<str
 
 export function publicMediaUrl(path: string | null | undefined): string | null {
   if (!path) return null
-  if (/^https?:\/\//.test(path)) return path
+  if (/^(https?:\/\/|\/)/.test(path)) return path
   return supabase.storage.from(PUBLIC_MEDIA_BUCKET).getPublicUrl(path).data.publicUrl
 }
 

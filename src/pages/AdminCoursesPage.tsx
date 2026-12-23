@@ -51,6 +51,8 @@ export function AdminCoursesPage() {
   const [titleEn, setTitleEn] = useState('')
   const [descriptionAr, setDescriptionAr] = useState('')
   const [priceEgp, setPriceEgp] = useState('0')
+  const [compareAtPriceEgp, setCompareAtPriceEgp] = useState('')
+  const [discountLabelAr, setDiscountLabelAr] = useState('')
   const [durationText, setDurationText] = useState('')
   const [isPublished, setIsPublished] = useState(true)
   const [coverFile, setCoverFile] = useState<File | null>(null)
@@ -65,6 +67,8 @@ export function AdminCoursesPage() {
     setTitleEn(course.title_en ?? '')
     setDescriptionAr(course.description_ar)
     setPriceEgp(String(course.price_egp))
+    setCompareAtPriceEgp(course.compare_at_price_egp ? String(course.compare_at_price_egp) : '')
+    setDiscountLabelAr(course.discount_label_ar ?? '')
     setDurationText(course.duration_text)
     setIsPublished(course.is_published)
     setExistingCover(course.cover_path)
@@ -80,6 +84,8 @@ export function AdminCoursesPage() {
     setTitleEn('')
     setDescriptionAr('')
     setPriceEgp('0')
+    setCompareAtPriceEgp('')
+    setDiscountLabelAr('')
     setDurationText('')
     setIsPublished(true)
     setExistingCover(null)
@@ -119,6 +125,8 @@ export function AdminCoursesPage() {
       title_en: titleEn.trim() || null,
       description_ar: descriptionAr.trim(),
       price_egp: Number(priceEgp) || 0,
+      compare_at_price_egp: compareAtPriceEgp.trim() ? Number(compareAtPriceEgp) || null : null,
+      discount_label_ar: discountLabelAr.trim(),
       duration_text: durationText.trim(),
       cover_path: coverPath,
       is_published: isPublished,
@@ -266,7 +274,23 @@ export function AdminCoursesPage() {
             />
             <Input label="اسم الدورة (عربي)" required value={titleAr} onChange={(e) => setTitleAr(e.target.value)} />
             <Input label="اسم الدورة (إنجليزي - اختياري)" value={titleEn} onChange={(e) => setTitleEn(e.target.value)} dir="ltr" />
-            <Input label="السعر (ج.م)" type="number" min="0" step="0.01" required value={priceEgp} onChange={(e) => setPriceEgp(e.target.value)} dir="ltr" />
+            <Input label="السعر الحالي (ج.م)" type="number" min="0" step="0.01" required value={priceEgp} onChange={(e) => setPriceEgp(e.target.value)} dir="ltr" />
+            <Input
+              label="السعر قبل الخصم (اختياري — لتفعيل التخفيض)"
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="مثال: 600"
+              value={compareAtPriceEgp}
+              onChange={(e) => setCompareAtPriceEgp(e.target.value)}
+              dir="ltr"
+            />
+            <Input
+              label="شارة التخفيض (اختياري — مثال: خصم 50%)"
+              placeholder="خصم 50% لفترة محدودة"
+              value={discountLabelAr}
+              onChange={(e) => setDiscountLabelAr(e.target.value)}
+            />
             <Input label="المدة" value={durationText} onChange={(e) => setDurationText(e.target.value)} />
           </div>
 
@@ -300,7 +324,28 @@ export function AdminCoursesPage() {
             { key: 'title', header: 'الدورة', render: (row) => row.title_ar },
             { key: 'dept', header: 'القسم', render: (row) => row.departments?.name_ar ?? '—' },
             { key: 'track', header: 'المسار / الصف', render: (row) => [row.track_ar, row.grade_tag].filter(Boolean).join(' — ') || '—' },
-            { key: 'price', header: 'السعر', render: (row) => formatEgp(row.price_egp) },
+            {
+              key: 'price',
+              header: 'السعر والتخفيض',
+              render: (row) => (
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-bold text-navy-900">{formatEgp(row.price_egp)}</span>
+                    {row.compare_at_price_egp && row.compare_at_price_egp > row.price_egp && (
+                      <span className="text-xs text-navy-400 line-through">
+                        {formatEgp(row.compare_at_price_egp)}
+                      </span>
+                    )}
+                  </div>
+                  {(row.discount_label_ar || (row.compare_at_price_egp && row.compare_at_price_egp > row.price_egp)) && (
+                    <span className="inline-block rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-700">
+                      {row.discount_label_ar ||
+                        `خصم ${Math.round(((row.compare_at_price_egp! - row.price_egp) / row.compare_at_price_egp!) * 100)}%`}
+                    </span>
+                  )}
+                </div>
+              ),
+            },
             {
               key: 'status',
               header: 'الحالة',
@@ -321,6 +366,37 @@ export function AdminCoursesPage() {
                     الدروس
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => startEdit(row)}>تعديل</Button>
+                  <Button
+                    size="sm"
+                    variant={row.compare_at_price_egp && row.compare_at_price_egp > row.price_egp ? 'danger' : 'outline'}
+                    onClick={() => {
+                      const hasDiscount = Boolean(
+                        (row.compare_at_price_egp && row.compare_at_price_egp > row.price_egp) || row.discount_label_ar,
+                      )
+                      if (hasDiscount) {
+                        saveCourse.mutate({
+                          id: row.id,
+                          department_id: row.department_id,
+                          title_ar: row.title_ar,
+                          compare_at_price_egp: null,
+                          discount_label_ar: '',
+                        })
+                      } else {
+                        const suggestedBefore = row.price_egp > 0 ? Math.round(row.price_egp * 1.4) : null
+                        saveCourse.mutate({
+                          id: row.id,
+                          department_id: row.department_id,
+                          title_ar: row.title_ar,
+                          compare_at_price_egp: suggestedBefore,
+                          discount_label_ar: row.price_egp > 0 ? 'عرض خاص' : 'مجاناً لفترة محدودة',
+                        })
+                      }
+                    }}
+                  >
+                    {(row.compare_at_price_egp && row.compare_at_price_egp > row.price_egp) || row.discount_label_ar
+                      ? 'إلغاء التخفيض'
+                      : 'تفعيل التخفيض'}
+                  </Button>
                   <Button
                     size="sm"
                     variant="outline"

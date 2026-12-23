@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowRight, BookOpen, ChevronLeft, GraduationCap, Laptop, Layers } from 'lucide-react'
+import { ArrowRight, BookOpen, ChevronLeft, GraduationCap, Laptop, Layers, Tag } from 'lucide-react'
 import { Pill } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -17,6 +17,7 @@ export function CoursesPage() {
   const [selectedDeptId, setSelectedDeptId] = useState<string | null>(null)
   const [selectedTrack, setSelectedTrack] = useState<string | null>(null)
   const [selectedGrade, setSelectedGrade] = useState<string | null>(null)
+  const [onlyDiscounts, setOnlyDiscounts] = useState(false)
 
   useEffect(() => {
     const deptSlug = searchParams.get('dept')
@@ -88,9 +89,23 @@ export function CoursesPage() {
           </p>
         </div>
 
-        {selectedDeptId && (
-          <div className="flex flex-wrap items-center gap-2">
-            {selectedGrade && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant={onlyDiscounts ? 'gold' : 'outline'}
+            onClick={() => {
+              setOnlyDiscounts((v) => !v)
+              setSelectedDeptId(null)
+              setSelectedTrack(null)
+              setSelectedGrade(null)
+            }}
+          >
+            <Tag className="h-3.5 w-3.5" />
+            {onlyDiscounts ? 'عرض كل الأقسام' : 'التخفيضات والعروض'}
+          </Button>
+          {selectedDeptId && (
+            <>
+              {selectedGrade && (
               <Button size="sm" variant="outline" onClick={() => setSelectedGrade(null)}>
                 <ArrowRight className="h-3.5 w-3.5" />
                 تغيير الصف
@@ -121,8 +136,9 @@ export function CoursesPage() {
               <ArrowRight className="h-3.5 w-3.5" />
               الأقسام الرئيسية
             </Button>
-          </div>
-        )}
+            </>
+          )}
+        </div>
       </div>
 
       {/* Breadcrumb Bar */}
@@ -173,7 +189,7 @@ export function CoursesPage() {
 
       {isLoading ? (
         <p className="text-sm text-navy-500">جاري تحميل الأقسام والدورات...</p>
-      ) : !selectedDeptId ? (
+      ) : !selectedDeptId && !onlyDiscounts ? (
         /* Step 1: Choose Main Department (Nothing opens automatically!) */
         departments.length === 0 ? (
           <EmptyState title="لا توجد أقسام متاحة حالياً" />
@@ -214,7 +230,7 @@ export function CoursesPage() {
             })}
           </div>
         )
-      ) : hasSubTracks && !selectedTrack ? (
+      ) : !onlyDiscounts && hasSubTracks && !selectedTrack ? (
         /* Step 2: Choose Sub-Track inside Department */
         tracks.length === 0 ? (
           <EmptyState title="لا توجد مسارات أو دورات في هذا القسم حالياً" />
@@ -245,7 +261,7 @@ export function CoursesPage() {
             ))}
           </div>
         )
-      ) : hasGrades && !selectedGrade ? (
+      ) : !onlyDiscounts && hasGrades && !selectedGrade ? (
         /* Step 3: Choose Grade inside Track (e.g. QUREO 1st / 2nd Secondary) */
         <div className="grid gap-4 sm:grid-cols-2">
           {grades.map((gr) => (
@@ -269,13 +285,35 @@ export function CoursesPage() {
             </button>
           ))}
         </div>
-      ) : finalCourses.length === 0 ? (
+      ) : (onlyDiscounts
+          ? courses.filter(
+              (c) =>
+                Boolean(c.discount_label_ar) ||
+                Boolean(c.compare_at_price_egp && c.compare_at_price_egp > c.price_egp),
+            )
+          : finalCourses
+        ).length === 0 ? (
         <EmptyState title="لا توجد دورات في هذا المسار حالياً" />
       ) : (
         /* Step 4: Reveal Chosen Courses */
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {finalCourses.map((course) => {
+          {(onlyDiscounts
+            ? courses.filter(
+                (c) =>
+                  Boolean(c.discount_label_ar) ||
+                  Boolean(c.compare_at_price_egp && c.compare_at_price_egp > c.price_egp),
+              )
+            : finalCourses
+          ).map((course) => {
             const cover = publicMediaUrl(course.cover_path)
+            const hasDiscount = Boolean(
+              (course.compare_at_price_egp && course.compare_at_price_egp > course.price_egp) ||
+                course.discount_label_ar,
+            )
+            const pct =
+              course.compare_at_price_egp && course.compare_at_price_egp > course.price_egp
+                ? Math.round(((course.compare_at_price_egp - course.price_egp) / course.compare_at_price_egp) * 100)
+                : 0
             return (
               <InteractiveCard key={course.id} className="flex flex-col justify-between gap-4">
                 <div className="space-y-2.5">
@@ -285,6 +323,9 @@ export function CoursesPage() {
                   <div className="flex flex-wrap gap-1.5">
                     <Pill tone="neutral">{course.departments?.name_ar}</Pill>
                     {course.grade_tag && <Pill tone="gold">{course.grade_tag}</Pill>}
+                    {hasDiscount && (
+                      <Pill tone="rejected">{course.discount_label_ar || `خصم ${pct}%`}</Pill>
+                    )}
                   </div>
                   <h2 className="text-base font-bold text-navy-950">{course.title_ar}</h2>
                   {course.title_en && (
@@ -292,11 +333,18 @@ export function CoursesPage() {
                       {course.title_en}
                     </p>
                   )}
-                  <p className="text-sm text-navy-600">{course.description_ar}</p>
+                  <p className="whitespace-pre-line text-sm leading-relaxed text-navy-600">{course.description_ar}</p>
                 </div>
                 <div className="flex items-center justify-between border-t border-navy-50 pt-3">
                   <div>
-                    <p className="text-sm font-bold text-navy-900">{formatEgp(course.price_egp)}</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-bold text-navy-900">{formatEgp(course.price_egp)}</p>
+                      {course.compare_at_price_egp && course.compare_at_price_egp > course.price_egp && (
+                        <span className="text-xs text-navy-400 line-through">
+                          {formatEgp(course.compare_at_price_egp)}
+                        </span>
+                      )}
+                    </div>
                     <p className="text-xs text-navy-400">{course.duration_text}</p>
                   </div>
                   <ButtonLink to={`/courses/${course.id}`} size="sm" variant="primary">
