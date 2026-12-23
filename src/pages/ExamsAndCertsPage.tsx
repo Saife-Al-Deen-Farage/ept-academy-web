@@ -48,6 +48,8 @@ export function ExamsAndCertsPage() {
   const [unlockedExamIds, setUnlockedExamIds] = useState<string[]>([])
   const [accessCodeInput, setAccessCodeInput] = useState('')
   const [accessCodeErr, setAccessCodeErr] = useState('')
+  const [intlProviderFilter, setIntlProviderFilter] = useState<'all' | 'microsoft' | 'google' | 'amazon'>('all')
+  const [expandedDescIds, setExpandedDescIds] = useState<Record<string, boolean>>({})
 
   const isExamUnlocked = Boolean(
     activeExam && (!activeExam.access_code?.trim() || unlockedExamIds.includes(activeExam.id)),
@@ -514,11 +516,56 @@ export function ExamsAndCertsPage() {
                 )
               ) : (
                 (() => {
-                  const list = activePortal === 'international' ? internationalExams : academyExams
-                  if (isLoading) return <p className="text-sm text-navy-500">جاري التحميل...</p>
-                  if (list.length === 0) return <EmptyState title="لا توجد اختبارات منشورة في هذا القسم حالياً" />
+                  const baseList = activePortal === 'international' ? internationalExams : academyExams
+                  const list =
+                    activePortal === 'international' && intlProviderFilter !== 'all'
+                      ? baseList.filter((ex) => {
+                          const p = `${ex.external_provider} ${ex.title_ar}`.toLowerCase()
+                          if (intlProviderFilter === 'microsoft') return p.includes('microsoft') || p.includes('مايكروسوفت')
+                          if (intlProviderFilter === 'google') return p.includes('google') || p.includes('جوجل')
+                          if (intlProviderFilter === 'amazon') return p.includes('amazon') || p.includes('aws') || p.includes('أمازون')
+                          return true
+                        })
+                      : baseList
+
                   return (
-                    <div className="grid gap-4 md:grid-cols-2">
+                    <div className="space-y-4">
+                      {activePortal === 'international' && (
+                        <div className="flex flex-wrap gap-2 rounded-2xl border border-navy-100 bg-navy-50/50 p-3">
+                          {[
+                            { id: 'all' as const, label: `جميع الشهادات (${internationalExams.length})` },
+                            { id: 'microsoft' as const, label: 'شهادات Microsoft' },
+                            { id: 'google' as const, label: 'شهادات Google' },
+                            { id: 'amazon' as const, label: 'شهادات Amazon (AWS)' },
+                          ].map((tab) => (
+                            <button
+                              key={tab.id}
+                              type="button"
+                              onClick={() => setIntlProviderFilter(tab.id)}
+                              className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
+                                intlProviderFilter === tab.id
+                                  ? 'bg-navy-950 text-gold-300 shadow-xs'
+                                  : 'bg-white text-navy-800 border border-navy-200 hover:border-gold-400'
+                              }`}
+                            >
+                              {tab.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      {isLoading ? (
+                        <p className="text-sm text-navy-500">جاري التحميل...</p>
+                      ) : list.length === 0 ? (
+                        <EmptyState
+                          title={
+                            intlProviderFilter === 'amazon'
+                              ? 'شهادات Amazon (AWS) — قريباً قيد الإضافة'
+                              : 'لا توجد اختبارات منشورة في هذا القسم حالياً'
+                          }
+                        />
+                      ) : (
+                        <div className="grid gap-4 md:grid-cols-2">
                       {list.map((exam) => {
                         const extUrl = safeUrl(exam.external_url)
                         const passedBefore = attempts.some((a) => a.exam_id === exam.id && a.passed)
@@ -562,7 +609,31 @@ export function ExamsAndCertsPage() {
                               <h3 className="text-base font-bold text-navy-950 transition-colors group-hover:text-navy-700">
                                 {exam.title_ar}
                               </h3>
-                              {exam.description_ar && <p className="text-xs text-navy-600">{exam.description_ar}</p>}
+                              {exam.description_ar && (
+                                <div className="space-y-1">
+                                  <p
+                                    className={`text-xs leading-relaxed text-navy-600 whitespace-pre-line ${
+                                      expandedDescIds[exam.id] ? '' : 'line-clamp-2'
+                                    }`}
+                                  >
+                                    {exam.description_ar}
+                                  </p>
+                                  {exam.description_ar.length > 90 && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setExpandedDescIds((prev) => ({
+                                          ...prev,
+                                          [exam.id]: !prev[exam.id],
+                                        }))
+                                      }
+                                      className="text-[11px] font-bold text-gold-700 hover:underline"
+                                    >
+                                      {expandedDescIds[exam.id] ? 'إخفاء التفاصيل ▴' : 'قراءة المزيد ▾'}
+                                    </button>
+                                  )}
+                                </div>
+                              )}
                               <p className="text-xs text-navy-500">
                                 رسوم الشهادة:{' '}
                                 {eff.isPromoActive ? (
@@ -685,6 +756,8 @@ export function ExamsAndCertsPage() {
                           </Card>
                         )
                       })}
+                        </div>
+                      )}
                     </div>
                   )
                 })()
