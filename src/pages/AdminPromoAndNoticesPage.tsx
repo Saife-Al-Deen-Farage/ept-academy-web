@@ -89,6 +89,7 @@ export function AdminPromoAndNoticesPage() {
   const [noticeDurationMode, setNoticeDurationMode] = useState<'timer' | 'pinned'>('timer')
   const [noticeHours, setNoticeHours] = useState('48')
   const [noticeEndsAt, setNoticeEndsAt] = useState('')
+  const [editNoticeHoursMap, setEditNoticeHoursMap] = useState<Record<string, string>>({})
 
   async function handleAddPromo(e: FormEvent) {
     e.preventDefault()
@@ -434,10 +435,75 @@ export function AdminPromoAndNoticesPage() {
                   </div>
                   <p className="text-xs text-navy-500">{formatDateAr(n.created_at)}</p>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <input
+                    type="number"
+                    min="1"
+                    dir="ltr"
+                    placeholder="ساعات"
+                    value={editNoticeHoursMap[n.id] ?? ''}
+                    onChange={(e) => setEditNoticeHoursMap((m) => ({ ...m, [n.id]: e.target.value }))}
+                    className="h-8 w-20 rounded-lg border border-navy-200 px-2 text-xs font-bold text-navy-900"
+                  />
                   <Button
                     size="sm"
                     variant="outline"
+                    disabled={!editNoticeHoursMap[n.id] || Number(editNoticeHoursMap[n.id]) <= 0}
+                    loading={updateNotice.isPending}
+                    onClick={() => {
+                      const hrs = Number(editNoticeHoursMap[n.id])
+                      if (!hrs || hrs <= 0) return
+                      updateNotice.mutate({
+                        id: n.id,
+                        updates: { ends_at: new Date(Date.now() + hrs * 3600 * 1000).toISOString() },
+                      })
+                      setEditNoticeHoursMap((m) => ({ ...m, [n.id]: '' }))
+                    }}
+                  >
+                    ضبط الساعات
+                  </Button>
+                  {n.ends_at && (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        loading={updateNotice.isPending}
+                        onClick={() =>
+                          updateNotice.mutate({
+                            id: n.id,
+                            updates: {
+                              ends_at: new Date(
+                                Math.max(Date.now(), new Date(n.ends_at!).getTime()) + 6 * 3600 * 1000,
+                              ).toISOString(),
+                            },
+                          })
+                        }
+                      >
+                        +6س
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        loading={updateNotice.isPending}
+                        onClick={() =>
+                          updateNotice.mutate({
+                            id: n.id,
+                            updates: {
+                              ends_at: new Date(
+                                Math.max(Date.now() + 3600 * 1000, new Date(n.ends_at!).getTime() - 6 * 3600 * 1000),
+                              ).toISOString(),
+                            },
+                          })
+                        }
+                      >
+                        -6س
+                      </Button>
+                    </>
+                  )}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    loading={updateNotice.isPending}
                     onClick={() =>
                       updateNotice.mutate({
                         id: n.id,
@@ -449,7 +515,9 @@ export function AdminPromoAndNoticesPage() {
                   >
                     {n.ends_at ? 'تثبيت دائم' : 'تحويل لمؤقت 24س'}
                   </Button>
-                  <Button size="sm" variant="danger" onClick={() => deleteNotice.mutate(n.id)}>حذف</Button>
+                  <Button size="sm" variant="danger" loading={deleteNotice.isPending} onClick={() => deleteNotice.mutate(n.id)}>
+                    حذف
+                  </Button>
                 </div>
               </div>
             )
