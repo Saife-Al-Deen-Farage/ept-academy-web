@@ -366,12 +366,39 @@ export function AdminInboxPage() {
                     key={u.id}
                     className="flex flex-wrap items-center justify-between gap-2 rounded-lg border-b border-navy-50 px-2 py-1.5 last:border-b-0"
                   >
-                    <span className="font-semibold text-navy-900">
-                      {idx + 1}. {u.full_name}
-                    </span>
-                    <span className="font-mono text-navy-600" dir="ltr">
-                      {u.email}
-                    </span>
+                      <span className="font-semibold text-navy-900">
+                        {idx + 1}. {u.full_name}
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-mono text-navy-600" dir="ltr">
+                          {u.email}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedStudentId(u.id)}
+                          className="rounded-lg border border-navy-200 bg-navy-50 px-2 py-0.5 text-[11px] font-bold text-navy-800 hover:bg-navy-100"
+                        >
+                          دردشة
+                        </button>
+                        {u.phone && (
+                          <>
+                            <a
+                              href={`https://wa.me/2${u.phone.replace(/[^\d]/g, '').replace(/^0?/, '0')}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="rounded-lg bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white hover:bg-emerald-500"
+                            >
+                              واتساب
+                            </a>
+                            <a
+                              href={`tel:${u.phone}`}
+                              className="rounded-lg border border-navy-200 bg-white px-2 py-0.5 text-[11px] font-bold text-navy-800 hover:bg-navy-50"
+                            >
+                              اتصال
+                            </a>
+                          </>
+                        )}
+                      </div>
                   </li>
                 ))}
               </ol>
@@ -416,14 +443,22 @@ export function AdminInboxPage() {
                 {lead.selected_plan && <p className="font-semibold text-gold-700">{lead.selected_plan}</p>}
                 <div className="flex items-center justify-between pt-1">
                   <span className="text-[11px] text-navy-400">{formatDateTimeAr(lead.created_at)}</span>
-                  <a
-                    href={`https://wa.me/2${lead.phone.replace(/[^\d]/g, '').replace(/^0?/, '0')}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-500"
-                  >
-                    واتساب
-                  </a>
+                  <div className="flex items-center gap-1.5">
+                    <a
+                      href={`tel:${lead.phone}`}
+                      className="rounded-lg border border-navy-200 bg-white px-2.5 py-1 text-[11px] font-bold text-navy-800 hover:bg-navy-50"
+                    >
+                      اتصال
+                    </a>
+                    <a
+                      href={`https://wa.me/2${lead.phone.replace(/[^\d]/g, '').replace(/^0?/, '0')}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-500"
+                    >
+                      واتساب
+                    </a>
+                  </div>
                 </div>
               </div>
             ))}
@@ -514,6 +549,25 @@ export function AdminInboxPage() {
                       )}
                     </div>
                   </div>
+                  {activeThread.studentPhone && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <a
+                        href={`https://wa.me/2${activeThread.studentPhone.replace(/[^\d]/g, '').replace(/^0?/, '0')}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500"
+                      >
+                        واتساب مباشر
+                      </a>
+                      <a
+                        href={`tel:${activeThread.studentPhone}`}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-navy-200 bg-white px-3 py-1.5 text-xs font-bold text-navy-800 hover:bg-navy-50"
+                      >
+                        <Phone className="h-3.5 w-3.5" />
+                        اتصال هاتف
+                      </a>
+                    </div>
+                  )}
                 </div>
               </div>
 

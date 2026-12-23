@@ -596,6 +596,24 @@ export function AdminSettingsPage() {
                   {directMsgSent && (
                     <p className="text-xs font-bold text-emerald-700">تم إرسال الرسالة والإشعار بنجاح ✓</p>
                   )}
+                  {selectedUser.phone && (
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <a
+                        href={`https://wa.me/2${selectedUser.phone.replace(/[^\d]/g, '').replace(/^0?/, '0')}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500"
+                      >
+                        تواصل واتساب مباشر
+                      </a>
+                      <a
+                        href={`tel:${selectedUser.phone}`}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-navy-200 bg-white px-3 py-1.5 text-xs font-bold text-navy-800 hover:bg-navy-50"
+                      >
+                        اتصال فون ({selectedUser.phone})
+                      </a>
+                    </div>
+                  )}
                 </form>
 
                 {/* Interactive Granular Permissions Matrix */}
