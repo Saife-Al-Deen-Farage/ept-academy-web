@@ -142,10 +142,11 @@ export function ScholarshipPage() {
       <Card className="space-y-4 border-gold-300 bg-gold-50/40">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold text-navy-950">باقات الاشتراك المرنة للأطفال ونظام المحاضرات</h2>
+            <h2 className="text-lg font-bold text-navy-950">الفرق بين الاشتراك الشهري والمنحة الشاملة (ونظام التيم)</h2>
             <p className="text-xs text-navy-600">
               معدل المحاضرات: <strong className="text-navy-950">محاضرتان في الأسبوع</strong> — مدة المحاضرة:{' '}
-              <strong className="text-navy-950">ساعتان (الساعة الأولى شرح + الساعة الثانية تطبيق عملي)</strong>
+              <strong className="text-navy-950">ساعتان (الساعة الأولى شرح + الساعة الثانية تطبيق عملي)</strong> — ومع
+              شهادة معتمدة لكل دورة بعد اجتياز اختبارها على الموقع.
             </p>
           </div>
           <ButtonLink to="/kids-coding" variant="gold" size="sm">
@@ -153,29 +154,40 @@ export function ScholarshipPage() {
           </ButtonLink>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-xl border border-navy-100 bg-white p-4">
-            <p className="text-xs font-bold text-navy-500">الاشتراك الشهري — طفل واحد</p>
+            <p className="text-xs font-bold text-navy-500">اشتراك شهري — مسار البرمجة فقط</p>
             <p className="mt-1 text-xl font-extrabold text-navy-950">350 ج.م / شهرياً</p>
-            <p className="mt-1 text-xs text-navy-600">محاضرتان أسبوعياً × ساعتان (ساعة شرح + ساعة تطبيق).</p>
+            <p className="mt-1 text-xs text-navy-600">كمبيوتر + ICDL + برمجة و Scratch + مشاريع (بدون أردوينو).</p>
           </div>
           <div className="rounded-xl border-2 border-gold-400 bg-white p-4">
-            <p className="text-xs font-bold text-gold-700">عرض الصديقين (2 صحاب على نفس الجهاز)</p>
+            <p className="text-xs font-bold text-gold-700">تيم شهري (2 صحاب على نفس الجهاز)</p>
             <p className="mt-1 text-xl font-extrabold text-navy-950">
               500 ج.م / شهرياً <span className="text-xs font-normal text-navy-400 line-through">700 ج.م</span>
             </p>
-            <p className="mt-1 text-xs text-navy-600">250 ج.م فقط لكل طالب على نفس الجهاز والتطبيق العملي.</p>
+            <p className="mt-1 text-xs text-navy-600">250 ج.م للفرد — يتشاركان الجهاز والمشاريع في مسار البرمجة.</p>
           </div>
           <div className="rounded-xl border border-navy-100 bg-white p-4">
-            <p className="text-xs font-bold text-emerald-700">الاشتراك السنوي الشامل</p>
-            <p className="mt-1 text-xl font-extrabold text-navy-950">700 ج.م / سنوياً</p>
-            <p className="mt-1 text-xs text-navy-600">تغطية كاملة لمسار المنحة الشاملة طوال العام مع الشهادة المعتمدة.</p>
+            <p className="text-xs font-bold text-navy-700">المنحة الشاملة المتكاملة (فردي)</p>
+            <p className="mt-1 text-xl font-extrabold text-navy-950">7,000 ج.م</p>
+            <p className="mt-1 text-xs text-navy-600">
+              منهج تقني كامل: صيانة، أنظمة تشغيل، برمجة، تطبيقات، مونتاج، تصميم، وأردوينو وروبوتيكس ضمن الرسوم.
+            </p>
+          </div>
+          <div className="rounded-xl border-2 border-emerald-400 bg-white p-4">
+            <p className="text-xs font-bold text-emerald-700">تيم المنحة الشاملة (خصم 4,000 ج.م)</p>
+            <p className="mt-1 text-xl font-extrabold text-navy-950">
+              5,000 ج.م للفرد <span className="text-xs font-normal text-navy-400 line-through">7,000 ج.م</span>
+            </p>
+            <p className="mt-1 text-xs text-navy-600">
+              10,000 ج.م للاثنين بدلاً من 14,000 ج.م — يتشاركان نفس الجهاز والمشاريع والمنهج التقني الكامل.
+            </p>
           </div>
         </div>
 
         <div className="flex flex-wrap gap-2">
           <ButtonLink to="/products" variant="primary" size="sm">
-            اشترك وادفع أونلاين الآن (350 / 500 / 700 ج.م)
+            اشترك وادفع أونلاين الآن (350 / 500 / 7,000 / 10,000 ج.م)
           </ButtonLink>
         </div>
       </Card>

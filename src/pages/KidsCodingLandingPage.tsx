@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   Sparkles,
   Users,
+  XCircle,
 } from 'lucide-react'
 import { Pill } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
@@ -28,11 +29,11 @@ const BENEFITS = [
   },
   {
     title: 'مهارة المستقبل المطلوبة',
-    desc: 'تأسيس حقيقي في البرمجة والذكاء الاصطناعي يؤهله مبكراً لسوق العمل والتفوق التقني.',
+    desc: 'تأسيس حقيقي في التكنولوجيا والبرمجة يؤهله مبكراً لسوق العمل والتفوق التقني.',
   },
   {
     title: 'يبدأ من الصفر تماماً',
-    desc: 'لا يحتاج أي خبرة سابقة؛ نبدأ معه خطوة بخطوة من الأساسيات حتى تنفيذ مشاريع كاملة.',
+    desc: 'لا يحتاج أي خبرة سابقة؛ نبدأ معه خطوة بخطوة حتى تنفيذ مشاريع حقيقية واجتياز الاختبارات.',
   },
 ]
 
@@ -50,71 +51,94 @@ const PERSONALITY_IMPACTS = [
   {
     num: 3,
     title: 'حل المشكلات بدون إحباط',
-    desc: 'اكتشاف الأخطاء البرمجية وتصحيحها يزرع فيه الصبر والمثابرة والتجربة.',
+    desc: 'اكتشاف الأخطاء وتصحيحها يزرع فيه الصبر والمثابرة والتجربة.',
   },
   {
     num: 4,
     title: 'ثقة حقيقية بالنفس',
-    desc: 'عندما يرى لعبته أو موقعه يعمل أمامه في الساعة الثانية للتطبيق، يشعر بإنجاز ملموس.',
+    desc: 'عندما يرى مشروعه يعمل أمامه في الساعة الثانية للتطبيق، يشعر بإنجاز ملموس.',
   },
   {
     num: 5,
-    title: 'بداية مبكرة لمهارة ذات عائد',
-    desc: 'يمتلك بورتفوليو مشاريع وشهادة معتمدة بكود QR توثق مستواه منذ الصغر.',
+    title: 'شهادة معتمدة لكل دورة',
+    desc: 'بعد اجتياز اختبار كل دورة على الموقع، يحصل على شهادة معتمدة بكود QR توثق مستواه.',
   },
 ]
 
-const DIPLOMA_TRACKS = [
-  'أساسيات الحاسب و ICDL وبناء المهارات الرقمية',
-  'البرمجة التأسيسية بـ Scratch ثم الانتقال إلى Python',
-  'تصميم وتطوير مواقع الويب (HTML / CSS / JavaScript)',
-  'مبادئ Arduino والروبوتات وإنترنت الأشياء',
-  'التصميم الإبداعي واستخدام أدوات الذكاء الاصطناعي بأمان',
-  'مهارات العرض والتقديم وحل المشكلات + شهادة معتمدة بـ QR',
+const MONTHLY_TRACKS = [
+  'أساسيات الكمبيوتر والتعامل الاحترافي مع الجهاز',
+  'منهج ICDL للناشئين وبناء المهارات الرقمية',
+  'تأسيس البرمجة والمنطق البرمجي عبر Scratch',
+  'تنفيذ مشاريع تطبيقية بيد الطالب',
+  'لا يشمل Arduino والروبوتيكس أو الصيانة والمونتاج (مخصص لمسار البرمجة فقط)',
+]
+
+const SCHOLARSHIP_TRACKS = [
+  'صيانة الحاسب ونظام التشغيل (Windows & OS)',
+  'أساسيات الكمبيوتر و ICDL الكامل',
+  'البرمجة التأسيسية والمتقدمة (Scratch & Python)',
+  'تطوير التطبيقات ومواقع الويب (Web & Apps)',
+  'التصميم الإبداعي، المونتاج، والذكاء الاصطناعي',
+  'الأردوينو والروبوتيكس (Arduino & Robotics) — مشمولة ضمن رسوم المنحة',
 ]
 
 const PLANS = [
   {
     id: 'monthly-single',
-    badge: 'اشتراك مرن',
-    title: 'الاشتراك الشهري — طفل واحد',
+    badge: 'مسار البرمجة — شهري',
+    title: 'الاشتراك الشهري — طالب واحد',
     price: 350,
     compareAt: 500,
     period: 'شهرياً',
-    highlight: 'محاضرتان أسبوعياً × ساعتان (ساعة شرح + ساعة تطبيق)',
+    highlight: 'مسار واحد للبرمجة: كمبيوتر + ICDL + Scratch + مشاريع (بدون أردوينو)',
     features: [
-      'متابعة فردية لمستوى الطالب في كل محاضرة',
-      'ساعة شرح عملي + ساعة تطبيق وبناء مشاريع',
-      'تقييم دوري وتقارير تقدم لولي الأمر',
+      'محاضرتان أسبوعياً × ساعتان (ساعة شرح + ساعة تطبيق)',
+      'أساسيات الكمبيوتر و ICDL والبرمجة بـ Scratch ومشاريع',
+      'شهادة معتمدة لكل دورة عند اجتياز اختبارها على الموقع',
     ],
   },
   {
     id: 'monthly-duo',
-    badge: 'عرض الصديقين — وفر 200 ج.م',
-    title: '2 صحاب مع بعض على نفس الجهاز',
+    badge: 'عرض التيم الشهري — وفر 200 ج.م',
+    title: 'اشتراك شهري تيم (2 صحاب على نفس الجهاز)',
     price: 500,
     compareAt: 700,
     period: 'شهرياً للاثنين معاً',
-    highlight: '250 ج.م فقط لكل طالب — يتشاركان نفس الجهاز والتطبيق',
+    highlight: '250 ج.م فقط لكل طالب — يتشاركان الجهاز والمشاريع',
     featured: true,
     features: [
-      'يشترك اثنان من الأصدقاء أو الإخوة على جهاز واحد',
+      'يشترك اثنان من الأصدقاء أو الإخوة على جهاز واحد (مسار البرمجة)',
       'محاضرتان أسبوعياً × ساعتان (ساعة شرح + ساعة تطبيق)',
-      'تعاون عملي في المشاريع وشهادة مستقلة لكل طالب',
+      'شهادات مستقلة لكل طالب بعد اجتياز اختبارات الدورات على الموقع',
     ],
   },
   {
-    id: 'annual',
-    badge: 'أفضل قيمة — المنحة الشاملة',
-    title: 'الاشتراك السنوي الشامل',
-    price: 700,
-    compareAt: 1400,
-    period: 'سنوياً',
-    highlight: 'تغطية مسار الدبلومة الشاملة للأطفال طوال العام',
+    id: 'scholarship-single',
+    badge: 'المنحة الشاملة — منهج تقني كامل',
+    title: 'المنحة الشاملة المتكاملة (طالب واحد)',
+    price: 7000,
+    compareAt: 9500,
+    period: 'كامل المنحة',
+    highlight: 'مش برمجة بس: صيانة + أنظمة تشغيل + برمجة + تطبيقات + مونتاج + تصميم + أردوينو وروبوتيكس',
     features: [
-      'كل مسارات البرمجة، الويب، الذكاء الاصطناعي، والروبوتات',
-      'محاضرتان أسبوعياً × ساعتان (ساعة شرح + ساعة تطبيق)',
-      'شهادة الدبلومة الشاملة المعتمدة بكود QR ورابط LinkedIn',
+      'منهج تقني شامل يغطي 6 مسارات + الأردوينو والروبوتيكس ضمن الرسوم',
+      'محاضرتان أسبوعياً × ساعتان (ساعة شرح + ساعة تطبيق عملي)',
+      'شهادة معتمدة لكل دورة بعد اجتياز اختبارها على الموقع',
+    ],
+  },
+  {
+    id: 'scholarship-team',
+    badge: 'عرض التيم للمنحة — خصم 4,000 ج.م',
+    title: 'تيم المنحة الشاملة (2 صحاب على نفس الجهاز)',
+    price: 10000,
+    compareAt: 14000,
+    period: 'للاثنين معاً (5,000 ج.م للفرد)',
+    highlight: 'بدلاً من 14,000 ج.م: 5,000 ج.م فقط لكل طالب في نظام التيم',
+    featured: true,
+    features: [
+      'يتشارك الصديقان نفس الجهاز والمشاريع طوال المنحة الشاملة',
+      'يشمل كل المسارات: صيانة، OS، برمجة، تطبيقات، مونتاج، تصميم، وأردوينو وروبوتيكس',
+      'شهادات معتمدة لكل طالب عند اجتياز اختبارات كل دورة على الموقع',
     ],
   },
 ]
@@ -130,7 +154,7 @@ export function KidsCodingLandingPage() {
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
     const text = [
-      'مرحباً أكاديمية EPT، أرغب في حجز اشتراك دبلومة البرمجة والذكاء الاصطناعي للأطفال:',
+      'مرحباً أكاديمية EPT، أرغب في حجز خطة تعليم البرمجة والتكنولوجيا للأطفال:',
       `• اسم ولي الأمر: ${parentName.trim()}`,
       `• رقم التليفون: ${phone.trim()}`,
       `• عمر الطفل: ${childAge.trim()} سنة`,
@@ -153,7 +177,7 @@ export function KidsCodingLandingPage() {
                 دبلومة الأطفال والناشئين (6 – 17 سنة)
               </Pill>
               <Pill tone="neutral" className="bg-white/10 text-white ring-white/20">
-                تبع المنحة الشاملة — EPT Academy
+                اشتراك شهري أو المنحة الشاملة المتكاملة
               </Pill>
             </div>
             <h1 className="text-2xl font-extrabold leading-snug sm:text-4xl">
@@ -161,18 +185,19 @@ export function KidsCodingLandingPage() {
               <span className="mt-1 block text-gold-400">دي طريقة تفكير بتبني عقلية ناجحة لطفلك</span>
             </h1>
             <p className="text-sm leading-relaxed text-navy-100 sm:text-base">
-              علّم ابنك البرمجة، الذكاء الاصطناعي، وتصميم الويب والألعاب من الصفر، ضمن نظام تدريبي عملي
-              بمعدل <strong className="text-white">محاضرتين أسبوعياً (ساعتان للمحاضرة: ساعة شرح + ساعة تطبيق)</strong>.
+              اختر بين <strong className="text-white">الاشتراك الشهري لمسار البرمجة</strong> (350 ج.م فردي / 500 ج.م تيم 2 صحاب)
+              أو <strong className="text-gold-300">المنحة الشاملة المتكاملة</strong> (7,000 ج.م فردي / 5,000 ج.م للفرد في نظام التيم)
+              بمعدل <strong className="text-white">محاضرتين أسبوعياً — ساعتان للمحاضرة (ساعة شرح + ساعة تطبيق)</strong>.
             </p>
             <div className="flex flex-wrap gap-3 pt-2">
               <a
                 href="#plans"
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-gold-500 px-5 py-3 text-sm font-bold text-navy-950 transition hover:bg-gold-400"
               >
-                استعرض باقات الاشتراك (تبدأ من 350 ج.م)
+                قارن الباقات واشترك الآن
               </a>
               <ButtonLink to="/products" variant="outline" className="border-white/25 text-white hover:bg-white/10">
-                اشترك وادفع أونلاين الآن
+                الدفع أونلاين من المتجر
               </ButtonLink>
             </div>
           </div>
@@ -225,7 +250,7 @@ export function KidsCodingLandingPage() {
       <section className="space-y-4">
         <div className="text-center">
           <h2 className="text-2xl font-extrabold text-navy-950">ليه البرمجة بتفرق في شخصية الطفل؟</h2>
-          <p className="mt-1 text-sm text-navy-600">5 مهارات حياتية يكتسبها ابنك أثناء تعلّم البرمجة والذكاء الاصطناعي</p>
+          <p className="mt-1 text-sm text-navy-600">5 مهارات حياتية يكتسبها ابنك أثناء التعلم والتطبيق العملي</p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {PERSONALITY_IMPACTS.map((item) => (
@@ -240,38 +265,81 @@ export function KidsCodingLandingPage() {
         </div>
       </section>
 
-      {/* Curriculum inside Comprehensive Scholarship */}
-      <Card className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-bold text-navy-950">ماذا يدرس الطفل ضمن الدبلومة الشاملة؟</h2>
-            <p className="text-xs text-navy-500">رحلة متكاملة من التأسيس الرقمي حتى بناء المشاريع والذكاء الاصطناعي</p>
+      {/* Comparison: Monthly Coding Track vs Comprehensive Scholarship */}
+      <section className="grid gap-6 lg:grid-cols-2">
+        <Card className="space-y-4 border-navy-100">
+          <div className="flex items-center justify-between gap-2">
+            <Pill tone="neutral">الاشتراك الشهري (مسار البرمجة فقط)</Pill>
+            <span className="text-sm font-extrabold text-navy-900">350 ج.م فردي / 500 ج.م تيم</span>
           </div>
-          <ButtonLink to="/scholarship" variant="outline" size="sm">
-            تفاصيل المنحة الشاملة كاملة
-          </ButtonLink>
+          <h2 className="text-lg font-extrabold text-navy-950">ماذا يتعلم الطفل في الاشتراك الشهري؟</h2>
+          <ul className="space-y-2.5">
+            {MONTHLY_TRACKS.map((item, idx) => {
+              const isExcluded = idx === MONTHLY_TRACKS.length - 1
+              return (
+                <li key={item} className="flex items-start gap-2.5 rounded-xl bg-navy-50/60 p-3">
+                  {isExcluded ? (
+                    <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
+                  ) : (
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                  )}
+                  <span className={`text-sm ${isExcluded ? 'text-navy-500' : 'font-semibold text-navy-900'}`}>
+                    {item}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        </Card>
+
+        <Card className="space-y-4 border-2 border-gold-400 bg-gold-50/20">
+          <div className="flex items-center justify-between gap-2">
+            <Pill tone="gold">المنحة الشاملة (منهج تقني كامل)</Pill>
+            <span className="text-sm font-extrabold text-navy-950">7,000 ج.م فردي / 5,000 ج.م للفرد تيم</span>
+          </div>
+          <h2 className="text-lg font-extrabold text-navy-950">لماذا المنحة الشاملة مختلفة عن أي مكان آخر؟</h2>
+          <p className="text-xs leading-relaxed text-navy-700">
+            على عكس أي مكان تاني، في المنحة الشاملة ابنك مش بيدرس برمجة بس — بياخد منهج تقني متكامل من الصفر للاحتراف:
+          </p>
+          <ul className="space-y-2.5">
+            {SCHOLARSHIP_TRACKS.map((item) => (
+              <li key={item} className="flex items-start gap-2.5 rounded-xl bg-white p-3 shadow-2xs">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                <span className="text-sm font-semibold text-navy-900">{item}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </section>
+
+      {/* Certificates Guarantee */}
+      <Card className="flex flex-wrap items-center justify-between gap-4 border-emerald-200 bg-emerald-50/60">
+        <div className="flex items-start gap-3">
+          <Award className="mt-0.5 h-7 w-7 shrink-0 text-emerald-700" />
+          <div>
+            <h3 className="text-base font-extrabold text-emerald-950">شهادة معتمدة لكل دورة بعد اجتياز الاختبار</h3>
+            <p className="text-xs text-emerald-800">
+              سواء في الاشتراك الشهري أو المنحة الشاملة، يحصل الطالب على شهادة معتمدة لكل دورة ينهيها بمجرد اجتياز
+              الاختبارات التي تنزل على الموقع (برمز تحقق QR ورابط LinkedIn).
+            </p>
+          </div>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {DIPLOMA_TRACKS.map((track) => (
-            <div key={track} className="flex items-start gap-2.5 rounded-xl bg-navy-50/70 p-3.5">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-              <p className="text-sm font-semibold text-navy-900">{track}</p>
-            </div>
-          ))}
-        </div>
+        <ButtonLink to="/certificates" variant="outline" size="sm">
+          استعراض الشهادات والاختبارات
+        </ButtonLink>
       </Card>
 
       {/* Pricing Plans */}
       <section id="plans" className="space-y-5">
         <div className="text-center">
-          <Pill tone="gold">نظام العروض والباقات المرنة</Pill>
-          <h2 className="mt-2 text-2xl font-extrabold text-navy-950">اختر باقة الاشتراك المناسبة لطفلك</h2>
+          <Pill tone="gold">نظام الباقات وعروض التيم (Team System)</Pill>
+          <h2 className="mt-2 text-2xl font-extrabold text-navy-950">اختر الباقة المناسبة لطفلك</h2>
           <p className="mt-1 text-sm text-navy-600">
-            جميع الباقات تشمل محاضرتين أسبوعياً (ساعتان: ساعة شرح + ساعة تطبيق عملي)
+            في نظام التيم: يتشارك صديقان نفس الجهاز والمشاريع مع خصم كبير لكليهما
           </p>
         </div>
 
-        <div className="grid gap-5 lg:grid-cols-3">
+        <div className="grid gap-5 md:grid-cols-2">
           {PLANS.map((plan) => (
             <Card
               key={plan.id}
@@ -282,8 +350,9 @@ export function KidsCodingLandingPage() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <Pill tone={plan.featured ? 'gold' : 'neutral'}>{plan.badge}</Pill>
-                  {plan.id === 'monthly-duo' && <Users className="h-5 w-5 text-gold-600" />}
-                  {plan.id === 'annual' && <Award className="h-5 w-5 text-navy-700" />}
+                  {(plan.id === 'monthly-duo' || plan.id === 'scholarship-team') && (
+                    <Users className="h-5 w-5 text-gold-600" />
+                  )}
                 </div>
                 <h3 className="text-lg font-extrabold text-navy-950">{plan.title}</h3>
                 <div className="flex flex-wrap items-baseline gap-2">
@@ -304,7 +373,7 @@ export function KidsCodingLandingPage() {
 
               <div className="space-y-2 pt-2">
                 <ButtonLink to="/products" variant={plan.featured ? 'gold' : 'primary'} className="w-full">
-                  اشترك في الباقة الآن أونلاين
+                  اشترك وادفع أونلاين الآن
                 </ButtonLink>
                 <a
                   href="#parent-form"
@@ -322,9 +391,9 @@ export function KidsCodingLandingPage() {
       {/* Parent Lead Form */}
       <Card id="parent-form" className="mx-auto max-w-2xl space-y-5 border-2 border-navy-100 p-6 sm:p-8">
         <div className="text-center space-y-1">
-          <h2 className="text-xl font-extrabold text-navy-950">ابدأ خطة تعليم البرمجة لطفلك الآن</h2>
+          <h2 className="text-xl font-extrabold text-navy-950">ابدأ خطة تعليم البرمجة والتكنولوجيا لطفلك</h2>
           <p className="text-xs text-navy-600">
-            املأ البيانات وسيتم التواصل معك فوراً لتحديد أنسب مستوى وموعد للمحاضرتين الأسبوعيتين
+            املأ البيانات وسيتم التواصل معك فوراً لتحديد أنسب مسار وموعد للمحاضرتين الأسبوعيتين
           </p>
         </div>
 
