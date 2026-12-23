@@ -709,12 +709,50 @@ export function ExamsAndCertsPage() {
                                     href={extUrl}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1.5 text-xs font-bold text-navy-700 underline"
+                                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-l from-gold-400 via-amber-300 to-gold-400 px-5 py-3 text-sm font-extrabold text-navy-950 shadow-[0_0_24px_rgba(246,188,51,0.55)] ring-2 ring-gold-300/80 transition hover:scale-[1.01] hover:shadow-[0_0_32px_rgba(246,188,51,0.8)]"
                                   >
-                                    <ExternalLink className="h-3.5 w-3.5" />
-                                    الانتقال إلى منصة الامتحان ({exam.external_provider})
+                                    <ExternalLink className="h-4 w-4" />
+                                    ابدأ الامتحان الآن على منصة {exam.external_provider}
                                   </a>
                                 )}
+
+                                {(() => {
+                                  const t = exam.title_ar.toLowerCase()
+                                  const p = (exam.external_provider ?? '').toLowerCase()
+                                  const guideImg = p.includes('google')
+                                    ? t.includes('تحليلات') || t.includes('analytics')
+                                      ? '/exam-guides/skillshop-analytics.png'
+                                      : '/exam-guides/skillshop-marketing.png'
+                                    : null
+                                  return (
+                                    <div className="space-y-2 rounded-xl border border-navy-100 bg-navy-50/60 p-3 text-xs text-navy-700">
+                                      <p className="font-bold text-navy-900">
+                                        خطوات الامتحان واستلام شهادة الأكاديمية:
+                                      </p>
+                                      <p>
+                                        1) اضغط على الزر المضيء أعلاه وسجّل الدخول{' '}
+                                        {p.includes('google') ? 'بحساب Gmail الخاص بك' : 'بحسابك على المنصة'}.
+                                      </p>
+                                      {guideImg && (
+                                        <div className="space-y-1.5 rounded-lg border border-gold-300/70 bg-white p-2">
+                                          <p className="text-[11px] font-bold text-navy-800">
+                                            هذا شكل البطاقة التي تضغط عليها داخل المنصة للدخول للامتحان:
+                                          </p>
+                                          <img
+                                            src={guideImg}
+                                            alt="شكل بطاقة الامتحان داخل Skillshop"
+                                            className="max-h-36 w-full rounded-lg border border-navy-100 object-contain"
+                                          />
+                                        </div>
+                                      )}
+                                      <p>
+                                        2) بعد اجتياز الامتحان واستلام شهادتك الدولية، ارفعها بالأسفل لتحصل فوراً على
+                                        شهادة الأكاديمية المعتمدة.
+                                      </p>
+                                    </div>
+                                  )
+                                })()}
+
                                 {!user ? (
                                   <div className="flex flex-wrap gap-2 pt-1">
                                     <ButtonLink to="/signin" size="sm" variant="primary">
@@ -727,7 +765,7 @@ export function ExamsAndCertsPage() {
                                 ) : (
                                   <>
                                     <FileInput
-                                      label="ارفع صورة/PDF شهادة Google أو Amazon بعد اجتيازها"
+                                      label={`ارفع صورة/PDF شهادة ${exam.external_provider || 'الامتحان'} بعد اجتيازها`}
                                       accept="image/*,application/pdf"
                                       file={proofFile}
                                       onChange={setProofFile}
