@@ -118,6 +118,8 @@ export function AdminDashboardPage() {
         <div className="flex flex-wrap gap-2.5 pt-1">
           {[
             { to: '/admin/courses', label: 'الدورات', count: (counts?.enrollments ?? 0) + (counts?.payments ?? 0) },
+            { to: '/admin/payments', label: 'مراجعة الدفع', count: counts?.payments ?? 0 },
+            { to: '/admin/enrollments', label: 'طلبات التسجيل', count: counts?.enrollments ?? 0 },
             { to: '/admin/scholarship', label: 'المنحة الشاملة', count: (counts?.scholarships ?? 0) + pendingVipSubs },
             { to: '/admin/products', label: 'المنتجات', count: counts?.orders ?? 0 },
             { to: '/admin/content', label: 'الإعلانات والشرف', count: 0 },

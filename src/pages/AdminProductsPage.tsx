@@ -51,6 +51,7 @@ export function AdminProductsPage() {
   const [targetAudience, setTargetAudience] = useState<TargetAudience>('all')
   const [targetStage, setTargetStage] = useState<EducationStage | ''>('')
   const [targetGrade, setTargetGrade] = useState('')
+  const [tiers, setTiers] = useState<Array<{ label: string; price_egp: string }>>([])
   const [reasonMap, setReasonMap] = useState<Record<string, string>>({})
 
   function startEdit(p: Product) {
@@ -67,6 +68,11 @@ export function AdminProductsPage() {
     setTargetAudience(p.target_audience ?? 'all')
     setTargetStage(p.target_stage ?? '')
     setTargetGrade(p.target_grade ? String(p.target_grade) : '')
+    setTiers(
+      Array.isArray(p.tiers)
+        ? p.tiers.map((t) => ({ label: t.label, price_egp: String(t.price_egp) }))
+        : [],
+    )
   }
 
   function resetForm() {
@@ -83,11 +89,15 @@ export function AdminProductsPage() {
     setTargetAudience('all')
     setTargetStage('')
     setTargetGrade('')
+    setTiers([])
   }
 
   async function handleSaveProduct(e: FormEvent) {
     e.preventDefault()
     const coverPath = coverFile ? await uploadPublicMedia(coverFile, 'products') : existingCover
+    const cleanTiers = tiers
+      .filter((t) => t.label.trim().length > 0)
+      .map((t) => ({ label: t.label.trim(), price_egp: Number(t.price_egp) || 0 }))
     await saveProduct.mutateAsync({
       id: editingId,
       title_ar: titleAr.trim(),
@@ -101,6 +111,7 @@ export function AdminProductsPage() {
       target_audience: targetAudience,
       target_stage: targetAudience === 'school_student' && targetStage ? targetStage : null,
       target_grade: targetGrade ? Number(targetGrade) : null,
+      tiers: cleanTiers,
     })
     resetForm()
   }
@@ -142,6 +153,50 @@ export function AdminProductsPage() {
             file={coverFile}
             onChange={setCoverFile}
           />
+          <div className="space-y-2 rounded-2xl border border-navy-100 bg-navy-50/40 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-navy-900">باقات / اختيارات المنتج (اختياري — مثل باقات ChatGPT أو دبلومة الأطفال)</p>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setTiers((prev) => [...prev, { label: '', price_egp: priceEgp || '0' }])}
+              >
+                + إضافة باقة
+              </Button>
+            </div>
+            {tiers.map((tier, idx) => (
+              <div key={idx} className="grid gap-2 sm:grid-cols-[1fr_140px_auto] items-end">
+                <Input
+                  label={idx === 0 ? 'اسم الباقة' : undefined}
+                  placeholder="مثال: باقة مشتركة (أنت + 3 أشخاص)"
+                  value={tier.label}
+                  onChange={(e) =>
+                    setTiers((prev) => prev.map((t, i) => (i === idx ? { ...t, label: e.target.value } : t)))
+                  }
+                />
+                <Input
+                  label={idx === 0 ? 'السعر (ج.م)' : undefined}
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  dir="ltr"
+                  value={tier.price_egp}
+                  onChange={(e) =>
+                    setTiers((prev) => prev.map((t, i) => (i === idx ? { ...t, price_egp: e.target.value } : t)))
+                  }
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="danger"
+                  onClick={() => setTiers((prev) => prev.filter((_, i) => i !== idx))}
+                >
+                  حذف
+                </Button>
+              </div>
+            ))}
+          </div>
           <div className="flex flex-wrap gap-6">
             <Checkbox label="منشور للعملاء" checked={isPublished} onChange={(e) => setIsPublished(e.target.checked)} />
             <Checkbox label="مميز في الصفحة الرئيسية" checked={isFeatured} onChange={(e) => setIsFeatured(e.target.checked)} />
@@ -278,7 +333,7 @@ export function AdminProductsPage() {
                       >
                         {r.fulfilled_at ? 'تم إرسال الدعوة ✓' : 'تأكيد إرسال التفعيل'}
                       </Button>
-                      {r.student_id && (
+                      {r.student_id ? (
                         <Button
                           size="sm"
                           variant="outline"
@@ -293,7 +348,18 @@ export function AdminProductsPage() {
                           <MessageSquare className="h-3.5 w-3.5" />
                           إرسال بيانات الحساب
                         </Button>
-                      )}
+                      ) : r.buyer_email ? (
+                        <a
+                          href={`mailto:${r.buyer_email}?subject=${encodeURIComponent(
+                            `تفعيل طلبك من أكاديمية EPT: ${r.products?.title_ar ?? ''}`,
+                          )}&body=${encodeURIComponent(
+                            `مرحباً ${r.buyer_name}،\nتم اعتماد طلبك للمنتج: ${r.products?.title_ar ?? ''}\n\nبيانات الدخول / التفعيل:\nالبريد الإلكتروني: \nكلمة المرور: \n\nمع تحيات أكاديمية EPT`,
+                          )}`}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-navy-200 bg-white px-3 py-1.5 text-xs font-bold text-navy-800 hover:bg-navy-50"
+                        >
+                          إرسال التفعيل بالإيميل
+                        </a>
+                      ) : null}
                     </div>
                   ) : (
                     <span className="text-xs text-rose-600">{r.decision_reason || 'مرفوض'}</span>

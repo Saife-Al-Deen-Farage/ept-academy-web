@@ -16,6 +16,8 @@ import { Pill } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
+import { useProducts } from '@/features/products/useProducts'
+import { supabase } from '@/lib/supabase'
 import { formatEgp } from '@/lib/utils'
 
 const BENEFITS = [
@@ -144,15 +146,35 @@ const PLANS = [
 ]
 
 export function KidsCodingLandingPage() {
+  const { data: products = [] } = useProducts(false)
+  const kidsProduct = products.find((p) => p.title_ar.includes('دبلومة البرمجة') || p.title_ar.includes('للأطفال'))
+  const buyHref = kidsProduct ? `/products?buy=${kidsProduct.id}` : '/products'
+
   const [parentName, setParentName] = useState('')
   const [phone, setPhone] = useState('')
   const [childAge, setChildAge] = useState('')
   const [hasDevice, setHasDevice] = useState<'نعم متاح' | 'لا غير متاح'>('نعم متاح')
   const [selectedPlan, setSelectedPlan] = useState(PLANS[1].title)
   const [submitted, setSubmitted] = useState(false)
+  const [savingLead, setSavingLead] = useState(false)
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    setSavingLead(true)
+    try {
+      await supabase.from('leads').insert({
+        source: 'kids-coding',
+        parent_name: parentName.trim(),
+        phone: phone.trim(),
+        child_age: Number(childAge) || null,
+        has_device: hasDevice === 'نعم متاح',
+        selected_plan: selectedPlan,
+      })
+    } catch {
+      // Non-blocking: still open WhatsApp so parent isn't stuck
+    } finally {
+      setSavingLead(false)
+    }
     const text = [
       'مرحباً أكاديمية EPT، أرغب في حجز خطة تعليم البرمجة والتكنولوجيا للأطفال:',
       `• اسم ولي الأمر: ${parentName.trim()}`,
@@ -199,7 +221,7 @@ export function KidsCodingLandingPage() {
               >
                 قارن الباقات واشترك الآن
               </a>
-              <ButtonLink to="/products" variant="outline" className="border-white/25 text-white hover:bg-white/10">
+              <ButtonLink to={buyHref} variant="outline" className="border-white/25 text-white hover:bg-white/10">
                 الدفع أونلاين من المتجر
               </ButtonLink>
             </div>
@@ -375,7 +397,7 @@ export function KidsCodingLandingPage() {
               </div>
 
               <div className="space-y-2 pt-2">
-                <ButtonLink to="/products" variant={plan.featured ? 'gold' : 'primary'} className="w-full">
+                <ButtonLink to={buyHref} variant={plan.featured ? 'gold' : 'primary'} className="w-full">
                   اشترك وادفع أونلاين الآن
                 </ButtonLink>
                 <a
@@ -471,7 +493,7 @@ export function KidsCodingLandingPage() {
             </div>
           )}
 
-          <Button type="submit" variant="gold" className="w-full py-3 text-sm font-extrabold">
+          <Button type="submit" variant="gold" loading={savingLead} className="w-full py-3 text-sm font-extrabold">
             <MessageCircle className="h-4 w-4" />
             ابدأ خطة تعليم البرمجة لطفلك عبر واتساب
           </Button>

@@ -160,6 +160,45 @@ export interface Database {
         }
         Relationships: []
       }
+      leads: {
+        Row: {
+          id: string
+          source: string
+          parent_name: string
+          phone: string
+          child_age: number | null
+          has_device: boolean
+          selected_plan: string
+          status: string
+          notes: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          source?: string
+          parent_name: string
+          phone: string
+          child_age?: number | null
+          has_device?: boolean
+          selected_plan?: string
+          status?: string
+          notes?: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          source?: string
+          parent_name?: string
+          phone?: string
+          child_age?: number | null
+          has_device?: boolean
+          selected_plan?: string
+          status?: string
+          notes?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
       courses: {
         Row: {
           id: string
@@ -1776,6 +1815,7 @@ export type ScholarshipProgram = TableRow<'scholarship_programs'>
 export type ScholarshipItem = TableRow<'scholarship_items'>
 export type ScholarshipEnrollment = TableRow<'scholarship_enrollments'>
 export type Product = TableRow<'products'>
+export type Lead = TableRow<'leads'>
 export type ProductOrder = TableRow<'product_orders'>
 export type Announcement = TableRow<'announcements'>
 export type Honor = TableRow<'honors'>

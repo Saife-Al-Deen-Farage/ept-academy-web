@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Inbox, Mail, Megaphone, Phone, Send, User, UserPlus, X } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Inbox, Mail, Megaphone, Phone, Send, User, UserPlus, Users, X } from 'lucide-react'
+import { CollapsibleSection } from '@/components/ui/CollapsibleSection'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -13,8 +15,9 @@ import {
   useSendAdminSupportReply,
   useSendBulkSupportMessage,
 } from '@/features/support/useSupportMessages'
+import { supabase } from '@/lib/supabase'
 import { formatDateTimeAr } from '@/lib/utils'
-import type { AdminSupportInboxRow } from '@/types/db'
+import type { AdminSupportInboxRow, Lead } from '@/types/db'
 
 interface StudentThread {
   studentId: string
@@ -35,6 +38,29 @@ export function AdminInboxPage() {
   const sendBulk = useSendBulkSupportMessage()
   const createNotice = useCreateNotice()
   const markRead = useMarkSupportReadByAdmin()
+  const queryClient = useQueryClient()
+
+  const { data: leads = [] } = useQuery({
+    queryKey: ['admin', 'leads'],
+    enabled: isAdmin,
+    queryFn: async (): Promise<Lead[]> => {
+      const { data, error } = await supabase
+        .from('leads')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(100)
+      if (error) throw error
+      return data as Lead[]
+    },
+  })
+
+  const updateLeadStatus = useMutation({
+    mutationFn: async (params: { id: string; status: string }) => {
+      const { error } = await supabase.from('leads').update({ status: params.status }).eq('id', params.id)
+      if (error) throw error
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'leads'] }),
+  })
 
   const [selectedStudentId, setSelectedStudentId] = useState<string>('')
   const [replyText, setReplyText] = useState('')
@@ -220,6 +246,57 @@ export function AdminInboxPage() {
           </ButtonLink>
         </div>
       </div>
+
+      <CollapsibleSection
+        title="عملاء واستفسارات صفحات الهبوط (دبلومة الأطفال)"
+        subtitle="بيانات أولياء الأمور المسجلة من صفحة /kids-coding لمتابعتهم وتحويلهم لاشتراكات"
+        badge={leads.filter((l) => l.status === 'new').length > 0 ? `${leads.filter((l) => l.status === 'new').length} جديد` : `${leads.length}`}
+        icon={<Users className="h-5 w-5" />}
+        defaultOpen={leads.some((l) => l.status === 'new')}
+      >
+        {leads.length === 0 ? (
+          <p className="text-xs text-navy-500">لا توجد استفسارات مسجلة بعد.</p>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {leads.map((lead) => (
+              <div key={lead.id} className="space-y-2 rounded-2xl border border-navy-100 bg-white p-3.5 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-bold text-navy-950">{lead.parent_name}</p>
+                    <p className="text-navy-500" dir="ltr">{lead.phone}</p>
+                  </div>
+                  <select
+                    value={lead.status}
+                    onChange={(e) => updateLeadStatus.mutate({ id: lead.id, status: e.target.value })}
+                    className="rounded-lg border border-navy-200 bg-navy-50 px-2 py-1 text-[11px] font-bold text-navy-900"
+                  >
+                    <option value="new">جديد</option>
+                    <option value="contacted">تم التواصل</option>
+                    <option value="converted">اشترك ✓</option>
+                    <option value="archived">مؤرشف</option>
+                  </select>
+                </div>
+                <p className="text-navy-700">
+                  السن: <strong>{lead.child_age ?? '—'}</strong> • جهاز:{' '}
+                  <strong>{lead.has_device ? 'متاح' : 'غير متاح'}</strong>
+                </p>
+                {lead.selected_plan && <p className="font-semibold text-gold-700">{lead.selected_plan}</p>}
+                <div className="flex items-center justify-between pt-1">
+                  <span className="text-[11px] text-navy-400">{formatDateTimeAr(lead.created_at)}</span>
+                  <a
+                    href={`https://wa.me/2${lead.phone.replace(/[^\d]/g, '').replace(/^0?/, '0')}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-500"
+                  >
+                    واتساب
+                  </a>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </CollapsibleSection>
 
       {isLoading ? (
         <p className="text-sm text-navy-500">جاري تحميل الرسائل...</p>

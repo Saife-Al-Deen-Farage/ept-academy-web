@@ -209,14 +209,17 @@ export function useRequestCertificate() {
       if (params.exam.exam_kind === 'international_prep' && finalFee > 0) {
         const { data: intlRows } = await supabase
           .from('certificates')
-          .select('id, fee_egp, exams!inner(exam_kind)')
+          .select('id, fee_egp, fee_paid, status, exams!inner(exam_kind)')
           .eq('student_id', params.studentId)
           .neq('status', 'rejected')
           .eq('exams.exam_kind', 'international_prep')
+        const paidIntl = (intlRows ?? []).filter(
+          (r: { fee_egp: number; fee_paid?: boolean; status?: string }) =>
+            Number(r.fee_egp) > 0 && (r.fee_paid === true || r.status === 'issued'),
+        ).length
         const totalIntl = intlRows?.length ?? 0
-        const paidIntl = (intlRows ?? []).filter((r: { fee_egp: number }) => Number(r.fee_egp) > 0).length
         const qualifiesForThirdFree =
-          totalIntl % 3 === 2 && paidIntl >= Math.floor(totalIntl / 3) * 2 + 2
+          paidIntl >= 2 && totalIntl % 3 === 2 && paidIntl >= Math.floor(totalIntl / 3) * 2 + 2
         if (qualifiesForThirdFree) {
           finalFee = 0
         }

@@ -169,7 +169,7 @@ export function Layout() {
     }
   }
 
-  const effectiveTheme = userTheme ?? (theme?.id && theme.id !== 'classic' ? theme.id : 'dark_tech')
+  const effectiveTheme = userTheme ?? theme?.id ?? 'dark_tech'
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', effectiveTheme)
@@ -260,6 +260,7 @@ export function Layout() {
           <nav className="hidden items-center gap-1 lg:flex">
             <NavItem to="/courses" label="الدورات" />
             <NavItem to="/scholarship" label="المنحة" />
+            <NavItem to="/kids-coding" label="دبلومة الأطفال" />
             <NavItem to="/products" label="المنتجات" />
             <NavItem to="/certificates" label="الشهادات" />
             <NavItem to="/leaderboard" label="الدوري" />
@@ -268,6 +269,8 @@ export function Layout() {
               <>
                 <NavItem to="/student/courses" label="دوراتي" />
                 <NavItem to="/student/scholarship" label="منحتي" />
+                <NavItem to="/student/payments" label="مدفوعاتي" />
+                <NavItem to="/student/orders" label="طلباتي" />
                 <NavItem to="/student/profile" label="حسابي" />
               </>
             )}
@@ -327,6 +330,7 @@ export function Layout() {
           <nav className="flex flex-col gap-1 border-t border-navy-100 bg-white px-4 py-3 lg:hidden">
             <NavItem to="/courses" label="الدورات" onClick={() => setMenuOpen(false)} />
             <NavItem to="/scholarship" label="المنحة الشاملة" onClick={() => setMenuOpen(false)} />
+            <NavItem to="/kids-coding" label="دبلومة الأطفال" onClick={() => setMenuOpen(false)} />
             <NavItem to="/products" label="المنتجات الرقمية" onClick={() => setMenuOpen(false)} />
             <NavItem to="/certificates" label="الشهادات والامتحانات" onClick={() => setMenuOpen(false)} />
             <NavItem to="/leaderboard" label="دوري النقاط" onClick={() => setMenuOpen(false)} />
@@ -359,6 +363,23 @@ export function Layout() {
             )}
 
             <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-navy-50 pt-3">
+              <button
+                type="button"
+                onClick={toggleDarkLight}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-navy-200 bg-white px-3 py-1.5 text-xs font-bold text-navy-800 hover:bg-navy-50"
+              >
+                {effectiveTheme === 'dark_tech' || effectiveTheme === 'obsidian_gold' ? (
+                  <>
+                    <Sun className="h-4 w-4 text-gold-400" />
+                    الوضع الفاتح
+                  </>
+                ) : (
+                  <>
+                    <Moon className="h-4 w-4" />
+                    الوضع المظلم
+                  </>
+                )}
+              </button>
               <InstallAppButton variant="gold" size="sm" label="تحميل التطبيق" />
               {user ? (
                 <>
@@ -630,7 +651,11 @@ export function Layout() {
         </div>
       )}
 
-      {user && profile && !isAdmin && profile.name_confirmed === false && (
+      {user &&
+        profile &&
+        !isAdmin &&
+        profile.name_confirmed === false &&
+        Boolean(user.app_metadata?.provider && user.app_metadata.provider !== 'email') && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/75 p-4 backdrop-blur-sm">
           <form
             onSubmit={async (e: FormEvent) => {
