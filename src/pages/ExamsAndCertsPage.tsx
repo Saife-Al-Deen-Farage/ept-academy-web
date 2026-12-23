@@ -20,6 +20,7 @@ import {
   useRequestCertificate,
   useSubmitExamAttempt,
 } from '@/features/exams/useExams'
+import { publicMediaUrl } from '@/lib/storage'
 import { formatEgp, getErrorMessage, safeUrl } from '@/lib/utils'
 import type { Exam } from '@/types/db'
 
@@ -607,6 +608,7 @@ export function ExamsAndCertsPage() {
                         const passedBefore = attempts.some((a) => a.exam_id === exam.id && a.passed)
                         const eff = getEffectiveCertFee(exam, new Date(nowTick))
                         const promoRemaining = eff.isPromoActive ? formatPromoRemaining(eff.endsAt) : null
+                        const cover = publicMediaUrl(exam.certificate_sample_path)
                         return (
                           <Card
                             key={exam.id}
@@ -621,6 +623,13 @@ export function ExamsAndCertsPage() {
                             className="group relative flex flex-col justify-between gap-4 border-navy-100 transition-all duration-300 hover:-translate-y-1 hover:border-gold-400 hover:shadow-[0_14px_32px_-12px_rgba(246,188,51,0.4)]"
                           >
                             <div className="space-y-2">
+                              {cover && (
+                                <img
+                                  src={cover}
+                                  alt={exam.title_ar}
+                                  className="max-h-52 w-full rounded-xl bg-navy-950/5 object-contain"
+                                />
+                              )}
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <Pill tone={exam.exam_kind === 'international_prep' ? 'gold' : 'neutral'}>
                                   {exam.exam_kind === 'international_prep'

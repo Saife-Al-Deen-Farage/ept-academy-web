@@ -85,29 +85,38 @@ export function ScholarshipPage() {
     <div className="space-y-8">
       {/* Header */}
       <Card tone="navy" className="pattern-grid-dark">
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <Pill tone="gold">
-              <Crown className="h-3.5 w-3.5" />
-              عضوية ذهبية للمشاركين
-            </Pill>
-            <Pill tone="neutral" className="bg-white/10 text-white ring-white/20">
-              السن: {program.age_min} – {program.age_max} سنة
-            </Pill>
-            {program.total_hours > 0 && (
-              <Pill tone="neutral" className="bg-white/10 text-white ring-white/20">
-                {program.total_hours} ساعة تدريبية
+        <div className="grid items-center gap-6 lg:grid-cols-[1.2fr_0.9fr]">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Pill tone="gold">
+                <Crown className="h-3.5 w-3.5" />
+                عضوية ذهبية للمشاركين
               </Pill>
-            )}
+              <Pill tone="neutral" className="bg-white/10 text-white ring-white/20">
+                السن: {program.age_min} – {program.age_max} سنة
+              </Pill>
+              {program.total_hours > 0 && (
+                <Pill tone="neutral" className="bg-white/10 text-white ring-white/20">
+                  {program.total_hours} ساعة تدريبية
+                </Pill>
+              )}
+            </div>
+            <h1 className="text-2xl font-bold sm:text-3xl">{program.title_ar}</h1>
+            {program.tagline_ar && <p className="text-sm text-navy-100 sm:text-base">{program.tagline_ar}</p>}
+            <div className="flex flex-wrap items-center gap-4 pt-2">
+              <span className="text-xl font-bold text-gold-400">{formatEgp(program.total_price_egp)}</span>
+              <span className="text-sm text-navy-200">
+                متاح التقسيط على {program.installment_options.join(' أو ')} أقساط
+              </span>
+            </div>
           </div>
-          <h1 className="text-2xl font-bold sm:text-3xl">{program.title_ar}</h1>
-          {program.tagline_ar && <p className="text-sm text-navy-100 sm:text-base">{program.tagline_ar}</p>}
-          <div className="flex flex-wrap items-center gap-4 pt-2">
-            <span className="text-xl font-bold text-gold-400">{formatEgp(program.total_price_egp)}</span>
-            <span className="text-sm text-navy-200">
-              متاح التقسيط على {program.installment_options.join(' أو ')} أقساط
-            </span>
-          </div>
+          {publicMediaUrl(program.cover_path) && (
+            <img
+              src={publicMediaUrl(program.cover_path) ?? undefined}
+              alt={program.title_ar}
+              className="max-h-60 w-full rounded-2xl bg-navy-950/30 object-contain"
+            />
+          )}
         </div>
       </Card>
 
@@ -144,15 +153,22 @@ export function ScholarshipPage() {
             <p className="text-sm text-navy-500">سيتم إضافة المواد قريباً.</p>
           ) : (
             <ul className="space-y-2.5">
-              {subjects.map((item) => (
-                <li key={item.id} className="flex items-start gap-2.5 rounded-xl bg-navy-50/60 p-3">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-navy-700" />
-                  <div>
-                    <p className="text-sm font-bold text-navy-900">{item.name_ar}</p>
-                    {item.description_ar && <p className="text-xs text-navy-600">{item.description_ar}</p>}
-                  </div>
-                </li>
-              ))}
+              {subjects.map((item) => {
+                const img = publicMediaUrl(item.image_path)
+                return (
+                  <li key={item.id} className="flex items-center gap-3 rounded-xl bg-navy-50/60 p-3">
+                    {img ? (
+                      <img src={img} alt={item.name_ar} className="h-14 w-24 shrink-0 rounded-lg bg-navy-950/5 object-contain" />
+                    ) : (
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-navy-700" />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-navy-900">{item.name_ar}</p>
+                      {item.description_ar && <p className="text-xs text-navy-600">{item.description_ar}</p>}
+                    </div>
+                  </li>
+                )
+              })}
             </ul>
           )}
         </Card>
@@ -168,7 +184,7 @@ export function ScholarshipPage() {
                 return (
                   <div key={skill.id} className="flex items-center gap-3 rounded-xl border border-navy-100 p-3">
                     {img ? (
-                      <img src={img} alt={skill.name_ar} className="h-12 w-12 shrink-0 rounded-lg object-cover" />
+                      <img src={img} alt={skill.name_ar} className="h-14 w-24 shrink-0 rounded-lg bg-navy-950/5 object-contain" />
                     ) : (
                       <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-gold-100 text-gold-700 font-bold">
                         ★
