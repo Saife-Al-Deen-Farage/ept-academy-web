@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Award, Building2, Calendar, ChevronLeft, ChevronRight, Crown, Flame, Handshake, Laptop, Maximize2, ShieldCheck, Smartphone, Sparkles, Users, X } from 'lucide-react'
 import { Countdown } from '@/components/Countdown'
+import { CoursesCylinderCarousel } from '@/components/CoursesCylinderCarousel'
 import { InstallAppButton } from '@/components/InstallAppButton'
 import { Pill } from '@/components/ui/Badge'
 import { ButtonLink } from '@/components/ui/Button'
@@ -339,48 +340,7 @@ export function HomePage() {
         ) : courses.length === 0 ? (
           <EmptyState title="لا توجد دورات منشورة حالياً" />
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {courses.slice(0, 6).map((course) => {
-              const cover = publicMediaUrl(course.cover_path)
-              return (
-                <InteractiveCard key={course.id} className="flex flex-col justify-between gap-4">
-                  <div className="space-y-2.5">
-                    {cover && (
-                      <img src={cover} alt={course.title_ar} className="max-h-56 w-full rounded-xl bg-navy-950/5 object-contain" />
-                    )}
-                    <div className="flex flex-wrap gap-1.5">
-                      <Pill tone="neutral">{course.departments?.name_ar}</Pill>
-                      {(course.discount_label_ar ||
-                        (course.compare_at_price_egp && course.compare_at_price_egp > course.price_egp)) && (
-                        <Pill tone="rejected">
-                          {course.discount_label_ar ||
-                            `خصم ${Math.round(((course.compare_at_price_egp! - course.price_egp) / course.compare_at_price_egp!) * 100)}%`}
-                        </Pill>
-                      )}
-                    </div>
-                    <h3 className="text-base font-bold text-navy-950">{course.title_ar}</h3>
-                    <p className="line-clamp-2 text-sm text-navy-600">{course.description_ar}</p>
-                  </div>
-                  <div className="flex items-center justify-between border-t border-navy-50 pt-3">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-bold text-navy-900">{formatEgp(course.price_egp)}</p>
-                        {course.compare_at_price_egp && course.compare_at_price_egp > course.price_egp && (
-                          <span className="text-xs text-navy-400 line-through">
-                            {formatEgp(course.compare_at_price_egp)}
-                          </span>
-                        )}
-                      </div>
-                      {course.duration_text && <p className="text-xs text-navy-400">{course.duration_text}</p>}
-                    </div>
-                    <ButtonLink to={`/courses/${course.id}`} variant="outline" size="sm">
-                      التفاصيل
-                    </ButtonLink>
-                  </div>
-                </InteractiveCard>
-              )
-            })}
-          </div>
+          <CoursesCylinderCarousel courses={courses} />
         )}
       </section>
 
