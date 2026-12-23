@@ -33,7 +33,7 @@ from (
     (
       'مسار الذكاء الاصطناعي للمعلمين والمدربين (AI for Educators)',
       'مسار رسمي مجاني من Microsoft Learn يغطي الذكاء الاصطناعي التوليدي، كتابة الأوامر، واستخدام Copilot في التعليم — مع شهادة وشارة فورية من مايكروسوفت.',
-      'https://learn.microsoft.com/en-us/training/paths/ai-for-educators/',
+      'https://learn.microsoft.com/en-us/training/paths/ai-education/',
       'شهادة اعتماد: AI for Educators (Microsoft Learn)'
     ),
     (
@@ -51,7 +51,7 @@ from (
     (
       'مركز شهادات مايكروسوفت للتعليم (Microsoft Educator Center)',
       'البوابة الرسمية المباشرة لإنشاء حساب Microsoft Learn والوصول إلى جميع الاختبارات والشارات المجانية المعتمدة من مايكروسوفت.',
-      'https://learn.microsoft.com/en-us/educator-center/',
+      'https://learn.microsoft.com/en-us/training/educator-center/',
       'شهادة اعتماد: Microsoft Learn Educator Center'
     )
 ) as e(title_ar, description_ar, external_url, certificate_title_ar)
