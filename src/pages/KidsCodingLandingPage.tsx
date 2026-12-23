@@ -204,7 +204,7 @@ export function KidsCodingLandingPage() {
 
           <div className="overflow-hidden rounded-2xl border border-gold-400/30 bg-navy-900/60 p-2">
             <img
-              src="/course-covers/kids-coding.jpg"
+              src="/course-covers/kids-coding-hero.png"
               alt="دبلومة البرمجة والذكاء الاصطناعي للأطفال"
               className="w-full rounded-xl object-contain"
             />
