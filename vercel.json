@@ -12,6 +12,7 @@
       "destination": "/api/verify-og?code=:code"
     },
     { "source": "/api/(.*)", "destination": "/api/$1" },
+    { "source": "/privacy", "destination": "/privacy/index.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

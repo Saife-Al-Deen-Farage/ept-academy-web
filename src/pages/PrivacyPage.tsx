@@ -2,48 +2,102 @@ import { Card } from '@/components/ui/Card'
 
 export function PrivacyPage() {
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <h1 className="text-2xl font-bold text-navy-900">سياسة الخصوصية وشروط الاستخدام</h1>
+    <div className="mx-auto max-w-4xl space-y-6">
+      <h1 className="text-2xl font-bold text-navy-900">سياسة الخصوصية وشروط الاستخدام | Privacy Policy</h1>
 
-      <Card className="space-y-4 text-sm leading-relaxed text-navy-800">
+      <Card className="space-y-5 text-sm leading-relaxed text-navy-800">
         <section className="space-y-1.5">
-          <h2 className="text-base font-bold text-navy-950">1. القبول والأهلية</h2>
+          <h2 className="text-base font-bold text-navy-950">1. البيانات التي نجمعها (Data Collection)</h2>
           <p>
-            باستخدامك لمنصة أكاديمية EPT أو التسجيل فيها، فإنك تقر بموافقتك الكاملة على هذه الشروط، وبأن جميع
-            البيانات المقدمة منك صحيحة ودقيقة. في حال كان المتقدم دون السن القانوني، يتم التسجيل بموافقة ومتابعة
-            ولي الأمر.
+            تجمع أكاديمية EPT (English Plus Technology) البيانات الأساسية اللازمة لإنشاء حسابك وتقديم الخدمات
+            التعليمية وإصدار الشهادات المعتمدة، وتشمل: الاسم الكامل، البريد الإلكتروني، رقم الهاتف، المرحلة
+            الدراسية، وسجل الاختبارات والدورات.
           </p>
         </section>
 
         <section className="space-y-1.5">
-          <h2 className="text-base font-bold text-navy-950">2. حماية البيانات والخصوصية</h2>
+          <h2 className="text-base font-bold text-navy-950">2. بيانات تسجيل الدخول عبر Google (Google OAuth Data Usage)</h2>
           <p>
-            تلتزم الأكاديمية بحماية بيانات الطلاب الشخصية (الاسم، الهاتف، البريد الإلكتروني، والبيانات الدراسية)،
-            ولا يتم عرض أرقام الهواتف أو البريد الإلكتروني للعامة أو في قوائم التكريم.
+            عند اختيار التسجيل أو تسجيل الدخول عبر Google، نطلب فقط صلاحيات الهوية الأساسية (الاسم، البريد
+            الإلكتروني، وصورة الحساب عبر <code>openid</code>, <code>email</code>, <code>profile</code>) لإنشاء
+            حسابك تلقائياً وتسهيل دخولك، وطباعة اسمك الصحيح على الشهادات. لا نصل إلى رسائل Gmail أو ملفات Google
+            Drive الخاصة بك، ولا نبيع بياناتك أو نشاركها مع أي جهات إعلانية أو أطراف ثالثة.
           </p>
         </section>
 
         <section className="space-y-1.5">
-          <h2 className="text-base font-bold text-navy-950">3. الصور والمحتوى المرفوع</h2>
+          <h2 className="text-base font-bold text-navy-950">3. حفظ البيانات والأمان (Data Storage &amp; Security)</h2>
           <p>
-            يتحمل المستخدم المسؤولية الكاملة عن أي صورة شخصية أو ملف أو إيصال يقوم برفعه على المنصة، ويُحظر تماماً
-            رفع أي صور غير لائقة أو مخالفة للآداب العامة، وتحتفظ الإدارة بحق حذفها وإيقاف الحساب فوراً.
+            يتم حفظ جميع البيانات في قواعد بيانات مشفرة (Supabase PostgreSQL) محمية بسياسات أمان الصفوف (RLS)
+            واتصال HTTPS مشفر بالكامل. لا تظهر أرقام الهواتف أو الإيميلات للعامة.
           </p>
         </section>
 
         <section className="space-y-1.5">
-          <h2 className="text-base font-bold text-navy-950">4. الرسوم والمدفوعات</h2>
+          <h2 className="text-base font-bold text-navy-950">4. الاحتفاظ بالبيانات وحذف الحساب (Data Retention &amp; Deletion)</h2>
           <p>
-            تتم مراجعة جميع إيصالات التحويل يدوياً من قِبل الإدارة قبل تفعيل الخدمة أو اعتماد القسط أو إرسال
-            المنتج الرقمي. يلتزم المستخدم بالتأكد من صحة بيانات التحويل قبل الإرسال.
+            نحتفظ ببياناتك طوال فترة استخدامك للمنصة وللتحقق من صحة الشهادات الصادرة برمز QR. يمكنك في أي وقت طلب
+            تعديل بياناتك أو حذف حسابك نهائياً عبر التواصل معنا على{' '}
+            <a href="mailto:safealdeenfarage@gmail.com" className="font-bold text-navy-950 underline" dir="ltr">
+              safealdeenfarage@gmail.com
+            </a>{' '}
+            أو واتساب <span dir="ltr">+201003164911</span>.
           </p>
         </section>
 
         <section className="space-y-1.5">
-          <h2 className="text-base font-bold text-navy-950">5. حدود المسؤولية</h2>
+          <h2 className="text-base font-bold text-navy-950">5. الرسوم والمدفوعات وشروط الاستخدام</h2>
           <p>
-            تبذل الأكاديمية أقصى جهد لتقديم المحتوى والخدمات التعليمية بأعلى جودة، ولا تتحمل مسؤولية أي أعطال
-            خارجة عن إرادتها أو استخدام غير مصرح به لحساب الطالب نتيجة مشاركة بيانات الدخول مع الغير.
+            تتم مراجعة جميع إيصالات التحويل يدوياً من قِبل الإدارة قبل تفعيل الدورة أو القسط أو المنتج الرقمي.
+            يتحمل المستخدم مسؤولية صحة بياناته والالتزام بالآداب العامة، وفي حال كان المتقدم دون السن القانوني يتم
+            التسجيل بموافقة ومتابعة ولي الأمر.
+          </p>
+        </section>
+      </Card>
+
+      <Card className="space-y-4 text-sm leading-relaxed text-navy-800" dir="ltr">
+        <h2 className="text-lg font-bold text-navy-950">Privacy Policy — EPT Academy (eptacademy.site)</h2>
+        <p className="text-xs text-navy-500">Last Updated: December 2026</p>
+
+        <section className="space-y-1">
+          <h3 className="font-bold text-navy-950">1. Information We Collect</h3>
+          <p>
+            EPT Academy collects information you provide directly when creating an account, enrolling in courses,
+            applying for scholarships, or requesting certificates: full name, email address, phone number, optional
+            profile photo, and academic/course progress.
+          </p>
+        </section>
+
+        <section className="space-y-1">
+          <h3 className="font-bold text-navy-950">2. Google OAuth &amp; User Data</h3>
+          <p>
+            When you sign in with Google, EPT Academy requests only basic profile scopes (<code>openid</code>,{' '}
+            <code>email</code>, <code>profile</code>) to authenticate your account, personalize your student
+            dashboard, and display your verified name on issued certificates. We do not access private Google Drive
+            files, Gmail messages, or contacts. EPT Academy&apos;s use of information received from Google APIs adheres
+            to the Google API Services User Data Policy, including the Limited Use requirements.
+          </p>
+        </section>
+
+        <section className="space-y-1">
+          <h3 className="font-bold text-navy-950">3. How We Use &amp; Share Data</h3>
+          <p>
+            Your data is used strictly to operate EPT Academy educational services, verify payment receipts, issue
+            QR-verified certificates, and provide student support. We never sell, rent, or trade your personal data
+            with advertisers or third-party data brokers.
+          </p>
+        </section>
+
+        <section className="space-y-1">
+          <h3 className="font-bold text-navy-950">4. Data Security, Retention &amp; Deletion</h3>
+          <p>
+            All data is transmitted over HTTPS and stored in encrypted Supabase databases with Row-Level Security (RLS).
+            You may request access, correction, or complete deletion of your account and personal data at any time by
+            emailing{' '}
+            <a href="mailto:safealdeenfarage@gmail.com" className="font-bold text-navy-950 underline">
+              safealdeenfarage@gmail.com
+            </a>{' '}
+            or contacting support at +201003164911.
           </p>
         </section>
       </Card>
