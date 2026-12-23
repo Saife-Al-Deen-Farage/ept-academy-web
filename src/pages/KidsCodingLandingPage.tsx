@@ -20,20 +20,20 @@ import { formatEgp } from '@/lib/utils'
 
 const BENEFITS = [
   {
-    title: 'عقلية تحليلية قوية',
-    desc: 'الطفل يتعلم يفكك المشكلة الكبيرة لخطوات صغيرة ويفكر بمنطق منظم في الدراسة والحياة.',
+    title: 'بناء عقلية تحليلية ومنظمة',
+    desc: 'يتعلم يفكر في خطوات حل المشكلات بنفسه في الدراسة والحياة.',
   },
   {
-    title: 'تحويل وقت الشاشة لإنتاج',
-    desc: 'بدلاً من استهلاك الألعاب فقط، ابنك يصمم ألعابه ومواقعه ومشاريعه الذكية بنفسه.',
+    title: 'يتعلم مهارة مطلوبة في سوق العمل',
+    desc: 'البرمجة والذكاء الاصطناعي من أعلى المهارات طلباً في المستقبل.',
   },
   {
-    title: 'مهارة المستقبل المطلوبة',
-    desc: 'تأسيس حقيقي في التكنولوجيا والبرمجة يؤهله مبكراً لسوق العمل والتفوق التقني.',
+    title: 'يستثمر وقت الشاشة في شيء مفيد',
+    desc: 'بدل وقت الموبايل والألعاب، يتعلم تطبيق وبناء مشاريع حقيقية بيده.',
   },
   {
     title: 'يبدأ من الصفر تماماً',
-    desc: 'لا يحتاج أي خبرة سابقة؛ نبدأ معه خطوة بخطوة حتى تنفيذ مشاريع حقيقية واجتياز الاختبارات.',
+    desc: 'لا يحتاج أي خبرة سابقة؛ نبدأ معه خطوة بخطوة حتى إتقان المشاريع واجتياز الاختبارات.',
   },
 ]
 
@@ -182,8 +182,11 @@ export function KidsCodingLandingPage() {
             </div>
             <h1 className="text-2xl font-extrabold leading-snug sm:text-4xl">
               البرمجة مش مجرد كتابة كود…
-              <span className="mt-1 block text-gold-400">دي طريقة تفكير بتبني عقلية ناجحة لطفلك</span>
+              <span className="mt-1 block text-gold-400">دي طريقة تفكير بتبني عقلية ناجحة</span>
             </h1>
+            <p className="text-sm font-bold text-gold-200 sm:text-base">
+              علّم ابنك البرمجة والذكاء الاصطناعي — وساعده يبني عقلية تسبق سنه وتجهزه لمستقبله
+            </p>
             <p className="text-sm leading-relaxed text-navy-100 sm:text-base">
               اختر بين <strong className="text-white">الاشتراك الشهري لمسار البرمجة</strong> (350 ج.م فردي / 500 ج.م تيم 2 صحاب)
               أو <strong className="text-gold-300">المنحة الشاملة المتكاملة</strong> (7,000 ج.م فردي / 5,000 ج.م للفرد في نظام التيم)
@@ -204,7 +207,7 @@ export function KidsCodingLandingPage() {
 
           <div className="overflow-hidden rounded-2xl border border-gold-400/30 bg-navy-900/60 p-2">
             <img
-              src="/course-covers/kids-coding-hero.png"
+              src="/course-covers/kids-coding-boy-hero.png"
               alt="دبلومة البرمجة والذكاء الاصطناعي للأطفال"
               className="w-full rounded-xl object-contain"
             />
