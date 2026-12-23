@@ -84,3 +84,21 @@ export function useDecideEnrollment() {
     },
   })
 }
+
+export function useCancelEnrollment() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase
+        .from('enrollments')
+        .update({ status: 'cancelled' })
+        .eq('id', id)
+        .eq('status', 'pending')
+      if (error) throw error
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['enrollments'] })
+      queryClient.invalidateQueries({ queryKey: ['admin-counts'] })
+    },
+  })
+}

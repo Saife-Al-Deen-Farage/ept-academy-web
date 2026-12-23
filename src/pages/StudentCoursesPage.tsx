@@ -6,7 +6,7 @@ import { Button, ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { useAuth } from '@/features/auth/useAuth'
-import { useMyEnrollments } from '@/features/enrollments/useEnrollments'
+import { useCancelEnrollment, useMyEnrollments } from '@/features/enrollments/useEnrollments'
 import { deduplicateStudentCerts, useMyCertificates } from '@/features/exams/useExams'
 import { useMyNotices } from '@/features/notices/useNotices'
 import { formatDateAr, formatEgp, safeUrl } from '@/lib/utils'
@@ -14,6 +14,7 @@ import { formatDateAr, formatEgp, safeUrl } from '@/lib/utils'
 export function StudentCoursesPage() {
   const { user, profile } = useAuth()
   const { data: enrollments = [], isLoading } = useMyEnrollments(user?.id)
+  const cancelEnrollment = useCancelEnrollment()
   const { data: notices = [] } = useMyNotices(Boolean(user))
   const { data: rawMyCerts = [] } = useMyCertificates(user?.id)
   const myCerts = deduplicateStudentCerts(rawMyCerts)
@@ -140,11 +141,43 @@ export function StudentCoursesPage() {
                 <p>تاريخ الطلب: {formatDateAr(item.requested_at)}</p>
                 {item.decision_reason && <p className="text-rose-600">سبب القرار: {item.decision_reason}</p>}
               </div>
-              {item.status === 'approved' && (
+              {item.status === 'pending' && (
                 <div className="pt-2">
-                  <ButtonLink to={`/student/pay?courseId=${item.course_id}`} size="sm" variant="gold">
-                    إرسال إيصال دفع
-                  </ButtonLink>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    loading={cancelEnrollment.isPending}
+                    onClick={() => {
+                      if (window.confirm(`هل تريد إلغاء طلب التسجيل في "${item.courses?.title_ar ?? 'هذه الدورة'}"؟`)) {
+                        cancelEnrollment.mutate(item.id)
+                      }
+                    }}
+                  >
+                    إلغاء الطلب
+                  </Button>
+                </div>
+              )}
+              {item.status === 'approved' && (
+                <div className="space-y-2 pt-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <ButtonLink to={`/student/pay?courseId=${item.course_id}`} size="sm" variant="gold">
+                      إرسال إيصال دفع
+                    </ButtonLink>
+                    <a
+                      href={`https://wa.me/201003164911?text=${encodeURIComponent(
+                        `مرحباً إدارة أكاديمية EPT، أرغب في طلب إلغاء تسجيلي المعتمد في دورة: ${item.courses?.title_ar ?? ''} (الاسم: ${profile?.full_name ?? ''})`,
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-100"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      تواصل مع الأدمن للإلغاء
+                    </a>
+                  </div>
+                  <p className="text-[11px] text-navy-500">
+                    تم قبول هذا الطلب من الإدارة، ولا يمكن إلغاؤه إلا بعد موافقة الأدمن.
+                  </p>
                 </div>
               )}
             </Card>
