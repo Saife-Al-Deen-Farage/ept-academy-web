@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AnimatePresence, motion } from 'framer-motion'
-import { Award, Building2, Calendar, ChevronLeft, ChevronRight, Crown, Flame, Handshake, Laptop, Maximize2, ShieldCheck, Smartphone, Sparkles, Users, X } from 'lucide-react'
+import { Award, Building2, Calendar, Crown, Flame, Handshake, Laptop, Maximize2, ShieldCheck, Smartphone, Sparkles, Users, X } from 'lucide-react'
 import { Countdown } from '@/components/Countdown'
 import { CoursesCylinderCarousel } from '@/components/CoursesCylinderCarousel'
+import { CylinderPanorama } from '@/components/CylinderPanorama'
 import { InstallAppButton } from '@/components/InstallAppButton'
 import { Pill } from '@/components/ui/Badge'
 import { ButtonLink } from '@/components/ui/Button'
@@ -53,7 +53,6 @@ const campusPhotos = [
 ]
 
 export function HomePage() {
-  const [activeSlide, setActiveSlide] = useState(0)
   const [lightboxSrc, setLightboxSrc] = useState<{ src: string; caption: string } | null>(null)
   const { data: site } = useSiteSettings()
   const { data: counterSettings } = useMemberCounterSettings()
@@ -511,85 +510,41 @@ export function HomePage() {
             <p className="text-xs text-navy-500 sm:text-sm">جولة داخل معامل وقاعات أكاديمية EPT في جهينة</p>
           </div>
 
-          <div className="overflow-hidden rounded-3xl bg-navy-950 p-3 shadow-lift sm:p-4">
-            <div className="relative aspect-[16/9] max-h-[460px] w-full overflow-hidden rounded-2xl bg-navy-900">
-              <AnimatePresence mode="wait">
-                <motion.img
-                  key={campusPhotos[activeSlide].src}
-                  src={campusPhotos[activeSlide].src}
-                  alt={campusPhotos[activeSlide].caption}
-                  initial={{ opacity: 0, scale: 1.03 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.35 }}
-                  className="h-full w-full object-cover"
-                />
-              </AnimatePresence>
-
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-navy-950/90 via-navy-950/20 to-transparent" />
-
-              <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4 sm:p-6">
-                <div className="space-y-1">
-                  <Pill tone="gold">{campusPhotos[activeSlide].tag}</Pill>
-                  <p className="text-sm font-bold text-white sm:text-lg">
-                    {campusPhotos[activeSlide].caption}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
+          <CylinderPanorama
+            dark
+            items={campusPhotos}
+            getKey={(p) => p.src}
+            getLabel={(p) => p.tag}
+            statusLabel="بانوراما استكشاف المكان"
+            cardHeightClass="h-[340px]"
+            stageHeightClass="h-[375px] sm:h-[395px]"
+            renderCard={(photo) => (
+              <div className="flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-gold-400/35 bg-navy-900 shadow-2xl">
+                <div className="relative flex-1 overflow-hidden bg-navy-950">
+                  <img
+                    src={photo.src}
+                    alt={photo.caption}
+                    draggable={false}
+                    className="h-full w-full object-cover"
+                  />
                   <button
                     type="button"
                     aria-label="تكبير الصورة"
-                    onClick={() => setLightboxSrc(campusPhotos[activeSlide])}
-                    className="rounded-xl bg-white/15 p-2 text-white backdrop-blur-xs hover:bg-white/25"
+                    onClick={() => setLightboxSrc(photo)}
+                    className="absolute left-2.5 top-2.5 rounded-xl bg-navy-950/75 p-2 text-white backdrop-blur-xs transition hover:bg-gold-400 hover:text-navy-950"
                   >
                     <Maximize2 className="h-4 w-4" />
                   </button>
-                  <button
-                    type="button"
-                    aria-label="الصورة السابقة"
-                    onClick={() =>
-                      setActiveSlide((i) => (i - 1 + campusPhotos.length) % campusPhotos.length)
-                    }
-                    className="rounded-xl bg-white/15 p-2 text-white backdrop-blur-xs hover:bg-white/25"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="الصورة التالية"
-                    onClick={() => setActiveSlide((i) => (i + 1) % campusPhotos.length)}
-                    className="rounded-xl bg-gold-400 p-2 text-navy-950 hover:bg-gold-300"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </button>
+                </div>
+                <div className="space-y-1.5 p-3.5 text-right">
+                  <Pill tone="gold">{photo.tag}</Pill>
+                  <p className="line-clamp-2 text-xs font-bold leading-relaxed text-white sm:text-sm">
+                    {photo.caption}
+                  </p>
                 </div>
               </div>
-            </div>
-
-            <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6 sm:gap-3">
-              {campusPhotos.map((photo, idx) => {
-                const active = idx === activeSlide
-                return (
-                  <button
-                    key={photo.src}
-                    type="button"
-                    onClick={() => setActiveSlide(idx)}
-                    className={`group relative overflow-hidden rounded-xl border-2 text-right transition-all ${
-                      active
-                        ? 'border-gold-400 ring-2 ring-gold-400/30'
-                        : 'border-transparent opacity-65 hover:opacity-100'
-                    }`}
-                  >
-                    <img src={photo.src} alt={photo.tag} className="aspect-video w-full object-cover" />
-                    <span className="block truncate bg-navy-900/90 px-2 py-1 text-[11px] font-semibold text-white">
-                      {photo.tag}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
+            )}
+          />
         </section>
       </Reveal>
 
