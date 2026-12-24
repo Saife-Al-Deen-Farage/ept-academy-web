@@ -364,6 +364,8 @@ export function ProductsPage() {
                         />
                         <Input
                           label="الرقم المحول منه"
+                          type="tel"
+                          maxLength={20}
                           value={senderNumber}
                           onChange={(e) => setSenderNumber(e.target.value)}
                           dir="ltr"

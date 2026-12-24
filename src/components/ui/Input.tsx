@@ -49,17 +49,45 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   error?: string
 }
 
+function normalizeDigitsOnly(raw: string): string {
+  const converted = raw.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+  return converted.replace(/\D/g, '')
+}
+
 export const Input = forwardRef<HTMLInputElement, InputProps>(
-  ({ className, label, hint, error, id, required, ...props }, ref) => {
+  ({ className, label, hint, error, id, required, onChange, onKeyDown, ...props }, ref) => {
     const autoId = useId()
     const inputId = id ?? autoId
+    const isDigitOnlyField =
+      props.type === 'tel' || props.inputMode === 'numeric' || props.inputMode === 'tel'
+    const isNumberField = props.type === 'number'
+
     return (
       <Field label={label} hint={hint} error={error} htmlFor={inputId} required={required}>
         <input
           ref={ref}
           id={inputId}
           required={required}
+          inputMode={isDigitOnlyField ? (props.inputMode ?? 'numeric') : props.inputMode}
+          pattern={isDigitOnlyField ? (props.pattern ?? '[0-9]*') : props.pattern}
           className={cn(controlClasses, error && 'border-rose-400 focus:ring-rose-100', className)}
+          onKeyDown={(e) => {
+            if (isNumberField && ['e', 'E', '+'].includes(e.key)) {
+              e.preventDefault()
+            }
+            if (isDigitOnlyField && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+              if (!/[0-9٠-٩]/.test(e.key)) {
+                e.preventDefault()
+              }
+            }
+            onKeyDown?.(e)
+          }}
+          onChange={(e) => {
+            if (isDigitOnlyField) {
+              e.target.value = normalizeDigitsOnly(e.target.value)
+            }
+            onChange?.(e)
+          }}
           {...props}
         />
       </Field>

@@ -332,6 +332,8 @@ export function LiveRoomsPage() {
                     />
                     <Input
                       label="الرقم المحول منه"
+                      type="tel"
+                      maxLength={20}
                       value={paySender}
                       onChange={(e) => setPaySender(e.target.value)}
                       dir="ltr"

@@ -479,7 +479,7 @@ export function ScholarshipPage() {
                   onChange={(e) => setVipMethod(e.target.value as PaymentMethod)}
                   options={Object.entries(paymentMethodLabels).map(([value, label]) => ({ value, label }))}
                 />
-                <Input label="الرقم المحول منه" value={vipSender} onChange={(e) => setVipSender(e.target.value)} dir="ltr" />
+                <Input label="الرقم المحول منه" type="tel" maxLength={20} value={vipSender} onChange={(e) => setVipSender(e.target.value)} dir="ltr" />
                 <FileInput label="صورة الإيصال *" required accept="image/*,application/pdf" file={vipFile} onChange={setVipFile} />
                 <Button type="submit" variant="gold" className="w-full" loading={subscribeVip.isPending}>
                   إرسال الإيصال
