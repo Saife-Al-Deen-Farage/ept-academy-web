@@ -98,6 +98,15 @@ export function CourseDetailPage() {
           <p className="text-xs text-navy-500">المدة</p>
           <p className="text-base font-semibold text-navy-950">{course.duration_text || '—'}</p>
         </div>
+        <div className="sm:col-span-2 border-t border-navy-100 pt-2.5">
+          <p className="text-xs text-navy-500">المتطلبات (Requirements)</p>
+          <p className="text-sm font-semibold text-navy-900">
+            {course.departments?.slug === 'technology' ||
+            /برمجة|حاسب|icdl|أردوينو|ويب|تصميم|ذكاء|canva|photoshop/i.test(course.title_ar)
+              ? 'كمبيوتر أو لاب توب للتطبيق العملي (PC / Laptop required) — لا يشترط خبرة مسبقة (No prior experience required)'
+              : 'لا توجد متطلبات مسبقة (No prerequisites required)'}
+          </p>
+        </div>
       </div>
 
       {message && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}

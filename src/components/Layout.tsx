@@ -537,10 +537,10 @@ export function Layout() {
               )}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-start gap-1.5 text-xs leading-relaxed text-navy-300 hover:text-gold-300 hover:underline"
+              className="inline-flex items-center gap-2 rounded-xl border border-gold-400/45 bg-gold-400/15 px-3 py-2 text-xs font-bold text-gold-300 transition hover:bg-gold-400 hover:text-navy-950"
             >
-              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold-400" />
-              <span>{site?.address || 'سوهاج – جهينة، بجوار شركة المياه'}</span>
+              <MapPin className="h-4 w-4 shrink-0" />
+              <span>{site?.address || 'سوهاج – جهينة، بجوار شركة المياه'} — اضغط لفتح الموقع على الخريطة ↗</span>
             </a>
             {site?.phone && (
               <div>

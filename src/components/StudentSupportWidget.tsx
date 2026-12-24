@@ -128,7 +128,12 @@ export function StudentSupportWidget() {
       </button>
 
       {open && (
-        <div className="fixed bottom-32 right-4 left-4 z-50 flex max-h-[68vh] flex-col overflow-hidden rounded-3xl border border-navy-200 bg-white shadow-lift sm:left-auto sm:w-96 print:hidden">
+        <>
+          <div
+            className="fixed inset-0 z-40 bg-navy-950/70 backdrop-blur-xs print:hidden"
+            onClick={() => setOpen(false)}
+          />
+          <div className="fixed bottom-32 right-4 left-4 z-50 flex max-h-[68vh] flex-col overflow-hidden rounded-3xl border-2 border-gold-400/80 bg-white shadow-[0_25px_70px_rgba(0,0,0,0.8)] ring-2 ring-gold-400/25 sm:left-auto sm:w-96 print:hidden">
           <div className="flex items-center justify-between bg-navy-900 px-4 py-3 text-white">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-5 w-5 text-gold-400" />
@@ -208,6 +213,7 @@ export function StudentSupportWidget() {
             </button>
           </form>
         </div>
+        </>
       )}
     </>
   )

@@ -273,6 +273,9 @@ export function KidsCodingLandingPage() {
             <p className="text-xs text-navy-800">الساعة الثانية كاملة لتنفيذ الأكواد والمشاريع بيد الطالب.</p>
           </div>
         </div>
+        <div className="sm:col-span-3 rounded-xl border border-navy-900/15 bg-white/75 px-3.5 py-2.5 text-xs font-bold text-navy-950">
+          المتطلبات (Requirements): لا يشترط أي خبرة برمجية سابقة (No prior coding experience required) — يتطلب فقط جهاز كمبيوتر أو لاب توب للتطبيق العملي (PC / Laptop required، وفي نظام التيم يكفي جهاز واحد لصديقين).
+        </div>
       </Card>
 
       {/* Why coding shapes personality */}
