@@ -733,6 +733,18 @@ export function ExamsAndCertsPage() {
                                         1) اضغط على الزر المضيء أعلاه وسجّل الدخول{' '}
                                         {p.includes('google') ? 'بحساب Gmail الخاص بك' : 'بحسابك على المنصة'}.
                                       </p>
+                                      {p.includes('google') && (
+                                        <div className="rounded-lg border border-sky-200 bg-sky-50/80 p-2 text-[11px] text-sky-950 space-y-1">
+                                          <p>
+                                            <strong>لو طلب منك بيانات الشركة (Skillshop):</strong> في خانة{' '}
+                                            <code dir="ltr">Company Name</code> اكتب <strong>EPT Academy</strong>، وفي خانة{' '}
+                                            <code dir="ltr">Company Email</code> اكتب <strong>نفس إيميل الـ Gmail الخاص بك</strong>.
+                                          </p>
+                                          <p className="text-sky-800">
+                                            لو ظهرت شاشة بيضاء عند الحفظ: افتح المنصة في متصفح Chrome/Edge العادي (خارج متصفح التطبيقات) واسمح بالكوكيز ثم أعد المحاولة.
+                                          </p>
+                                        </div>
+                                      )}
                                       {guideImg && (
                                         <div className="space-y-1.5 rounded-lg border border-gold-300/70 bg-white p-2">
                                           <p className="text-[11px] font-bold text-navy-800">
