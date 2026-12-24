@@ -71,7 +71,7 @@ const MONTHLY_TRACKS = [
   'أساسيات الكمبيوتر والتعامل الاحترافي مع الجهاز',
   'منهج ICDL للناشئين وبناء المهارات الرقمية',
   'تأسيس البرمجة والمنطق البرمجي عبر Scratch',
-  'تنفيذ مشاريع تطبيقية بيد الطالب',
+  'تنفيذ مشاريع تطبيقية بيد الطالب وإضافتها لحسابه',
   'لا يشمل Arduino والروبوتيكس أو الصيانة والمونتاج (مخصص لمسار البرمجة فقط)',
 ]
 
@@ -87,31 +87,31 @@ const SCHOLARSHIP_TRACKS = [
 const PLANS = [
   {
     id: 'monthly-single',
-    badge: 'مسار البرمجة — شهري',
-    title: 'الاشتراك الشهري — طالب واحد',
-    price: 350,
-    compareAt: 500,
+    badge: 'مسار البرمجة — طالب على جهاز لوحده',
+    title: 'الاشتراك الشهري — طالب واحد (جهاز مستقل)',
+    price: 500,
+    compareAt: 700,
     period: 'شهرياً',
-    highlight: 'مسار واحد للبرمجة: كمبيوتر + ICDL + Scratch + مشاريع (بدون أردوينو)',
+    highlight: '4 محاضرات في الشهر × ساعتين (ساعة شرح + ساعة تطبيق عملي) — كمبيوتر + ICDL + Scratch ومشاريع',
     features: [
-      'محاضرتان أسبوعياً × ساعتان (ساعة شرح + ساعة تطبيق)',
-      'أساسيات الكمبيوتر و ICDL والبرمجة بـ Scratch ومشاريع',
-      'شهادة معتمدة لكل دورة عند اجتياز اختبارها على الموقع',
+      '4 محاضرات شهرياً (ساعتان للمحاضرة: ساعة شرح + ساعة تطبيق)',
+      'حساب شخصي على المنصة تنزل عليه الكتب والتدريبات',
+      'شهادة معتمدة لكل دورة تُضاف لحافظة أعماله بعد اجتياز الاختبار',
     ],
   },
   {
     id: 'monthly-duo',
-    badge: 'عرض التيم الشهري — وفر 200 ج.م',
-    title: 'اشتراك شهري تيم (2 صحاب على نفس الجهاز)',
-    price: 500,
-    compareAt: 700,
-    period: 'شهرياً للاثنين معاً',
-    highlight: '250 ج.م فقط لكل طالب — يتشاركان الجهاز والمشاريع',
+    badge: 'عرض التيم — 300 ج.م للفرد (وفر 400 ج.م!)',
+    title: 'تيم شهري — 2 أصحاب مع بعض على جهاز واحد',
+    price: 600,
+    compareAt: 1000,
+    period: 'شهرياً للاثنين معاً (300 ج.م للفرد)',
+    highlight: 'بدلاً من 1,000 ج.م: 600 ج.م فقط للاثنين على نفس الجهاز (300 ج.م للطالب!)',
     featured: true,
     features: [
-      'يشترك اثنان من الأصدقاء أو الإخوة على جهاز واحد (مسار البرمجة)',
-      'محاضرتان أسبوعياً × ساعتان (ساعة شرح + ساعة تطبيق)',
-      'شهادات مستقلة لكل طالب بعد اجتياز اختبارات الدورات على الموقع',
+      '4 محاضرات شهرياً × ساعتين (ساعة شرح + ساعة تطبيق بروح الفريق)',
+      'حساب خاص لكل طالب تنزل عليه الكتب والمشاريع',
+      'شهادات معتمدة وحافظة أعمال مستقلة لكل طالب بعد اجتياز الاختبارات',
     ],
   },
   {
@@ -124,7 +124,7 @@ const PLANS = [
     highlight: 'مش برمجة بس: صيانة + أنظمة تشغيل + برمجة + تطبيقات + مونتاج + تصميم + أردوينو وروبوتيكس طوال السنة',
     features: [
       'منهج تقني شامل يغطي 6 مسارات + الأردوينو والروبوتيكس ضمن الرسوم',
-      'محاضرتان أسبوعياً × ساعتان (ساعة شرح + ساعة تطبيق عملي)',
+      'حساب دائم بالكتب والمشاريع يبني حافظة أعماله للجامعة ومسابقات الموهوبين',
       'شهادة معتمدة لكل دورة بعد اجتياز اختبارها على الموقع',
     ],
   },
@@ -140,7 +140,7 @@ const PLANS = [
     features: [
       'يتشارك الصديقان نفس الجهاز والمشاريع طوال المنحة الشاملة',
       'يشمل كل المسارات: صيانة، OS، برمجة، تطبيقات، مونتاج، تصميم، وأردوينو وروبوتيكس',
-      'شهادات معتمدة لكل طالب عند اجتياز اختبارات كل دورة على الموقع',
+      'حافظة أعمال وشهادات معتمدة لكل طالب عند اجتياز اختبارات كل دورة',
     ],
   },
 ]
@@ -210,9 +210,9 @@ export function KidsCodingLandingPage() {
               علّم ابنك البرمجة والذكاء الاصطناعي — وساعده يبني عقلية تسبق سنه وتجهزه لمستقبله
             </p>
             <p className="text-sm leading-relaxed text-navy-100 sm:text-base">
-              اختر بين <strong className="text-white">الاشتراك الشهري لمسار البرمجة</strong> (350 ج.م فردي / 500 ج.م تيم 2 صحاب)
-              أو <strong className="text-gold-300">المنحة الشاملة المتكاملة (الاشتراك السنوي)</strong> (7,000 ج.م سنوياً فردي / 5,000 ج.م سنوياً للفرد في نظام التيم)
-              بمعدل <strong className="text-white">محاضرتين أسبوعياً — ساعتان للمحاضرة (ساعة شرح + ساعة تطبيق)</strong>.
+              اختر لابنك <strong className="text-white">الاشتراك الشهري</strong> (500 ج.م فردي على جهاز لوحده، أو{' '}
+              <strong className="text-gold-300">عرض التيم 2 أصحاب بـ 600 ج.م فقط — 300 ج.م للفرد بدلاً من 1,000 ج.م!</strong>)
+              أو <strong className="text-gold-300">المنحة الشاملة المتكاملة (الاشتراك السنوي)</strong> (7,000 ج.م فردي / 5,000 ج.م للفرد في نظام التيم) — بمعدل <strong className="text-white">4 محاضرات في الشهر، المحاضرة ساعتان</strong>.
             </p>
             <div className="flex flex-wrap gap-3 pt-2">
               <a
@@ -255,8 +255,8 @@ export function KidsCodingLandingPage() {
         <div className="flex items-start gap-3">
           <Clock className="mt-0.5 h-6 w-6 shrink-0 text-navy-900" />
           <div>
-            <p className="text-sm font-extrabold text-navy-950">محاضرتان في الأسبوع</p>
-            <p className="text-xs text-navy-800">انتظام أسبوعي يبني مهارة الطفل بدون ضغط على الدراسة.</p>
+            <p className="text-sm font-extrabold text-navy-950">4 محاضرات في الشهر (ساعتان للمحاضرة)</p>
+            <p className="text-xs text-navy-800">انتظام أسبوعي يبني مهارة الطفل بدون أي ضغط على دروسه المدرسية.</p>
           </div>
         </div>
         <div className="flex items-start gap-3">
@@ -294,12 +294,49 @@ export function KidsCodingLandingPage() {
         </div>
       </section>
 
+      {/* Why Invest Now + Portfolio & Student Account */}
+      <Card className="space-y-4 border-2 border-navy-200 bg-gradient-to-l from-navy-50 via-white to-gold-50/40">
+        <div className="space-y-1.5">
+          <Pill tone="gold">استثمار حقيقي في مستقبل ابنك — لا تتأخر</Pill>
+          <h2 className="text-xl font-extrabold text-navy-950">
+            ماذا سيجني طفلك بعد الاشتراك؟ (حساب شخصي + كتب + حافظة أعمال ترافقه للجامعة)
+          </h2>
+          <p className="text-xs leading-relaxed text-navy-700 sm:text-sm">
+            التكنولوجيا والذكاء الاصطناعي لم يعودا رفاهية أو هواية؛ من يبدأ في هذا السن يواكب العصر ويسبق أقرانه
+            بسنوات في التفكير، الثقة بالنفس، والقدرة على الإنتاج والابتكار.
+          </p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="rounded-2xl border border-navy-100 bg-white p-4">
+            <p className="text-sm font-bold text-navy-950">1. حساب شخصي + الكتب الرقمية</p>
+            <p className="mt-1 text-xs leading-relaxed text-navy-600">
+              بمجرد اشتراكه يُنشأ له حسابه الخاص على موقع الأكاديمية، وتنزل عليه الكتب والملخصات والتدريبات الخاصة
+              بمستواه أولاً بأول.
+            </p>
+          </div>
+          <div className="rounded-2xl border border-navy-100 bg-white p-4">
+            <p className="text-sm font-bold text-navy-950">2. شهادات معتمدة بكود QR</p>
+            <p className="mt-1 text-xs leading-relaxed text-navy-600">
+              بعد إنهاء كل دورة واجتياز اختبارها على المنصة، يحصل على شهادة معتمدة باسمه موثقة برمز تحقق QR يمكن
+              مشاركتها وإثباتها في أي مكان.
+            </p>
+          </div>
+          <div className="rounded-2xl border border-gold-300 bg-gold-50/40 p-4">
+            <p className="text-sm font-bold text-navy-950">3. حافظة أعمال (Portfolio) للجامعة والبطولات</p>
+            <p className="mt-1 text-xs leading-relaxed text-navy-600">
+              كل شهادة وكل مشروع يصنعه يضاف تلقائياً إلى حافظة أعماله على حسابه؛ ومع كل تطور جديد تكبر سابقة
+              أعماله، ليصل للجامعة أو مسابقات الموهوبين والبطولات بملف إنجازات ومشاريع جاهز ومُشرّف.
+            </p>
+          </div>
+        </div>
+      </Card>
+
       {/* Comparison: Monthly Coding Track vs Comprehensive Scholarship */}
       <section className="grid gap-6 lg:grid-cols-2">
         <Card className="space-y-4 border-navy-100">
           <div className="flex items-center justify-between gap-2">
             <Pill tone="neutral">الاشتراك الشهري (مسار البرمجة فقط)</Pill>
-            <span className="text-sm font-extrabold text-navy-900">350 ج.م فردي / 500 ج.م تيم</span>
+            <span className="text-sm font-extrabold text-navy-900">500 ج.م فردي / 600 ج.م تيم (300 للفرد)</span>
           </div>
           <h2 className="text-lg font-extrabold text-navy-950">ماذا يتعلم الطفل في الاشتراك الشهري؟</h2>
           <ul className="space-y-2.5">
