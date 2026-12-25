@@ -272,9 +272,97 @@ export function AdminContentPage() {
               <div className="space-y-0.5">
                 <span className="text-xs font-semibold text-navy-500">{placementLabels[a.placement]}</span>
                 <p className="font-bold text-navy-950">{a.title_ar}</p>
+                {a.ends_at && (
+                  <p className="text-[11px] text-navy-500" dir="ltr">
+                    ينتهي في: {new Date(a.ends_at).toLocaleString('ar-EG')}
+                  </p>
+                )}
               </div>
-              <div className="flex items-center gap-2">
-                <StatusBadge status={a.is_active ? 'approved' : 'cancelled'} label={a.is_active ? 'نشط' : 'مخفي'} />
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusBadge status={a.is_active ? 'approved' : 'cancelled'} label={a.is_active ? 'نشط' : 'متوقف / مخفي'} />
+                <Button
+                  size="sm"
+                  variant={a.is_active ? 'outline' : 'gold'}
+                  loading={saveAnnouncement.isPending}
+                  onClick={() =>
+                    saveAnnouncement.mutate({
+                      id: a.id,
+                      placement: a.placement,
+                      title_ar: a.title_ar,
+                      body_ar: a.body_ar,
+                      cta_label: a.cta_label,
+                      cta_url: a.cta_url,
+                      price_egp: a.price_egp,
+                      compare_at_price_egp: a.compare_at_price_egp,
+                      starts_at: a.starts_at,
+                      ends_at: a.ends_at,
+                      show_countdown: a.show_countdown,
+                      image_path: a.image_path,
+                      is_active: !a.is_active,
+                      target_audience: a.target_audience,
+                      target_stage: a.target_stage,
+                      target_grade: a.target_grade,
+                    })
+                  }
+                >
+                  {a.is_active ? 'إيقاف الآن' : 'تشغيل الآن'}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  loading={saveAnnouncement.isPending}
+                  onClick={() => {
+                    const now = new Date()
+                    const fourDays = new Date(now.getTime() + 4 * 24 * 60 * 60 * 1000)
+                    saveAnnouncement.mutate({
+                      id: a.id,
+                      placement: a.placement,
+                      title_ar: a.title_ar,
+                      body_ar: a.body_ar,
+                      cta_label: a.cta_label,
+                      cta_url: a.cta_url,
+                      price_egp: a.price_egp,
+                      compare_at_price_egp: a.compare_at_price_egp,
+                      starts_at: now.toISOString(),
+                      ends_at: fourDays.toISOString(),
+                      show_countdown: true,
+                      image_path: a.image_path,
+                      is_active: true,
+                      target_audience: a.target_audience,
+                      target_stage: a.target_stage,
+                      target_grade: a.target_grade,
+                    })
+                  }}
+                >
+                  بدء/إعادة ضبط 4 أيام
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  loading={saveAnnouncement.isPending}
+                  onClick={() =>
+                    saveAnnouncement.mutate({
+                      id: a.id,
+                      placement: a.placement,
+                      title_ar: a.title_ar,
+                      body_ar: a.body_ar,
+                      cta_label: a.cta_label,
+                      cta_url: a.cta_url,
+                      price_egp: a.price_egp,
+                      compare_at_price_egp: a.compare_at_price_egp,
+                      starts_at: a.starts_at,
+                      ends_at: new Date().toISOString(),
+                      show_countdown: false,
+                      image_path: a.image_path,
+                      is_active: a.is_active,
+                      target_audience: a.target_audience,
+                      target_stage: a.target_stage,
+                      target_grade: a.target_grade,
+                    })
+                  }
+                >
+                  تصفير التايمر
+                </Button>
                 <Button size="sm" variant="outline" onClick={() => startEditAnn(a)}>تعديل</Button>
                 <Button size="sm" variant="danger" onClick={() => deleteAnnouncement.mutate(a.id)}>حذف</Button>
               </div>
