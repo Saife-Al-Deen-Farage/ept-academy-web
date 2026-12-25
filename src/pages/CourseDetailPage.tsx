@@ -123,12 +123,23 @@ export function CourseDetailPage() {
           </Button>
         )}
         {course.price_egp > 0 && !isApprovedEnrolled && (
-          <ButtonLink
-            to={user ? `/student/pay?courseId=${course.id}&amount=${course.price_egp}` : '/signin'}
-            variant="gold"
-          >
-            الدفع المباشر (متاح كود الخصم)
-          </ButtonLink>
+          <>
+            <ButtonLink
+              to={user ? `/student/pay?courseId=${course.id}&amount=${course.price_egp}` : '/signin'}
+              variant="gold"
+            >
+              الدفع المباشر (متاح كود الخصم)
+            </ButtonLink>
+            {course.price_egp > 200 && (
+              <ButtonLink
+                to={user ? `/student/pay?courseId=${course.id}&amount=200` : '/signin'}
+                variant="outline"
+                className="border-gold-400 text-gold-700 hover:bg-gold-50"
+              >
+                دفع ديبوزيت حجز (200 ج.م)
+              </ButtonLink>
+            )}
+          </>
         )}
         <ButtonLink to="/courses" variant="outline">
           العودة للدورات

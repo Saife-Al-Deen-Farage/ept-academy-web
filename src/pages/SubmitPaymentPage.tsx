@@ -228,6 +228,34 @@ export function SubmitPaymentPage() {
             </div>
           )}
 
+          {purpose === 'course' && selectedCourse && selectedCourse.price_egp > 200 && (
+            <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-gold-300 bg-gold-50/70 p-3 text-xs">
+              <span className="font-bold text-navy-900">اختر مبلغ الدفع:</span>
+              <button
+                type="button"
+                onClick={() => setAmountEgp('200')}
+                className={`rounded-xl px-3 py-1.5 font-extrabold transition ${
+                  Number(amountEgp) === 200
+                    ? 'bg-gold-500 text-navy-950 shadow-xs'
+                    : 'border border-navy-200 bg-white text-navy-800 hover:bg-navy-50'
+                }`}
+              >
+                دفع ديبوزيت حجز (200 ج.م)
+              </button>
+              <button
+                type="button"
+                onClick={() => setAmountEgp(String(Math.max(0, selectedCourse.price_egp - discountEgp)))}
+                className={`rounded-xl px-3 py-1.5 font-extrabold transition ${
+                  Number(amountEgp) !== 200
+                    ? 'bg-navy-900 text-white shadow-xs'
+                    : 'border border-navy-200 bg-white text-navy-800 hover:bg-navy-50'
+                }`}
+              >
+                المبلغ الكامل ({Math.max(0, selectedCourse.price_egp - discountEgp)} ج.م)
+              </button>
+            </div>
+          )}
+
           <div className="grid gap-4 sm:grid-cols-2">
             <Input
               label="المبلغ المدفوع (ج.م)"
@@ -270,7 +298,13 @@ export function SubmitPaymentPage() {
             onChange={setReceiptFile}
           />
 
-          <Textarea label="ملاحظة (اختياري)" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+          <Textarea
+            label="ملاحظات (اسم الليدر / الكلية، أو إيميل تفعيل Canva Pro إن كان مختلفاً)"
+            placeholder="مثال: عن طريق الليدر / الكلية ... أو إيميل تفعيل Canva Pro: name@gmail.com"
+            rows={2}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
 
           {error && <p className="text-sm text-rose-600">{error}</p>}
 
