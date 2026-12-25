@@ -17,7 +17,7 @@ import {
 } from '@/features/support/useSupportMessages'
 import { downloadCsv } from '@/lib/csv'
 import { supabase } from '@/lib/supabase'
-import { formatDateTimeAr } from '@/lib/utils'
+import { formatDateTimeAr, whatsappLink } from '@/lib/utils'
 import type { AdminSupportInboxRow, Lead } from '@/types/db'
 
 interface StudentThread {
@@ -64,6 +64,17 @@ export function AdminInboxPage() {
       if (error) throw error
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'leads'] }),
+  })
+
+  const deleteLead = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from('leads').delete().eq('id', id)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'leads'] })
+      queryClient.invalidateQueries({ queryKey: ['admin', 'new-leads-count'] })
+    },
   })
 
   const [selectedStudentId, setSelectedStudentId] = useState<string>('')
@@ -195,10 +206,10 @@ export function AdminInboxPage() {
   )
 
   useEffect(() => {
-    if (activeThread && activeThread.unreadCount > 0 && !markRead.isPending) {
+    if (selectedStudentId && activeThread && activeThread.studentId === selectedStudentId && activeThread.unreadCount > 0 && !markRead.isPending) {
       markRead.mutate(activeThread.studentId)
     }
-  }, [activeThread?.studentId, activeThread?.unreadCount])
+  }, [selectedStudentId, activeThread?.studentId, activeThread?.unreadCount])
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -520,14 +531,16 @@ export function AdminInboxPage() {
                         </button>
                         {u.phone && (
                           <>
-                            <a
-                              href={`https://wa.me/2${u.phone.replace(/[^\d]/g, '').replace(/^0?/, '0')}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="rounded-lg bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white hover:bg-emerald-500"
-                            >
-                              واتساب
-                            </a>
+                            {whatsappLink(u.phone) && (
+                              <a
+                                href={whatsappLink(u.phone)!}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="rounded-lg bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white hover:bg-emerald-500"
+                              >
+                                واتساب
+                              </a>
+                            )}
                             <a
                               href={`tel:${u.phone}`}
                               className="rounded-lg border border-navy-200 bg-white px-2 py-0.5 text-[11px] font-bold text-navy-800 hover:bg-navy-50"
@@ -589,14 +602,27 @@ export function AdminInboxPage() {
                     >
                       اتصال
                     </a>
-                    <a
-                      href={`https://wa.me/2${lead.phone.replace(/[^\d]/g, '').replace(/^0?/, '0')}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-500"
+                    {whatsappLink(lead.phone) && (
+                      <a
+                        href={whatsappLink(lead.phone)!}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-500"
+                      >
+                        واتساب
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (window.confirm(`حذف استفسار "${lead.parent_name}"؟`)) {
+                          deleteLead.mutate(lead.id)
+                        }
+                      }}
+                      className="rounded-lg bg-rose-50 px-2 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100"
                     >
-                      واتساب
-                    </a>
+                      حذف
+                    </button>
                   </div>
                 </div>
               </div>

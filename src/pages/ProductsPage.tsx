@@ -25,6 +25,7 @@ export function ProductsPage() {
   const placeOrder = usePlaceProductOrder()
 
   const buyId = searchParams.get('buy')
+  const requestedTierParam = searchParams.get('tier')
   const selectedProduct: Product | null = products.find((p) => p.id === buyId) ?? null
 
   const [buyerName, setBuyerName] = useState('')
@@ -60,15 +61,17 @@ export function ProductsPage() {
   useEffect(() => {
     if (selectedProduct) {
       const tiers = Array.isArray(selectedProduct.tiers) ? selectedProduct.tiers : []
-      const initialPrice = tiers.length > 0 ? tiers[0].price_egp : selectedProduct.price_egp
-      setSelectedTierIdx(0)
+      const parsedIdx = requestedTierParam !== null ? Number(requestedTierParam) : 0
+      const safeIdx = Number.isInteger(parsedIdx) && parsedIdx >= 0 && parsedIdx < tiers.length ? parsedIdx : 0
+      const initialPrice = tiers.length > 0 ? tiers[safeIdx].price_egp : selectedProduct.price_egp
+      setSelectedTierIdx(safeIdx)
       setAmountEgp(String(initialPrice))
       setAppliedPromo(null)
       setDiscountEgp(0)
       setSubmittedEmail('')
       setError('')
     }
-  }, [selectedProduct])
+  }, [selectedProduct, requestedTierParam])
 
   useEffect(() => {
     if (!selectedProduct) return
@@ -82,6 +85,10 @@ export function ProductsPage() {
   async function handleOrder(e: FormEvent) {
     e.preventDefault()
     if (!selectedProduct) return
+    if (buyerName.trim().length < 2) {
+      setError('يرجى إدخال الاسم بشكل صحيح (حرفان على الأقل)')
+      return
+    }
     if (!receiptFile) {
       setError('يرجى إرفاق صورة إيصال التحويل')
       return
@@ -321,13 +328,14 @@ export function ProductsPage() {
                         onApply={(promo, disc) => {
                           setAppliedPromo(promo)
                           setDiscountEgp(disc)
-                          setAmountEgp(String(Math.max(0, activeBasePrice - disc)))
+                          setAmountEgp(String(Math.max(1, activeBasePrice - disc)))
                         }}
                       />
                       <div className="grid gap-4 sm:grid-cols-2">
                         <Input
                           label="الاسم"
                           required
+                          minLength={2}
                           value={buyerName}
                           onChange={(e) => setBuyerName(e.target.value)}
                         />
@@ -342,6 +350,7 @@ export function ProductsPage() {
                         <Input
                           label="رقم الهاتف"
                           type="tel"
+                          pattern="[0-9+]*"
                           value={buyerPhone}
                           onChange={(e) => setBuyerPhone(e.target.value)}
                           dir="ltr"

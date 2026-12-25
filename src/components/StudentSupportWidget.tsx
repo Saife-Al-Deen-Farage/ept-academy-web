@@ -6,18 +6,19 @@ import {
   useMySupportMessages,
   useSendStudentSupportMessage,
 } from '@/features/support/useSupportMessages'
-import { formatDateTimeAr } from '@/lib/utils'
-import { showSystemNotification } from '@/lib/pushNotify'
+import { formatDateTimeAr, getErrorMessage } from '@/lib/utils'
+import { showSystemNotification, subscribeToWebPush } from '@/lib/pushNotify'
 
 export function StudentSupportWidget() {
-  const { user, isAdmin } = useAuth()
+  const { user, isAdmin, isLoading } = useAuth()
   const [open, setOpen] = useState(false)
   const [bannerDismissed, setBannerDismissed] = useState(false)
   const [text, setText] = useState('')
+  const [sendError, setSendError] = useState('')
   const endRef = useRef<HTMLDivElement | null>(null)
   const lastNotifiedIdRef = useRef<string | null>(null)
 
-  const enabled = Boolean(user && !isAdmin)
+  const enabled = !isLoading && Boolean(user && !isAdmin)
   const { data: messages = [] } = useMySupportMessages(user?.id, enabled)
   const sendMessage = useSendStudentSupportMessage()
   const markRead = useMarkSupportReadByStudent()
@@ -59,7 +60,10 @@ export function StudentSupportWidget() {
 
   async function requestDeviceNotifications() {
     if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
-      await Notification.requestPermission().catch(() => {})
+      const res = await Notification.requestPermission().catch(() => 'default' as NotificationPermission)
+      if (res === 'granted' && user?.id) {
+        await subscribeToWebPush(user.id)
+      }
     }
   }
 
@@ -67,12 +71,17 @@ export function StudentSupportWidget() {
     e.preventDefault()
     if (!text.trim() || !user) return
     const body = text.trim()
-    setText('')
-    await sendMessage.mutateAsync({
-      studentId: user.id,
-      studentEmail: user.email || '',
-      body,
-    })
+    setSendError('')
+    try {
+      await sendMessage.mutateAsync({
+        studentId: user.id,
+        studentEmail: user.email || '',
+        body,
+      })
+      setText('')
+    } catch (err) {
+      setSendError(getErrorMessage(err, 'تعذر إرسال الرسالة، حاول مرة أخرى.'))
+    }
   }
 
   const canAskNotification =
@@ -195,6 +204,11 @@ export function StudentSupportWidget() {
             <div ref={endRef} />
           </div>
 
+          {sendError && (
+            <p className="border-t border-rose-200 bg-rose-50 px-3 py-1.5 text-[11px] font-bold text-rose-700">
+              {sendError}
+            </p>
+          )}
           <form onSubmit={handleSend} className="flex items-center gap-2 border-t border-navy-100 bg-white p-2.5">
             <input
               type="text"

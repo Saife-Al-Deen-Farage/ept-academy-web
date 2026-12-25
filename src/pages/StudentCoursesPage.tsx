@@ -9,11 +9,13 @@ import { useAuth } from '@/features/auth/useAuth'
 import { useCancelEnrollment, useMyEnrollments } from '@/features/enrollments/useEnrollments'
 import { deduplicateStudentCerts, useMyCertificates } from '@/features/exams/useExams'
 import { useMyNotices } from '@/features/notices/useNotices'
+import { coursePaymentSummary, useMyPayments } from '@/features/payments/usePayments'
 import { formatDateAr, formatEgp, safeUrl } from '@/lib/utils'
 
 export function StudentCoursesPage() {
   const { user, profile } = useAuth()
   const { data: enrollments = [], isLoading } = useMyEnrollments(user?.id)
+  const { data: myPayments = [] } = useMyPayments(user?.id)
   const cancelEnrollment = useCancelEnrollment()
   const { data: notices = [] } = useMyNotices(Boolean(user))
   const { data: rawMyCerts = [] } = useMyCertificates(user?.id)
@@ -157,12 +159,29 @@ export function StudentCoursesPage() {
                   </Button>
                 </div>
               )}
-              {item.status === 'approved' && (
+              {item.status === 'approved' && (() => {
+                const coursePrice = item.courses?.price_egp ?? 0
+                const paySum = coursePaymentSummary(myPayments, item.course_id, coursePrice)
+                const hasBalance = coursePrice > 0 && paySum.remaining > 0
+                return (
                 <div className="space-y-2 pt-2">
+                  {coursePrice > 0 && (
+                    <p className={`text-xs font-bold ${hasBalance ? 'text-amber-700' : 'text-emerald-700'}`}>
+                      {hasBalance
+                        ? `تم سداد ${formatEgp(paySum.paidCash)} — متبقي عليك ${formatEgp(paySum.remaining)} لفتح الامتحان والشهادة`
+                        : 'تم سداد الرسوم بالكامل ✓'}
+                    </p>
+                  )}
                   <div className="flex flex-wrap items-center gap-2">
-                    <ButtonLink to={`/student/pay?courseId=${item.course_id}`} size="sm" variant="gold">
-                      إرسال إيصال دفع
-                    </ButtonLink>
+                    {hasBalance && (
+                      <ButtonLink
+                        to={`/student/pay?courseId=${item.course_id}&amount=${paySum.remaining}`}
+                        size="sm"
+                        variant="gold"
+                      >
+                        سداد المتبقي ({formatEgp(paySum.remaining)})
+                      </ButtonLink>
+                    )}
                     <a
                       href={`https://wa.me/201003164911?text=${encodeURIComponent(
                         `مرحباً إدارة أكاديمية EPT، أرغب في طلب إلغاء تسجيلي المعتمد في دورة: ${item.courses?.title_ar ?? ''} (الاسم: ${profile?.full_name ?? ''})`,
@@ -179,7 +198,8 @@ export function StudentCoursesPage() {
                     تم قبول هذا الطلب من الإدارة، ولا يمكن إلغاؤه إلا بعد موافقة الأدمن.
                   </p>
                 </div>
-              )}
+                )
+              })()}
             </Card>
           ))}
         </div>

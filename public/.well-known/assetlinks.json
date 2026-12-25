@@ -5,7 +5,8 @@
       "namespace": "android_app",
       "package_name": "site.eptacademy.app",
       "sha256_cert_fingerprints": [
-        "6B:E6:8E:7C:0E:68:08:07:C6:C7:FE:33:30:53:76:53:D7:A8:4B:07:C2:0C:2E:55:10:FB:8A:6C:E7:10:7E:89"
+        "6B:E6:8E:7C:0E:68:08:07:C6:C7:FE:33:30:53:76:53:D7:A8:4B:07:C2:0C:2E:55:10:FB:8A:6C:E7:10:7E:89",
+        "A7:19:C8:08:CC:D2:EA:62:FD:78:E3:AB:5C:2D:35:D2:E5:9D:AF:1B:74:35:3D:75:03:38:43:1B:4E:18:6F:99"
       ]
     }
   }

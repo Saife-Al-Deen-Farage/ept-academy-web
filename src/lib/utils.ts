@@ -65,7 +65,7 @@ export function fromDateTimeLocal(value: string): string | null {
 export function safeUrl(url: string | null | undefined): string | null {
   if (!url) return null
   const trimmed = url.trim()
-  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return trimmed
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//') && !trimmed.startsWith('/\\')) return trimmed
   try {
     const parsed = new URL(trimmed)
     if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return parsed.toString()
@@ -76,13 +76,16 @@ export function safeUrl(url: string | null | undefined): string | null {
 }
 
 export function isInternalUrl(url: string): boolean {
-  return url.startsWith('/') && !url.startsWith('//')
+  return url.startsWith('/') && !url.startsWith('//') && !url.startsWith('/\\')
 }
 
 /** Build a wa.me link from a phone number in any format. */
 export function whatsappLink(phone: string, text?: string): string | null {
-  const digits = phone.replace(/\D/g, '')
+  let digits = phone.replace(/\D/g, '')
   if (!digits) return null
+  if (digits.startsWith('00')) {
+    digits = digits.slice(2)
+  }
   const normalized = digits.startsWith('0') ? `20${digits.slice(1)}` : digits
   const query = text ? `?text=${encodeURIComponent(text)}` : ''
   return `https://wa.me/${normalized}${query}`

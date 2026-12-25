@@ -17,8 +17,9 @@ import { Button, ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
 import { useProducts } from '@/features/products/useProducts'
+import { useSiteSettings } from '@/features/settings/useSettings'
 import { supabase } from '@/lib/supabase'
-import { formatEgp } from '@/lib/utils'
+import { formatEgp, whatsappLink } from '@/lib/utils'
 
 const BENEFITS = [
   {
@@ -147,6 +148,7 @@ const PLANS = [
 
 export function KidsCodingLandingPage() {
   const { data: products = [] } = useProducts(false)
+  const { data: site } = useSiteSettings()
   const kidsProduct = products.find((p) => p.title_ar.includes('دبلومة البرمجة') || p.title_ar.includes('للأطفال'))
   const buyHref = kidsProduct ? `/products?buy=${kidsProduct.id}` : '/products'
 
@@ -156,35 +158,54 @@ export function KidsCodingLandingPage() {
   const [hasDevice, setHasDevice] = useState<'نعم متاح' | 'لا غير متاح'>('نعم متاح')
   const [selectedPlan, setSelectedPlan] = useState(PLANS[1].title)
   const [submitted, setSubmitted] = useState(false)
+  const [waFallbackUrl, setWaFallbackUrl] = useState('')
+  const [leadErr, setLeadErr] = useState('')
   const [savingLead, setSavingLead] = useState(false)
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    const cleanName = parentName.trim()
+    const cleanPhone = phone.trim()
+    const phoneDigits = cleanPhone.replace(/\D/g, '')
+    if (cleanName.length < 2) {
+      setLeadErr('يرجى كتابة اسم ولي الأمر بشكل صحيح.')
+      return
+    }
+    if (phoneDigits.length < 8) {
+      setLeadErr('يرجى كتابة رقم هاتف / واتساب صحيح (8 أرقام على الأقل).')
+      return
+    }
+    setLeadErr('')
     setSavingLead(true)
     try {
-      await supabase.from('leads').insert({
+      const { error } = await supabase.from('leads').insert({
         source: 'kids-coding',
-        parent_name: parentName.trim(),
-        phone: phone.trim(),
+        parent_name: cleanName,
+        phone: cleanPhone,
         child_age: Number(childAge) || null,
         has_device: hasDevice === 'نعم متاح',
         selected_plan: selectedPlan,
       })
+      if (error) {
+        setLeadErr('تعذر تسجيل بياناتك في الموقع: ' + error.message)
+      }
     } catch {
-      // Non-blocking: still open WhatsApp so parent isn't stuck
+      setLeadErr('تعذر الاتصال بالسيرفر، يمكنك الإرسال عبر واتساب بالأسفل.')
     } finally {
       setSavingLead(false)
     }
     const text = [
       'مرحباً أكاديمية EPT، أرغب في حجز خطة تعليم البرمجة والتكنولوجيا للأطفال:',
-      `• اسم ولي الأمر: ${parentName.trim()}`,
-      `• رقم التليفون: ${phone.trim()}`,
+      `• اسم ولي الأمر: ${cleanName}`,
+      `• رقم التليفون: ${cleanPhone}`,
       `• عمر الطفل: ${childAge.trim()} سنة`,
-      `• هل متاح جهاز (كمبيوتر/لاب توب/تابلت): ${hasDevice}`,
+      `• هل متاح جهاز (كمبيوتر/لاب توب): ${hasDevice}`,
       `• الباقة المختارة: ${selectedPlan}`,
     ].join('\n')
+    const waUrl = whatsappLink(site?.whatsapp_support || '01003164911', text) || `https://wa.me/201003164911?text=${encodeURIComponent(text)}`
+    setWaFallbackUrl(waUrl)
     setSubmitted(true)
-    window.open(`https://wa.me/201003164911?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer')
+    window.open(waUrl, '_blank', 'noopener,noreferrer')
   }
 
   return (
@@ -273,7 +294,7 @@ export function KidsCodingLandingPage() {
             <p className="text-xs text-navy-800">الساعة الثانية كاملة لتنفيذ الأكواد والمشاريع بيد الطالب.</p>
           </div>
         </div>
-        <div className="sm:col-span-3 rounded-xl border border-navy-900/15 bg-white/75 px-3.5 py-2.5 text-xs font-bold text-navy-950">
+        <div className="sm:col-span-3 rounded-xl border border-gold-400/40 bg-gold-50 px-3.5 py-2.5 text-xs font-bold text-navy-950">
           المتطلبات (Requirements): لا يشترط أي خبرة برمجية سابقة (No prior coding experience required) — يتطلب فقط جهاز كمبيوتر أو لاب توب للتطبيق العملي (PC / Laptop required، وفي نظام التيم يكفي جهاز واحد لصديقين).
         </div>
       </Card>
@@ -409,7 +430,9 @@ export function KidsCodingLandingPage() {
         </div>
 
         <div className="grid gap-5 md:grid-cols-2">
-          {PLANS.map((plan) => (
+          {PLANS.map((plan, idx) => {
+            const planHref = kidsProduct ? `/products?buy=${kidsProduct.id}&tier=${idx}` : '/products'
+            return (
             <Card
               key={plan.id}
               className={`flex flex-col justify-between gap-5 ${
@@ -441,7 +464,7 @@ export function KidsCodingLandingPage() {
               </div>
 
               <div className="space-y-2 pt-2">
-                <ButtonLink to={buyHref} variant={plan.featured ? 'gold' : 'primary'} className="w-full">
+                <ButtonLink to={planHref} variant={plan.featured ? 'gold' : 'primary'} className="w-full">
                   اشترك وادفع أونلاين الآن
                 </ButtonLink>
                 <a
@@ -453,7 +476,8 @@ export function KidsCodingLandingPage() {
                 </a>
               </div>
             </Card>
-          ))}
+          )
+          })}
         </div>
       </section>
 
@@ -462,7 +486,7 @@ export function KidsCodingLandingPage() {
         <div className="text-center space-y-1">
           <h2 className="text-xl font-extrabold text-navy-950">ابدأ خطة تعليم البرمجة والتكنولوجيا لطفلك</h2>
           <p className="text-xs text-navy-600">
-            املأ البيانات وسيتم التواصل معك فوراً لتحديد أنسب مسار وموعد للمحاضرتين الأسبوعيتين
+            املأ البيانات وسيتم التواصل معك فوراً لتحديد أنسب مسار وموعد لـ 4 محاضرات في الشهر
           </p>
         </div>
 
@@ -471,6 +495,7 @@ export function KidsCodingLandingPage() {
             <Input
               label="اسم ولي الأمر *"
               required
+              minLength={2}
               placeholder="مثال: أ. أحمد محمد"
               value={parentName}
               onChange={(e) => setParentName(e.target.value)}
@@ -478,6 +503,7 @@ export function KidsCodingLandingPage() {
             <Input
               label="رقم التليفون / واتساب *"
               type="tel"
+              minLength={8}
               required
               dir="ltr"
               placeholder="01000000000"
@@ -512,7 +538,7 @@ export function KidsCodingLandingPage() {
           </div>
 
           <div className="space-y-2">
-            <p className="text-xs font-semibold text-navy-700">هل متاح كمبيوتر أو لاب توب أو تابلت؟ *</p>
+            <p className="text-xs font-semibold text-navy-700">هل متاح جهاز كمبيوتر أو لاب توب؟ *</p>
             <div className="grid grid-cols-2 gap-3">
               {(['نعم متاح', 'لا غير متاح'] as const).map((opt) => (
                 <button
@@ -531,9 +557,24 @@ export function KidsCodingLandingPage() {
             </div>
           </div>
 
+          {leadErr && (
+            <div className="rounded-xl bg-rose-50 p-3 text-xs font-semibold text-rose-700">{leadErr}</div>
+          )}
+
           {submitted && (
-            <div className="rounded-xl bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">
-              تم تجهيز بيانات الحجز وفتح واتساب الأكاديمية. يمكنك أيضاً إتمام الدفع مباشرة من صفحة المنتجات الرقمية.
+            <div className="space-y-2 rounded-xl bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">
+              <p>تم تسجيل طلبك بنجاح! يمكنك أيضاً إتمام الدفع مباشرة من صفحة المنتجات الرقمية.</p>
+              {waFallbackUrl && (
+                <a
+                  href={waFallbackUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 font-bold text-white hover:bg-emerald-500"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  فتح محادثة واتساب الآن
+                </a>
+              )}
             </div>
           )}
 

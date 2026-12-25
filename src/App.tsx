@@ -2,6 +2,7 @@ import { lazy, Suspense, type ReactNode } from 'react'
 import { MotionConfig } from 'framer-motion'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from '@/components/Layout'
+import { hasSectionAccess, type PermissionSection } from '@/features/auth/permissions'
 import { useAuth } from '@/features/auth/useAuth'
 import { CoursesPage } from '@/pages/CoursesPage'
 import { HomePage } from '@/pages/HomePage'
@@ -41,12 +42,25 @@ const AdminSchedulePage = lazy(() => import('@/pages/AdminSchedulePage').then((m
 const AdminSettingsPage = lazy(() => import('@/pages/AdminSettingsPage').then((m) => ({ default: m.AdminSettingsPage })))
 const AdminInboxPage = lazy(() => import('@/pages/AdminInboxPage').then((m) => ({ default: m.AdminInboxPage })))
 
-function RequireAuth({ children, roles }: { children: ReactNode; roles?: UserRole[] }) {
+function RequireAuth({
+  children,
+  roles,
+  section,
+}: {
+  children: ReactNode
+  roles?: UserRole[]
+  section?: PermissionSection
+}) {
   const { user, profile, isLoading } = useAuth()
 
   if (isLoading) return <p className="text-sm text-navy-500">جاري التحقق من الجلسة...</p>
   if (!user) return <Navigate to="/signin" replace />
-  if (roles && (!profile || !roles.includes(profile.role))) return <Navigate to="/" replace />
+  if (roles) {
+    if (!profile) return <Navigate to="/" replace />
+    const roleAllowed = roles.includes(profile.role)
+    const permAllowed = section ? hasSectionAccess(profile, section) : false
+    if (!roleAllowed && !permAllowed) return <Navigate to="/" replace />
+  }
   return <>{children}</>
 }
 
@@ -85,15 +99,15 @@ export function App() {
               <Route path="/admin/enrollments" element={<RequireAuth roles={['admin']}><AdminEnrollmentsPage /></RequireAuth>} />
               <Route path="/admin/payments" element={<RequireAuth roles={['admin']}><AdminPaymentsPage /></RequireAuth>} />
               <Route path="/admin/scholarship" element={<RequireAuth roles={['admin']}><AdminScholarshipPage /></RequireAuth>} />
-              <Route path="/admin/products" element={<RequireAuth roles={['admin']}><AdminProductsPage /></RequireAuth>} />
+              <Route path="/admin/products" element={<RequireAuth roles={['admin']} section="products"><AdminProductsPage /></RequireAuth>} />
               <Route path="/admin/content" element={<RequireAuth roles={['admin']}><AdminContentPage /></RequireAuth>} />
-              <Route path="/admin/promo" element={<RequireAuth roles={['admin', 'instructor']}><AdminPromoAndNoticesPage /></RequireAuth>} />
-              <Route path="/admin/community" element={<RequireAuth roles={['admin']}><AdminCommunityPage /></RequireAuth>} />
-              <Route path="/admin/exams" element={<RequireAuth roles={['admin', 'instructor']}><AdminExamsCertsPage /></RequireAuth>} />
-              <Route path="/admin/schedule" element={<RequireAuth roles={['admin']}><AdminSchedulePage /></RequireAuth>} />
+              <Route path="/admin/promo" element={<RequireAuth roles={['admin', 'instructor']} section="notices"><AdminPromoAndNoticesPage /></RequireAuth>} />
+              <Route path="/admin/community" element={<RequireAuth roles={['admin']} section="rooms"><AdminCommunityPage /></RequireAuth>} />
+              <Route path="/admin/exams" element={<RequireAuth roles={['admin', 'instructor']} section="exams"><AdminExamsCertsPage /></RequireAuth>} />
+              <Route path="/admin/schedule" element={<RequireAuth roles={['admin']} section="schedule"><AdminSchedulePage /></RequireAuth>} />
               <Route path="/admin/settings" element={<RequireAuth roles={['admin']}><AdminSettingsPage /></RequireAuth>} />
-              <Route path="/admin/inbox" element={<RequireAuth roles={['admin']}><AdminInboxPage /></RequireAuth>} />
-              <Route path="/admin/courses" element={<RequireAuth roles={['admin', 'instructor']}><AdminCoursesPage /></RequireAuth>} />
+              <Route path="/admin/inbox" element={<RequireAuth roles={['admin']} section="inbox"><AdminInboxPage /></RequireAuth>} />
+              <Route path="/admin/courses" element={<RequireAuth roles={['admin', 'instructor']} section="courses"><AdminCoursesPage /></RequireAuth>} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>

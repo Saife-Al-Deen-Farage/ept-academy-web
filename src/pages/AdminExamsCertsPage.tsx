@@ -358,12 +358,17 @@ export function AdminExamsCertsPage() {
     const seen = new Set<string>(questions.map((q) => q.question_ar.trim().toLowerCase()))
 
     try {
+      const { data: sessionData } = await supabase.auth.getSession()
+      const accessToken = sessionData?.session?.access_token ?? ''
       while (collected.length < targetTotal && !aiCancelRef.current) {
         const remaining = targetTotal - collected.length
         const askCount = Math.min(batchSize, remaining)
         const resp = await fetch('/api/generate-questions', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          },
           body: JSON.stringify({
             topic,
             keywords: aiKeywords.trim(),
@@ -1938,6 +1943,7 @@ export function AdminExamsCertsPage() {
                 cert_code: 'EPT-2026-PREVIEW',
                 student_id: 'preview',
                 exam_id: null,
+                room_id: null,
                 title_ar: 'شهادة إتمام دبلومة البرمجة والذكاء الاصطناعي',
                 holder_name: 'اسم الطالب المعتمد',
                 provider_name: 'أكاديمية EPT',

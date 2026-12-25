@@ -208,22 +208,55 @@ export function AdminCommunityPage() {
                         />
                       </>
                     )}
-                    {r.price_status !== 'approved' && (
+                    {r.price_status !== 'approved' ? (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="gold"
+                          onClick={() =>
+                            decideRoom.mutate({
+                              id: r.id,
+                              status: 'approved',
+                              approvedPrice: r.is_paid ? Number(priceMap[r.id] ?? r.requested_price_egp) || 0 : 0,
+                              academyFeePercent: r.is_paid ? Number(feeMap[r.id] ?? 20) || 0 : 0,
+                            })
+                          }
+                        >
+                          اعتماد وفتح
+                        </Button>
+                        {r.price_status !== 'rejected' && (
+                          <Button
+                            size="sm"
+                            variant="danger"
+                            onClick={() =>
+                              decideRoom.mutate({
+                                id: r.id,
+                                status: 'rejected',
+                                approvedPrice: 0,
+                                academyFeePercent: 0,
+                              })
+                            }
+                          >
+                            رفض
+                          </Button>
+                        )}
+                      </>
+                    ) : r.is_paid ? (
                       <Button
                         size="sm"
-                        variant="gold"
+                        variant="outline"
                         onClick={() =>
                           decideRoom.mutate({
                             id: r.id,
                             status: 'approved',
-                            approvedPrice: r.is_paid ? Number(priceMap[r.id] ?? r.requested_price_egp) || 0 : 0,
-                            academyFeePercent: r.is_paid ? Number(feeMap[r.id] ?? 20) || 0 : 0,
+                            approvedPrice: Number(priceMap[r.id] ?? r.approved_price_egp ?? r.requested_price_egp) || 0,
+                            academyFeePercent: Number(feeMap[r.id] ?? r.academy_fee_percent ?? 20) || 0,
                           })
                         }
                       >
-                        اعتماد وفتح
+                        تحديث السعر والنسبة
                       </Button>
-                    )}
+                    ) : null}
                     <Button
                       size="sm"
                       variant="outline"

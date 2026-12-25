@@ -5,6 +5,7 @@ import type { Course, Payment, PaymentMethod, Profile, ScholarshipEnrollment, Sc
 
 export type PaymentWithDetails = Payment & {
   courses: Pick<Course, 'id' | 'title_ar' | 'price_egp'> | null
+  certificates?: { id: string; title_ar: string } | null
   scholarship_enrollments:
     | (Pick<ScholarshipEnrollment, 'id' | 'installments_count' | 'total_price_egp'> & {
         scholarship_programs: Pick<ScholarshipProgram, 'id' | 'title_ar'> | null
@@ -14,10 +15,13 @@ export type PaymentWithDetails = Payment & {
 }
 
 const paymentSelect =
-  '*, courses(id, title_ar, price_egp), scholarship_enrollments(id, installments_count, total_price_egp, scholarship_programs(id, title_ar))'
+  '*, courses(id, title_ar, price_egp), certificates(id, title_ar), scholarship_enrollments(id, installments_count, total_price_egp, scholarship_programs(id, title_ar))'
 
 /** Human readable title of what a payment is for. */
 export function paymentItemTitle(payment: PaymentWithDetails): string {
+  if (payment.purpose === 'certificate') {
+    return payment.certificates?.title_ar ? `رسوم شهادة: ${payment.certificates.title_ar}` : 'رسوم شهادة معتمدة'
+  }
   if (payment.purpose === 'scholarship') {
     const title = payment.scholarship_enrollments?.scholarship_programs?.title_ar ?? 'المنحة الشاملة'
     return payment.installment_number ? `${title} — قسط ${payment.installment_number}` : title
@@ -59,9 +63,10 @@ export function useMyPayments(studentId: string | undefined) {
   })
 }
 
-export function usePendingPayments() {
+export function usePendingPayments(enabled = true) {
   return useQuery({
     queryKey: ['payments', 'pending'],
+    enabled,
     queryFn: async (): Promise<PaymentWithDetails[]> => {
       const { data, error } = await supabase
         .from('payments')
@@ -150,7 +155,7 @@ export function useDecidePayment() {
       if (error) throw error
 
       if (data?.certificate_id) {
-        await supabase
+        const { error: certErr } = await supabase
           .from('certificates')
           .update(
             params.status === 'approved'
@@ -158,6 +163,7 @@ export function useDecidePayment() {
               : { status: 'pending_fee' },
           )
           .eq('id', data.certificate_id)
+        if (certErr) throw certErr
       }
     },
     onSuccess: () => {

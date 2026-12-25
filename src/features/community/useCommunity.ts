@@ -413,7 +413,7 @@ export function useRoomTicketsAdmin(enabled: boolean) {
     queryFn: async (): Promise<RoomTicketAdminRow[]> => {
       const { data, error } = await supabase
         .from('room_tickets')
-        .select('*, profiles(full_name, phone), live_rooms(title_ar, instructor_id, academy_fee_percent)')
+        .select('*, profiles!room_tickets_student_id_fkey(full_name, phone), live_rooms(title_ar, instructor_id, academy_fee_percent)')
         .order('created_at', { ascending: false })
       if (error) throw error
       return (data ?? []) as unknown as RoomTicketAdminRow[]
@@ -501,6 +501,7 @@ export function useRequestRoomCertificate() {
       const { error } = await supabase.from('certificates').insert({
         student_id: params.studentId,
         exam_id: null,
+        room_id: params.room.id,
         title_ar: titleAr,
         holder_name: params.holderName.trim(),
         provider_name: 'أكاديمية EPT',
@@ -510,8 +511,8 @@ export function useRequestRoomCertificate() {
         issued_at: autoIssue ? new Date().toISOString() : null,
         rights_text: rightsText,
         template_id: (tmpl?.id as string) ?? null,
-        template_bg_color: (tmpl?.bg_color as string) ?? null,
-        template_accent_color: (tmpl?.accent_color as string) ?? null,
+        template_bg_color: (tmpl?.bg_color as string) || '#0B2C71',
+        template_accent_color: (tmpl?.accent_color as string) || '#F6BC33',
         template_snapshot: tmpl ? (tmpl as never) : null,
       })
       if (error) throw error

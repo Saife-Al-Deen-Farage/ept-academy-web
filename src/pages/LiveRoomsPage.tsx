@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Award, CreditCard, Download, Lock, Send, Video } from 'lucide-react'
 import { Pill, StatusBadge } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
@@ -20,10 +20,10 @@ import {
   useUpdateLiveRoom,
 } from '@/features/community/useCommunity'
 import { useBankSettings } from '@/features/settings/useSettings'
-import { downloadCsv } from '@/lib/csv'
+import { downloadExcel } from '@/lib/csv'
 import { paymentMethodLabels } from '@/lib/labels'
 import { publicMediaUrl } from '@/lib/storage'
-import { extractInstaPayUrl, formatDateTimeAr, formatEgp, fromDateTimeLocal, safeUrl } from '@/lib/utils'
+import { extractInstaPayUrl, formatDateTimeAr, formatEgp, fromDateTimeLocal, getErrorMessage, safeUrl } from '@/lib/utils'
 import type { LiveRoom, PaymentMethod } from '@/types/db'
 
 export function LiveRoomsPage() {
@@ -53,6 +53,14 @@ export function LiveRoomsPage() {
   const [attendeePhone, setAttendeePhone] = useState(profile?.phone ?? '')
   const [joined, setJoined] = useState(false)
   const [chatText, setChatText] = useState('')
+  const [roomErr, setRoomErr] = useState('')
+
+  useEffect(() => {
+    if (profile) {
+      setAttendeeName((v) => v || profile.full_name || '')
+      setAttendeePhone((v) => v || profile.phone || '')
+    }
+  }, [profile])
 
   // Create room (instructor / admin)
   const [titleAr, setTitleAr] = useState('')
@@ -68,54 +76,70 @@ export function LiveRoomsPage() {
   async function handleCreateRoom(e: FormEvent) {
     e.preventDefault()
     if (!user) return
-    await createRoom.mutateAsync({
-      instructorId: user.id,
-      departmentId: null,
-      titleAr,
-      descriptionAr: descAr,
-      meetingUrl,
-      scheduledAt: fromDateTimeLocal(scheduledAt),
-      isPaid,
-      requestedPriceEgp: Number(requestedPrice) || 0,
-      hasCertificate,
-      certificateFeeEgp: Number(certFee) || 0,
-      coverFile,
-      isAdmin,
-    })
-    setTitleAr('')
-    setDescAr('')
-    setMeetingUrl('')
-    setScheduledAt('')
-    setHasCertificate(false)
-    setCertFee('0')
-    setCoverFile(null)
+    setRoomErr('')
+    try {
+      await createRoom.mutateAsync({
+        instructorId: user.id,
+        departmentId: null,
+        titleAr,
+        descriptionAr: descAr,
+        meetingUrl,
+        scheduledAt: fromDateTimeLocal(scheduledAt),
+        isPaid,
+        requestedPriceEgp: Number(requestedPrice) || 0,
+        hasCertificate,
+        certificateFeeEgp: Number(certFee) || 0,
+        coverFile,
+        isAdmin,
+      })
+      setTitleAr('')
+      setDescAr('')
+      setMeetingUrl('')
+      setScheduledAt('')
+      setHasCertificate(false)
+      setCertFee('0')
+      setCoverFile(null)
+    } catch (err) {
+      setRoomErr(getErrorMessage(err, 'تعذر إنشاء الغرفة'))
+    }
   }
 
   async function handleJoin(e: FormEvent) {
     e.preventDefault()
-    if (!selectedRoom) return
-    await joinRoom.mutateAsync({
-      roomId: selectedRoom.id,
-      studentId: user?.id ?? null,
-      name: attendeeName || profile?.full_name || 'طالب',
-      phone: attendeePhone || profile?.phone || '000',
-    })
-    setJoined(true)
+    if (!selectedRoom || !user) return
+    setRoomErr('')
+    try {
+      await joinRoom.mutateAsync({
+        roomId: selectedRoom.id,
+        studentId: user.id,
+        name: attendeeName || profile?.full_name || 'طالب',
+        phone: attendeePhone || profile?.phone || '000',
+      })
+      setJoined(true)
+    } catch (err) {
+      setRoomErr(getErrorMessage(err, 'تعذر تسجيل الحضور في الغرفة'))
+    }
   }
 
   async function handleSendMsg(e: FormEvent) {
     e.preventDefault()
     if (!selectedRoom || !user || !chatText.trim()) return
-    await sendMessage.mutateAsync({ roomId: selectedRoom.id, senderId: user.id, body: chatText })
-    setChatText('')
+    setRoomErr('')
+    try {
+      await sendMessage.mutateAsync({ roomId: selectedRoom.id, senderId: user.id, body: chatText })
+      setChatText('')
+    } catch (err) {
+      setRoomErr(getErrorMessage(err, 'تعذر إرسال الرسالة'))
+    }
   }
 
   function exportAttendanceExcel() {
     if (!selectedRoom) return
-    downloadCsv(
+    downloadExcel(
       `attendance-${selectedRoom.title_ar}`,
       ['الاسم', 'رقم الهاتف', 'وقت الحضور'],
-      attendance.map((a) => [a.attendee_name, a.attendee_phone, formatDateTimeAr(a.attended_at)])
+      attendance.map((a) => [a.attendee_name, a.attendee_phone, formatDateTimeAr(a.attended_at)]),
+      'سجل حضور الغرفة'
     )
   }
 
@@ -134,18 +158,23 @@ export function LiveRoomsPage() {
   async function handleBuyRoomTicket(e: FormEvent) {
     e.preventDefault()
     if (!selectedRoom || !user || !payFile) return
+    setRoomErr('')
     const price = Number(selectedRoom.approved_price_egp || selectedRoom.requested_price_egp || 0)
-    await submitTicket.mutateAsync({
-      roomId: selectedRoom.id,
-      studentId: user.id,
-      amountEgp: price,
-      method: payMethod,
-      senderNumber: paySender,
-      receiptFile: payFile,
-    })
-    setPayFile(null)
-    setPaySender('')
-    setPayDone(true)
+    try {
+      await submitTicket.mutateAsync({
+        roomId: selectedRoom.id,
+        studentId: user.id,
+        amountEgp: price,
+        method: payMethod,
+        senderNumber: paySender,
+        receiptFile: payFile,
+      })
+      setPayFile(null)
+      setPaySender('')
+      setPayDone(true)
+    } catch (err) {
+      setRoomErr(getErrorMessage(err, 'تعذر إرسال إيصال التذكرة'))
+    }
   }
 
   return (
@@ -354,15 +383,23 @@ export function LiveRoomsPage() {
               )}
             </div>
           ) : !joined && !canManageSelected ? (
+            !user ? (
+              <div className="space-y-2 rounded-xl bg-navy-50/70 p-4 text-xs text-navy-700">
+                <p className="font-bold text-navy-900">يرجى تسجيل الدخول لتسجيل حضورك ودخول الغرفة وشات البث:</p>
+                <ButtonLink to="/signin" size="sm" variant="gold">تسجيل الدخول</ButtonLink>
+              </div>
+            ) : (
             <form onSubmit={handleJoin} className="grid gap-3 rounded-xl bg-navy-50/70 p-4 sm:grid-cols-3 items-end">
               <Input label="الاسم الكامل" required value={attendeeName} onChange={(e) => setAttendeeName(e.target.value)} />
               <Input label="رقم الهاتف" required value={attendeePhone} onChange={(e) => setAttendeePhone(e.target.value)} dir="ltr" />
               <Button type="submit" variant="primary" loading={joinRoom.isPending}>تسجيل الحضور ودخول الغرفة</Button>
             </form>
+            )
           ) : (
             <div className="space-y-4">
-              {safeUrl(selectedRoom.meeting_url) && (
-                <div className="flex flex-wrap items-center gap-3">
+              {roomErr && <p className="rounded-xl bg-rose-50 p-2.5 text-xs font-bold text-rose-700">{roomErr}</p>}
+              <div className="flex flex-wrap items-center gap-3">
+                {safeUrl(selectedRoom.meeting_url) && (
                   <a
                     href={safeUrl(selectedRoom.meeting_url)!}
                     target="_blank"
@@ -372,41 +409,41 @@ export function LiveRoomsPage() {
                     <Video className="h-4 w-4" />
                     فتح رابط البث المباشر (Meet / Teams)
                   </a>
-                  {selectedRoom.has_certificate && selectedRoom.certificate_approved && user && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="gold"
-                      loading={requestRoomCert.isPending}
-                      onClick={async () => {
-                        setCertMsg('')
-                        try {
-                          await requestRoomCert.mutateAsync({
-                            room: selectedRoom,
-                            studentId: user.id,
-                            holderName: profile?.full_name || user.email || 'طالب',
-                          })
-                          setCertMsg(
-                            selectedRoom.certificate_fee_egp > 0
-                              ? 'تم تسجيل طلب الشهادة! يمكنك سداد رسومها من حسابك (شهاداتي).'
-                              : 'تم إصدار شهادة الحضور المجانية! يمكنك تحميلها الآن من قسم شهاداتي.',
-                          )
-                        } catch (err) {
-                          setCertMsg(err instanceof Error ? err.message : 'تعذر طلب الشهادة')
-                        }
-                      }}
-                    >
-                      <Award className="h-4 w-4" />
-                      طلب شهادة حضور ({selectedRoom.certificate_fee_egp > 0 ? formatEgp(selectedRoom.certificate_fee_egp) : 'مجانية'})
-                    </Button>
-                  )}
-                  {canManageSelected && selectedRoom.has_certificate && !selectedRoom.certificate_approved && (
-                    <span className="rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 border border-amber-200">
-                      شهادة الورشة بانتظار اعتماد وتصميم الإدارة
-                    </span>
-                  )}
-                </div>
-              )}
+                )}
+                {selectedRoom.has_certificate && selectedRoom.certificate_approved && user && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="gold"
+                    loading={requestRoomCert.isPending}
+                    onClick={async () => {
+                      setCertMsg('')
+                      try {
+                        await requestRoomCert.mutateAsync({
+                          room: selectedRoom,
+                          studentId: user.id,
+                          holderName: profile?.full_name || user.email || 'طالب',
+                        })
+                        setCertMsg(
+                          selectedRoom.certificate_fee_egp > 0
+                            ? 'تم تسجيل طلب الشهادة! يمكنك سداد رسومها من حسابك (شهاداتي).'
+                            : 'تم إصدار شهادة الحضور المجانية! يمكنك تحميلها الآن من قسم شهاداتي.',
+                        )
+                      } catch (err) {
+                        setCertMsg(err instanceof Error ? err.message : 'تعذر طلب الشهادة')
+                      }
+                    }}
+                  >
+                    <Award className="h-4 w-4" />
+                    طلب شهادة حضور ({selectedRoom.certificate_fee_egp > 0 ? formatEgp(selectedRoom.certificate_fee_egp) : 'مجانية'})
+                  </Button>
+                )}
+                {canManageSelected && selectedRoom.has_certificate && !selectedRoom.certificate_approved && (
+                  <span className="rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 border border-amber-200">
+                    شهادة الورشة بانتظار اعتماد وتصميم الإدارة
+                  </span>
+                )}
+              </div>
               {certMsg && <p className="rounded-xl bg-emerald-50 p-2.5 text-xs font-bold text-emerald-800">{certMsg}</p>}
 
               <div className="space-y-2 rounded-xl border border-navy-100 bg-navy-50/30 p-4">
@@ -492,7 +529,17 @@ export function LiveRoomsPage() {
                     <h3 className="text-base font-bold text-navy-950">{room.title_ar}</h3>
                     {room.description_ar && <p className="text-xs text-navy-600">{room.description_ar}</p>}
                   </div>
-                  <Button size="sm" variant="primary" onClick={() => { setSelectedRoom(room); setJoined(false) }}>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => {
+                      setSelectedRoom(room)
+                      setJoined(false)
+                      setPayDone(false)
+                      setCertMsg('')
+                      setRoomErr('')
+                    }}
+                  >
                     دخول الغرفة
                   </Button>
                 </Card>

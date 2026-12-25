@@ -49,9 +49,11 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   error?: string
 }
 
-function normalizeDigitsOnly(raw: string): string {
+function normalizeDigitsOnly(raw: string, allowPlus = false): string {
   const converted = raw.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
-  return converted.replace(/\D/g, '')
+  if (!allowPlus) return converted.replace(/\D/g, '')
+  const trimmed = converted.replace(/[^\d+]/g, '')
+  return (trimmed.startsWith('+') ? '+' : '') + trimmed.replace(/\+/g, '')
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
@@ -60,6 +62,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     const inputId = id ?? autoId
     const isDigitOnlyField =
       props.type === 'tel' || props.inputMode === 'numeric' || props.inputMode === 'tel'
+    const allowPlus = Boolean(props.pattern?.includes('+'))
     const isNumberField = props.type === 'number'
 
     return (
@@ -76,7 +79,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
               e.preventDefault()
             }
             if (isDigitOnlyField && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-              if (!/[0-9٠-٩]/.test(e.key)) {
+              const allowed = allowPlus ? /[0-9٠-٩+]/ : /[0-9٠-٩]/
+              if (!allowed.test(e.key)) {
                 e.preventDefault()
               }
             }
@@ -84,7 +88,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           }}
           onChange={(e) => {
             if (isDigitOnlyField) {
-              e.target.value = normalizeDigitsOnly(e.target.value)
+              e.target.value = normalizeDigitsOnly(e.target.value, allowPlus)
             }
             onChange?.(e)
           }}

@@ -24,9 +24,10 @@ export function useMyEnrollments(studentId: string | undefined) {
   })
 }
 
-export function usePendingEnrollments() {
+export function usePendingEnrollments(enabled = true) {
   return useQuery({
     queryKey: ['enrollments', 'pending'],
+    enabled,
     queryFn: async (): Promise<EnrollmentWithDetails[]> => {
       const { data, error } = await supabase
         .from('enrollments')

@@ -3,6 +3,40 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' })
   }
 
+  // Verify caller is an authenticated admin/instructor/staff user via Supabase JWT
+  const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL
+  const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY
+  const authHeader = req.headers.authorization || req.headers.Authorization || ''
+  const token = typeof authHeader === 'string' && authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : ''
+  if (!token) {
+    return res.status(401).json({ error: 'غير مصرح — يرجى تسجيل الدخول بحساب الإدارة أو المدربين.' })
+  }
+  if (supabaseUrl && supabaseAnonKey) {
+    try {
+      const userResp = await fetch(`${supabaseUrl}/auth/v1/user`, {
+        headers: { Authorization: `Bearer ${token}`, apikey: supabaseAnonKey },
+      })
+      if (!userResp.ok) {
+        return res.status(401).json({ error: 'انتهت جلسة الدخول — يرجى تحديث الصفحة وإعادة المحاولة.' })
+      }
+      const userJson = await userResp.json()
+      const uid = userJson?.id
+      const profResp = await fetch(
+        `${supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(uid)}&select=role,permissions`,
+        { headers: { Authorization: `Bearer ${token}`, apikey: supabaseAnonKey } },
+      )
+      const profRows = profResp.ok ? await profResp.json() : []
+      const prof = Array.isArray(profRows) ? profRows[0] : null
+      const roleOk = prof?.role === 'admin' || prof?.role === 'instructor'
+      const permOk = Boolean(prof?.permissions?.exams?.create || prof?.permissions?.exams?.edit)
+      if (!roleOk && !permOk) {
+        return res.status(403).json({ error: 'هذه الأداة متاحة فقط للإدارة والمدربين.' })
+      }
+    } catch {
+      return res.status(401).json({ error: 'تعذر التحقق من الصلاحيات.' })
+    }
+  }
+
   const apiKey = process.env.GEMINI_API_KEY
   if (!apiKey) {
     return res.status(400).json({

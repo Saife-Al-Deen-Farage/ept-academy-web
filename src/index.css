@@ -46,7 +46,7 @@
       transform: translateX(0);
     }
     to {
-      transform: translateX(50%);
+      transform: translateX(-50%);
     }
   }
 
@@ -315,12 +315,22 @@ html[data-theme="obsidian_gold"] .bg-amber-50\/80 {
 html[data-theme="dark_tech"] .bg-amber-50 .text-navy-900,
 html[data-theme="dark_tech"] .bg-amber-50\/80 .text-navy-900,
 html[data-theme="dark_tech"] .bg-amber-50 .text-amber-900,
+html[data-theme="dark_tech"] .bg-amber-50 .text-amber-950,
 html[data-theme="dark_tech"] .bg-amber-50\/80 .text-amber-900,
 html[data-theme="obsidian_gold"] .bg-amber-50 .text-navy-900,
 html[data-theme="obsidian_gold"] .bg-amber-50\/80 .text-navy-900,
 html[data-theme="obsidian_gold"] .bg-amber-50 .text-amber-900,
+html[data-theme="obsidian_gold"] .bg-amber-50 .text-amber-950,
 html[data-theme="obsidian_gold"] .bg-amber-50\/80 .text-amber-900 {
   color: #fde68a !important;
+}
+html[data-theme="dark_tech"] .from-gold-50,
+html[data-theme="dark_tech"] .from-navy-50,
+html[data-theme="obsidian_gold"] .from-gold-50,
+html[data-theme="obsidian_gold"] .from-navy-50 {
+  --tw-gradient-from: rgba(19, 36, 82, 0.9) !important;
+  --tw-gradient-to: rgba(13, 27, 61, 0.9) !important;
+  --tw-gradient-via: rgba(19, 36, 82, 0.85) !important;
 }
 html[data-theme="dark_tech"] .bg-emerald-50,
 html[data-theme="dark_tech"] .bg-emerald-50\/70,

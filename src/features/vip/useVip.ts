@@ -115,7 +115,7 @@ export function useVipSubsAdmin(enabled: boolean) {
     queryFn: async (): Promise<VipSubAdminRow[]> => {
       const { data, error } = await supabase
         .from('vip_subscriptions')
-        .select('*, profiles(full_name, phone), vip_plans(title_ar, duration_days)')
+        .select('*, profiles!vip_subscriptions_student_id_fkey(full_name, phone), vip_plans(title_ar, duration_days)')
         .order('created_at', { ascending: false })
       if (error) throw error
       return (data ?? []) as unknown as VipSubAdminRow[]

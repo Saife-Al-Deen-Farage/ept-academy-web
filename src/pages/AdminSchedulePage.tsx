@@ -50,6 +50,10 @@ export function AdminSchedulePage() {
     e.preventDefault()
     const targetCourse = courseId || courses[0]?.id
     if (!targetCourse) return
+    if (startTime >= endTime) {
+      setErr('وقت نهاية المحاضرة يجب أن يكون بعد وقت البداية.')
+      return
+    }
     setErr('')
     try {
       const iconPath = iconFile ? await uploadPublicMedia(iconFile, 'schedules') : null

@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Session, User } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
 import { uploadAvatar } from '@/lib/storage'
-import { checkPermission, type PermissionAction, type PermissionSection } from './permissions'
+import { checkPermission, hasAnyPermission, type PermissionAction, type PermissionSection } from './permissions'
 import type { EducationStage, Occupation, Profile } from '@/types/db'
 
 export interface SignUpParams {
@@ -50,10 +50,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [authReady, setAuthReady] = useState(false)
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session)
-      setAuthReady(true)
-    })
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        setSession(data.session)
+        setAuthReady(true)
+      })
+      .catch(() => setAuthReady(true))
 
     const {
       data: { subscription },
@@ -125,17 +128,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           avatarUploaded = false
         }
       }
-      await supabase
+      const { error: profErr } = await supabase
         .from('profiles')
         .update({
           name_confirmed: true,
           ...(avatarPath ? { avatar_path: avatarPath } : {}),
         })
         .eq('id', newUserId)
+      if (!profErr) {
+        await queryClient.invalidateQueries({ queryKey: ['profile', newUserId] })
+      }
     }
 
     return { hasSession, avatarUploaded }
-  }, [])
+  }, [queryClient])
 
   const signOut = useCallback(async () => {
     const { error } = await supabase.auth.signOut()
@@ -156,7 +162,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profile,
       isLoading: !authReady || (Boolean(userId) && profileQuery.isLoading),
       isAdmin: profile?.role === 'admin',
-      isStaff: profile?.role === 'admin' || profile?.role === 'instructor' || Object.keys(profile?.permissions ?? {}).length > 0,
+      isStaff: profile?.role === 'admin' || profile?.role === 'instructor' || hasAnyPermission(profile),
       hasPermission: (section, action) => checkPermission(profile, section, action),
       signIn,
       signInWithOAuth,

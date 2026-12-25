@@ -39,10 +39,16 @@ export function UpperVibeEventPage() {
   const { data: courses = [] } = useCourses(false)
   const [copied, setCopied] = useState(false)
 
-  function handleCopyCode() {
-    navigator.clipboard?.writeText('UPPERVIBE').catch(() => {})
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 2500)
+  async function handleCopyCode() {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText('UPPERVIBE')
+        setCopied(true)
+        window.setTimeout(() => setCopied(false), 2500)
+      }
+    } catch {
+      // ignore clipboard errors
+    }
   }
 
   return (
@@ -136,7 +142,7 @@ export function UpperVibeEventPage() {
             </li>
             <li className="flex items-center gap-1.5">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />
-              هدية اشتراك Canva Pro مجاناً مع أي ورشة
+              هدية اشتراك Canva Pro لمدة سنة مجاناً مع أي ورشة
             </li>
           </ul>
         </Card>
@@ -154,9 +160,10 @@ export function UpperVibeEventPage() {
             const matchedCourse = courses.find((c) =>
               `${c.title_ar} ${c.title_en ?? ''}`.toLowerCase().includes(w.matchKeyword.toLowerCase()),
             )
+            const discountedAmt = matchedCourse ? Math.round(matchedCourse.price_egp * 0.5) : 180
             const targetUrl = matchedCourse
               ? user
-                ? `/student/pay?courseId=${matchedCourse.id}&amount=${matchedCourse.price_egp}`
+                ? `/student/pay?courseId=${matchedCourse.id}&amount=${discountedAmt}&promo=UPPERVIBE`
                 : `/courses/${matchedCourse.id}`
               : '/courses?dept=technology'
 

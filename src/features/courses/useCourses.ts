@@ -101,9 +101,9 @@ export function useCourse(courseId: string | undefined) {
         .from('courses')
         .select('*, departments(id, slug, name_ar, name_en)')
         .eq('id', courseId)
-        .single()
+        .maybeSingle()
       if (error) throw error
-      return data as CourseWithDepartment
+      return data as CourseWithDepartment | null
     },
   })
 }

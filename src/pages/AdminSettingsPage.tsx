@@ -3,7 +3,7 @@ import { Award, BookOpen, Building2, Check, Eye, Landmark, MessageSquare, Palett
 import { StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { CollapsibleSection } from '@/components/ui/CollapsibleSection'
-import { Input, Select } from '@/components/ui/Input'
+import { Checkbox, Input, Select } from '@/components/ui/Input'
 import { Table } from '@/components/ui/Table'
 import { PERMISSION_PRESETS, PERMISSION_SECTIONS, type UserPermissionsMap } from '@/features/auth/permissions'
 import { useAuth } from '@/features/auth/useAuth'
@@ -25,7 +25,7 @@ import {
 } from '@/features/settings/useSettings'
 import { gradeLabel, occupationLabels, roleLabels } from '@/lib/labels'
 import { avatarUrl } from '@/lib/storage'
-import { formatDateTimeAr, formatEgp } from '@/lib/utils'
+import { formatDateTimeAr, formatEgp, whatsappLink } from '@/lib/utils'
 import type { BankTransferSettings, Profile, SiteSettings, SocialLink, UserRole } from '@/types/db'
 
 export function AdminSettingsPage() {
@@ -239,6 +239,21 @@ export function AdminSettingsPage() {
                   onChange={(e) => setSite({ ...site, special_event_url: e.target.value })}
                   placeholder="/courses/98e31344-753e-46bc-a902-b1b31d0aad31"
                   dir="ltr"
+                />
+              </div>
+              <div className="space-y-3 rounded-2xl border border-navy-200 bg-navy-50/50 p-3">
+                <p className="text-xs font-extrabold text-navy-900">فيديو الشرح التلقائي للمنصة (يوتيوب عائم)</p>
+                <Input
+                  label="رابط فيديو اليوتيوب"
+                  value={site.promo_video_url || ''}
+                  onChange={(e) => setSite({ ...site, promo_video_url: e.target.value })}
+                  placeholder="https://youtu.be/z2YpIKxuM5w"
+                  dir="ltr"
+                />
+                <Checkbox
+                  label="تشغيل الفيديو تلقائياً بشكل متكرر للزوار (مع زر إغلاق وصوت)"
+                  checked={site.promo_video_enabled !== false}
+                  onChange={(e) => setSite({ ...site, promo_video_enabled: e.target.checked })}
                 />
               </div>
 
@@ -631,10 +646,10 @@ export function AdminSettingsPage() {
                   {directMsgSent && (
                     <p className="text-xs font-bold text-emerald-700">تم إرسال الرسالة والإشعار بنجاح ✓</p>
                   )}
-                  {selectedUser.phone && (
+                  {selectedUser.phone && whatsappLink(selectedUser.phone) && (
                     <div className="flex flex-wrap items-center gap-2 pt-1">
                       <a
-                        href={`https://wa.me/2${selectedUser.phone.replace(/[^\d]/g, '').replace(/^0?/, '0')}`}
+                        href={whatsappLink(selectedUser.phone)!}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500"

@@ -7,9 +7,19 @@ import { useCertificateByCode } from '@/features/exams/useExams'
 
 export function VerifyCertificatePage() {
   const { code } = useParams<{ code: string }>()
-  const { data: cert, isLoading } = useCertificateByCode(code)
+  const { data: cert, isLoading, isError } = useCertificateByCode(code)
 
   if (isLoading) return <p className="text-sm text-navy-500">جاري التحقق من الشهادة...</p>
+
+  if (isError) {
+    return (
+      <EmptyState
+        title="تعذر الاتصال للتحقق من الشهادة"
+        description="حدث خطأ أثناء جلب بيانات الشهادة، يرجى تحديث الصفحة والمحاولة مرة أخرى."
+        action={<ButtonLink to="/">الذهاب إلى موقع الأكاديمية</ButtonLink>}
+      />
+    )
+  }
 
   if (!cert || cert.status !== 'issued') {
     return (

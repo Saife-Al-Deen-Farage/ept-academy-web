@@ -65,10 +65,10 @@ export function AcademyAssistant() {
   const { data: rooms = [] } = useLiveRooms()
 
   // Admin-only hooks (only active when isAdmin is true)
-  const { data: counts } = useAdminCounts()
-  const { data: pendingPayments = [] } = usePendingPayments()
-  const { data: pendingEnrollments = [] } = usePendingEnrollments()
-  const { data: pendingOrders = [] } = useProductOrdersAdmin('pending')
+  const { data: counts } = useAdminCounts(isAdmin)
+  const { data: pendingPayments = [] } = usePendingPayments(isAdmin)
+  const { data: pendingEnrollments = [] } = usePendingEnrollments(isAdmin)
+  const { data: pendingOrders = [] } = useProductOrdersAdmin('pending', isAdmin)
 
   const decidePayment = useDecidePayment()
   const decideEnrollment = useDecideEnrollment()
@@ -234,32 +234,6 @@ export function AcademyAssistant() {
     const q = raw.trim()
     setMessages((prev) => [...prev, { role: 'user', text: q }])
 
-    if (q.includes('ملخص') || q.includes('إخطار') || q.includes('معلق') || q.includes('دفع')) {
-      refreshAdminData()
-      const lines: string[] = [
-        `• إجمالي الطلاب المسجلين: ${counts?.students ?? 0}`,
-        `• إيصالات دفع معلقة: ${pendingPayments.length}`,
-        `• طلبات دورات معلقة: ${pendingEnrollments.length}`,
-        `• طلبات منتجات معلقة: ${pendingOrders.length}`,
-        `• طلبات منحة معلقة: ${counts?.scholarships ?? 0}`,
-      ]
-      if (pendingPayments.length > 0) {
-        lines.push('\nأبرز من ينتظر تأكيد الدفع:')
-        pendingPayments.slice(0, 4).forEach((p) => {
-          lines.push(`- ${p.profiles?.full_name || 'طالب'}: ${formatEgp(p.amount_egp)} (${paymentItemTitle(p)})`)
-        })
-      }
-      pushReply({
-        role: 'bot',
-        text: lines.join('\n'),
-        links: [
-          { label: 'مراجعة الإيصالات', to: '/admin/payments' },
-          { label: 'طلبات الدورات', to: '/admin/enrollments' },
-        ],
-      })
-      return
-    }
-
     if (q.includes('اعتماد') || q.includes('وافق') || q.includes('قبول')) {
       if (q.includes('طلب') || q.includes('دورة') || q.includes('تسجيل')) {
         const target = pendingEnrollments.find((e) => q.includes(e.profiles?.full_name ?? '___')) ?? pendingEnrollments[0]
@@ -308,6 +282,32 @@ export function AcademyAssistant() {
       return
     }
 
+    if (q.includes('ملخص') || q.includes('إخطار') || q.includes('معلق') || q.includes('دفع')) {
+      refreshAdminData()
+      const lines: string[] = [
+        `• إجمالي الطلاب المسجلين: ${counts?.students ?? 0}`,
+        `• إيصالات دفع معلقة: ${pendingPayments.length}`,
+        `• طلبات دورات معلقة: ${pendingEnrollments.length}`,
+        `• طلبات منتجات معلقة: ${pendingOrders.length}`,
+        `• طلبات منحة معلقة: ${counts?.scholarships ?? 0}`,
+      ]
+      if (pendingPayments.length > 0) {
+        lines.push('\nأبرز من ينتظر تأكيد الدفع:')
+        pendingPayments.slice(0, 4).forEach((p) => {
+          lines.push(`- ${p.profiles?.full_name || 'طالب'}: ${formatEgp(p.amount_egp)} (${paymentItemTitle(p)})`)
+        })
+      }
+      pushReply({
+        role: 'bot',
+        text: lines.join('\n'),
+        links: [
+          { label: 'مراجعة الإيصالات', to: '/admin/payments' },
+          { label: 'طلبات الدورات', to: '/admin/enrollments' },
+        ],
+      })
+      return
+    }
+
     pushReply({
       role: 'bot',
       text: 'أستطيع تذكيرك بالمهام المعلقة ("ملخص المعلق")، أو تجهيز اعتماد دفع/تسجيل/منتج بموافقتك أولاً.',
@@ -331,6 +331,11 @@ export function AcademyAssistant() {
       await pendingAction.run()
       pushReply({ role: 'bot', text: `تم التنفيذ بنجاح: ${pendingAction.summary} ✅` })
       setPendingAction(null)
+    } catch (err) {
+      pushReply({
+        role: 'bot',
+        text: `تعذر تنفيذ الإجراء: ${err instanceof Error ? err.message : 'حدث خطأ غير متوقع'}`,
+      })
     } finally {
       setExecuting(false)
     }

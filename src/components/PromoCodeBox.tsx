@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Tag } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -17,6 +17,12 @@ export function PromoCodeBox({ basePrice, target, applied, onApply }: PromoCodeB
   const [codeInput, setCodeInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (!applied) {
+      setError('')
+    }
+  }, [applied, target])
 
   async function handleCheck() {
     setError('')
@@ -42,6 +48,12 @@ export function PromoCodeBox({ basePrice, target, applied, onApply }: PromoCodeB
             placeholder="مثال: EPT10"
             value={codeInput}
             onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                void handleCheck()
+              }
+            }}
             dir="ltr"
           />
         </div>

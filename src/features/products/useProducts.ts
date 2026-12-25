@@ -125,9 +125,10 @@ export function useSaveProduct() {
   })
 }
 
-export function useProductOrdersAdmin(status: PaymentStatus | 'all') {
+export function useProductOrdersAdmin(status: PaymentStatus | 'all', enabled = true) {
   return useQuery({
     queryKey: ['product-orders', 'admin', status],
+    enabled,
     queryFn: async (): Promise<ProductOrderWithProduct[]> => {
       let query = supabase
         .from('product_orders')

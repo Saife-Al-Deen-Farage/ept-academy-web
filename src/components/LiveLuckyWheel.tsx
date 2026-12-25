@@ -15,9 +15,17 @@ const SLICE_COLORS = [
   '#D97706',
 ]
 
+const DISMISSED_WHEEL_KEY = 'ept_dismissed_wheel_id'
+
 export function LiveLuckyWheel() {
   const [nowTick, setNowTick] = useState(() => Date.now())
-  const [dismissedId, setDismissedId] = useState<string | null>(null)
+  const [dismissedId, setDismissedId] = useState<string | null>(() => {
+    try {
+      return typeof window !== 'undefined' ? localStorage.getItem(DISMISSED_WHEEL_KEY) : null
+    } catch {
+      return null
+    }
+  })
   const [minimized, setMinimized] = useState(false)
 
   const { data: draw = null } = useQuery({
@@ -37,10 +45,10 @@ export function LiveLuckyWheel() {
   })
 
   useEffect(() => {
-    if (!draw) return
+    if (!draw || draw.status === 'finished' || Date.now() >= new Date(draw.ends_at).getTime()) return
     const timer = window.setInterval(() => setNowTick(Date.now()), 250)
     return () => window.clearInterval(timer)
-  }, [draw?.id])
+  }, [draw?.id, draw?.status, draw?.ends_at])
 
   const timing = useMemo(() => {
     if (!draw) return null
@@ -53,6 +61,15 @@ export function LiveLuckyWheel() {
     const isFinished = progress >= 1 || draw.status === 'finished'
     return { progress, remainingSec, isFinished }
   }, [draw, nowTick])
+
+  function dismissWheel(id: string) {
+    setDismissedId(id)
+    try {
+      localStorage.setItem(DISMISSED_WHEEL_KEY, id)
+    } catch {
+      // ignore storage errors
+    }
+  }
 
   if (!draw || !timing || draw.id === dismissedId) return null
 
@@ -91,7 +108,7 @@ export function LiveLuckyWheel() {
       <button
         type="button"
         onClick={() => setMinimized(false)}
-        className="fixed bottom-20 left-4 z-50 flex items-center gap-2 rounded-full border-2 border-gold-400 bg-navy-950 px-4 py-2 text-xs font-extrabold text-gold-300 shadow-2xl animate-bounce print:hidden"
+        className="fixed top-20 left-4 z-40 flex items-center gap-2 rounded-full border-2 border-gold-400 bg-navy-950 px-4 py-2 text-xs font-extrabold text-gold-300 shadow-2xl animate-bounce print:hidden"
       >
         <Sparkles className="h-4 w-4 text-gold-400" />
         {timing.isFinished ? `فائز السحب: ${draw.winner_name}` : `عجلة الحظ تدور الآن (${timing.remainingSec}ث)`}
@@ -117,7 +134,7 @@ export function LiveLuckyWheel() {
           <button
             type="button"
             aria-label="إغلاق"
-            onClick={() => setDismissedId(draw.id)}
+            onClick={() => dismissWheel(draw.id)}
             className="rounded-xl bg-white/10 p-1.5 text-navy-200 hover:bg-white/20"
           >
             <X className="h-4 w-4" />
@@ -133,7 +150,7 @@ export function LiveLuckyWheel() {
         <div className="relative mx-auto flex h-64 w-64 items-center justify-center">
           <div className="absolute -top-3 z-20 h-0 w-0 border-x-[12px] border-t-[20px] border-x-transparent border-t-gold-400 drop-shadow-lg" />
           <div
-            className="relative h-60 w-60 rounded-full border-4 border-gold-400 shadow-[0_0_40px_rgba(212,175,55,0.45)]"
+            className="relative h-60 w-60 rounded-full border-4 border-gold-400 shadow-[0_0_40px_rgba(212,175,55,0.45)] transition-transform duration-200 ease-linear"
             style={{
               background: `conic-gradient(${gradientStops})`,
               transform: `rotate(${currentRotation}deg)`,

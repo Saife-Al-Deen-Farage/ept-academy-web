@@ -24,13 +24,14 @@ import {
 } from '@/features/exams/useExams'
 import { useSiteSettings } from '@/features/settings/useSettings'
 import { publicMediaUrl } from '@/lib/storage'
-import { formatEgp, getErrorMessage, safeUrl } from '@/lib/utils'
+import { supabase } from '@/lib/supabase'
+import { formatEgp, getErrorMessage, isInternalUrl, safeUrl } from '@/lib/utils'
 import type { Exam } from '@/types/db'
 
 export function ExamsAndCertsPage() {
   const { user, profile, isAdmin } = useAuth()
   const { data: site } = useSiteSettings()
-  const { data: courses = [] } = useCourses(false)
+  const { data: courses = [] } = useCourses(true)
   const { data: myPayments = [] } = useMyPayments(user?.id)
   const { data: exams = [], isLoading } = usePublishedExams(true)
   const { data: rawMyCerts = [] } = useMyCertificates(user?.id)
@@ -47,14 +48,16 @@ export function ExamsAndCertsPage() {
   const [activePortal, setActivePortal] = useState<'international' | 'academy' | 'my_certs' | 'special_event' | null>(null)
   const [nowTick, setNowTick] = useState(() => Date.now())
   const [result, setResult] = useState<{ score: number; passed: boolean; correct: number; total: number } | null>(null)
-  const [proofFile, setProofFile] = useState<File | null>(null)
+  const [proofFiles, setProofFiles] = useState<Record<string, File | null>>({})
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null)
+  const deadlineMsRef = useRef<number | null>(null)
   const autoSubmittedRef = useRef(false)
   const [unlockedExamIds, setUnlockedExamIds] = useState<string[]>([])
   const [accessCodeInput, setAccessCodeInput] = useState('')
   const [accessCodeErr, setAccessCodeErr] = useState('')
+  const [checkingCode, setCheckingCode] = useState(false)
   const [intlProviderFilter, setIntlProviderFilter] = useState<'all' | 'microsoft' | 'google' | 'amazon'>('all')
   const [expandedDescIds, setExpandedDescIds] = useState<Record<string, boolean>>({})
 
@@ -63,7 +66,7 @@ export function ExamsAndCertsPage() {
   )
 
   const handleSubmitExam = useCallback(async () => {
-    if (!activeExam) return
+    if (!activeExam || submitAttempt.isPending) return
     setErr('')
     try {
       const res = await submitAttempt.mutateAsync({ examId: activeExam.id, answers })
@@ -91,8 +94,11 @@ export function ExamsAndCertsPage() {
     setAccessCodeInput('')
     setAccessCodeErr('')
     if (activeExam && activeExam.duration_minutes > 0 && !result && isExamUnlocked) {
-      setRemainingSeconds(activeExam.duration_minutes * 60)
+      const totalSecs = activeExam.duration_minutes * 60
+      deadlineMsRef.current = Date.now() + totalSecs * 1000
+      setRemainingSeconds(totalSecs)
     } else {
+      deadlineMsRef.current = null
       setRemainingSeconds(null)
     }
   }, [activeExam?.id, activeExam?.duration_minutes, result, isExamUnlocked])
@@ -100,7 +106,7 @@ export function ExamsAndCertsPage() {
   useEffect(() => {
     if (remainingSeconds === null || result) return
     if (remainingSeconds <= 0) {
-      if (!autoSubmittedRef.current && questions.length > 0) {
+      if (!autoSubmittedRef.current && questions.length > 0 && !submitAttempt.isPending) {
         autoSubmittedRef.current = true
         setMsg('انتهى وقت الامتحان وتم تسليم إجاباتك تلقائياً.')
         void handleSubmitExam()
@@ -108,10 +114,12 @@ export function ExamsAndCertsPage() {
       return
     }
     const timer = window.setInterval(() => {
-      setRemainingSeconds((prev) => (prev !== null && prev > 0 ? prev - 1 : 0))
+      if (!deadlineMsRef.current) return
+      const next = Math.max(0, Math.ceil((deadlineMsRef.current - Date.now()) / 1000))
+      setRemainingSeconds(next)
     }, 1000)
     return () => window.clearInterval(timer)
-  }, [remainingSeconds, result, questions.length, handleSubmitExam])
+  }, [remainingSeconds, result, questions.length, handleSubmitExam, submitAttempt.isPending])
 
   function formatCountdown(secs: number) {
     const m = Math.floor(secs / 60)
@@ -144,11 +152,12 @@ export function ExamsAndCertsPage() {
     const ex = exams.find((e) => e.id === c.exam_id)
     return ex?.exam_kind === 'international_prep' && c.status !== 'rejected'
   })
-  const intlCertsCount = intlCerts.length
-  const paidIntlCount = intlCerts.filter((c) => Number(c.fee_egp) > 0).length
-  const isThirdIntlFree =
-    Boolean(user) && intlCertsCount % 3 === 2 && paidIntlCount >= Math.floor(intlCertsCount / 3) * 2 + 2
-  const remainingForFree = isThirdIntlFree ? 0 : 2 - (intlCertsCount % 3)
+  const paidIntlCount = intlCerts.filter(
+    (c) => Number(c.fee_egp) > 0 && (c.fee_paid === true || c.status === 'issued'),
+  ).length
+  const freeIntlUsed = intlCerts.filter((c) => Number(c.fee_egp) === 0 && c.status === 'issued').length
+  const isThirdIntlFree = Boolean(user) && Math.floor(paidIntlCount / 2) > freeIntlUsed
+  const remainingForFree = isThirdIntlFree ? 0 : Math.max(0, 2 - (paidIntlCount % 2))
 
   async function handleRequestCertificate(exam: Exam, file?: File | null) {
     if (!user) return
@@ -161,11 +170,10 @@ export function ExamsAndCertsPage() {
         holderName: profile?.full_name || user.email || 'طالب بالأكاديمية',
         proofFile: file ?? null,
       })
-      setProofFile(null)
-      const isInstantFree =
-        exam.certificate_fee_egp <= 0 && !exam.external_provider && exam.cert_auto_issue !== false
-      const needsAdminReview =
-        exam.certificate_fee_egp <= 0 && !exam.external_provider && exam.cert_auto_issue === false
+      setProofFiles((prev) => ({ ...prev, [exam.id]: null }))
+      const effFee = getEffectiveCertFee(exam).fee
+      const isInstantFree = effFee <= 0 && !exam.external_provider && exam.cert_auto_issue !== false
+      const needsAdminReview = effFee <= 0 && !exam.external_provider && exam.cert_auto_issue === false
       setMsg(
         isInstantFree
           ? 'تم إصدار شهادتك المجانية فوراً! يمكنك تحميلها PDF أو مشاركتها الآن من قسم شهاداتي أدناه.'
@@ -217,7 +225,17 @@ export function ExamsAndCertsPage() {
                   <span>{formatCountdown(remainingSeconds)}</span>
                 </div>
               )}
-              <Button variant="outline" size="sm" onClick={() => { setActiveExam(null); setResult(null); setAnswers({}) }}>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setActiveExam(null)
+                  setResult(null)
+                  setAnswers({})
+                  setMsg('')
+                  setErr('')
+                }}
+              >
                 إغلاق
               </Button>
             </div>
@@ -300,16 +318,33 @@ export function ExamsAndCertsPage() {
             </div>
           ) : !isExamUnlocked ? (
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault()
-                if (!activeExam) return
-                const entered = accessCodeInput.trim().toLowerCase()
-                const expected = (activeExam.access_code || '').trim().toLowerCase()
-                if (entered && entered === expected) {
-                  setUnlockedExamIds((prev) => [...prev, activeExam.id])
-                  setAccessCodeErr('')
-                } else {
-                  setAccessCodeErr('كود الدخول غير صحيح — تأكد من الكود الذي استلمته من المدرب في نهاية السيشن.')
+                if (!activeExam || checkingCode) return
+                setCheckingCode(true)
+                setAccessCodeErr('')
+                try {
+                  const { data: ok, error: rpcErr } = await supabase.rpc('verify_exam_access_code', {
+                    p_exam_id: activeExam.id,
+                    p_code: accessCodeInput.trim(),
+                  })
+                  if (rpcErr) throw rpcErr
+                  if (ok) {
+                    setUnlockedExamIds((prev) => [...prev, activeExam.id])
+                    setAccessCodeErr('')
+                  } else {
+                    setAccessCodeErr('كود الدخول غير صحيح — تأكد من الكود الذي استلمته من المدرب في نهاية السيشن.')
+                  }
+                } catch {
+                  const entered = accessCodeInput.trim().toLowerCase()
+                  const expected = (activeExam.access_code || '').trim().toLowerCase()
+                  if (entered && entered === expected) {
+                    setUnlockedExamIds((prev) => [...prev, activeExam.id])
+                  } else {
+                    setAccessCodeErr('كود الدخول غير صحيح — تأكد من الكود الذي استلمته من المدرب في نهاية السيشن.')
+                  }
+                } finally {
+                  setCheckingCode(false)
                 }
               }}
               className="space-y-4 rounded-2xl border-2 border-gold-300 bg-gold-50/50 p-5"
@@ -332,7 +367,7 @@ export function ExamsAndCertsPage() {
                     onChange={(e) => setAccessCodeInput(e.target.value)}
                   />
                 </div>
-                <Button type="submit" variant="gold">
+                <Button type="submit" variant="gold" loading={checkingCode}>
                   فتح الامتحان
                 </Button>
               </div>
@@ -509,6 +544,9 @@ export function ExamsAndCertsPage() {
                 </button>
               </div>
 
+              {msg && <p className="rounded-xl bg-emerald-50 p-3 text-xs font-bold text-emerald-800">{msg}</p>}
+              {err && <p className="rounded-xl bg-rose-50 p-3 text-xs font-bold text-rose-700">{err}</p>}
+
               {activePortal === 'special_event' ? (
                 <div className="space-y-4">
                   <div className="rounded-2xl border-2 border-gold-400 bg-gradient-to-l from-navy-950 via-navy-900 to-navy-950 p-5 text-white space-y-3">
@@ -524,13 +562,28 @@ export function ExamsAndCertsPage() {
                         'اشترك في الحدث الخاص فقط لتحصل على اشتراك ChatGPT لمدة شهر + تفعيل Canva Pro على إيميلك + سحب Cloud AI لـ 3 فائزين. (هذه المزايا حصرية للحدث الخاص فقط ولا تشملها أي امتحانات أخرى).'}
                     </p>
                     <div className="flex flex-wrap gap-2.5 pt-1">
-                      <ButtonLink
-                        to={site?.special_event_url || '/courses/98e31344-753e-46bc-a902-b1b31d0aad31'}
-                        variant="gold"
-                        onClick={() => setActivePortal(null)}
-                      >
-                        الانتقال للاشتراك في الحدث الخاص
-                      </ButtonLink>
+                      {(() => {
+                        const fallbackCourse =
+                          courses.find((c) => c.title_ar.includes('الإجازة') || c.discount_label_ar?.includes('4 أيام')) ??
+                          courses[0]
+                        const eventHref =
+                          safeUrl(site?.special_event_url) ||
+                          (fallbackCourse ? `/courses/${fallbackCourse.id}` : '/courses')
+                        return !isInternalUrl(eventHref) ? (
+                          <a
+                            href={eventHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex h-10 items-center justify-center rounded-xl bg-gold-500 px-4 text-sm font-bold text-navy-950 hover:bg-gold-400"
+                          >
+                            الانتقال للاشتراك في الحدث الخاص
+                          </a>
+                        ) : (
+                          <ButtonLink to={eventHref} variant="gold" onClick={() => setActivePortal(null)}>
+                            الانتقال للاشتراك في الحدث الخاص
+                          </ButtonLink>
+                        )
+                      })()}
                       <Button
                         type="button"
                         variant="outline"
@@ -616,7 +669,7 @@ export function ExamsAndCertsPage() {
                               >
                                 {isThirdIntlFree
                                   ? '🎉 شهادتك الدولية القادمة مجانية الآن!'
-                                  : `رصيدك: ${intlCertsCount} • متبقي ${remainingForFree} للمجانية`}
+                                  : `رصيدك المدفوع: ${paidIntlCount} • متبقي ${remainingForFree} للمجانية`}
                               </span>
                             )}
                           </div>
@@ -833,15 +886,15 @@ export function ExamsAndCertsPage() {
                                     <FileInput
                                       label={`ارفع صورة/PDF شهادة ${exam.external_provider || 'الامتحان'} بعد اجتيازها`}
                                       accept="image/*,application/pdf"
-                                      file={proofFile}
-                                      onChange={setProofFile}
+                                      file={proofFiles[exam.id] ?? null}
+                                      onChange={(f) => setProofFiles((prev) => ({ ...prev, [exam.id]: f }))}
                                     />
                                     <Button
                                       size="sm"
                                       variant="gold"
-                                      disabled={!proofFile}
+                                      disabled={!proofFiles[exam.id]}
                                       loading={requestCert.isPending}
-                                      onClick={() => handleRequestCertificate(exam, proofFile)}
+                                      onClick={() => handleRequestCertificate(exam, proofFiles[exam.id] ?? null)}
                                     >
                                       <FileCheck2 className="h-4 w-4" />
                                       إرسال الشهادة للحصول على شهادة الأكاديمية

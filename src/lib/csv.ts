@@ -27,7 +27,9 @@ export function downloadCsv(
 }
 
 function escapeHtml(val: string | number | null | undefined): string {
-  const text = val === null || val === undefined ? '' : String(val)
+  const raw = val === null || val === undefined ? '' : String(val)
+  const isFormula = /^[=@\t\r]/.test(raw) || /^[+-](?![\d\s.]*$)/.test(raw)
+  const text = isFormula ? `'${raw}` : raw
   return text
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')

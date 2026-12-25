@@ -37,7 +37,9 @@ export function CourseDetailPage() {
   if (isLoading) return <p className="text-sm text-navy-500">جاري تحميل بيانات الدورة...</p>
   if (!course) return <EmptyState title="الدورة غير موجودة" />
 
-  const existing = myEnrollments.find((e) => e.course_id === course.id && e.status !== 'cancelled')
+  const existing = myEnrollments.find(
+    (e) => e.course_id === course.id && e.status !== 'cancelled' && e.status !== 'rejected',
+  )
   const isApprovedEnrolled = existing?.status === 'approved'
   const paymentSummary = coursePaymentSummary(myPayments, course.id, course.price_egp)
   const hasRemainingBalance = isApprovedEnrolled && !isAdmin && course.price_egp > 0 && paymentSummary.remaining > 0

@@ -124,9 +124,10 @@ async function countRows(
   return count ?? 0
 }
 
-export function useAdminCounts() {
+export function useAdminCounts(enabled = true) {
   return useQuery({
     queryKey: ['admin-counts'],
+    enabled,
     queryFn: async () => {
       const [enrollments, payments, orders, scholarships, students] = await Promise.all([
         countRows('enrollments', 'pending'),

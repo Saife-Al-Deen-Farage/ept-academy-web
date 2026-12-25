@@ -265,7 +265,7 @@ export function StudentProfilePage() {
             </div>
             <div className="space-y-4">
               {pendingFeeCerts.map((cert) => (
-                <CertificateCard key={cert.id} cert={cert} />
+                <CertificateCard key={cert.id} cert={cert} ignoreDismiss />
               ))}
             </div>
           </div>

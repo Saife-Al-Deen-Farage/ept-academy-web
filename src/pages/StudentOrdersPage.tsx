@@ -37,7 +37,16 @@ export function StudentOrdersPage() {
           data={orders}
           getRowKey={(r) => r.id}
           columns={[
-            { key: 'product', header: 'المنتج', render: (r) => r.products?.title_ar ?? '—' },
+            {
+              key: 'product',
+              header: 'المنتج / الباقة',
+              render: (r) => (
+                <div className="space-y-0.5">
+                  <p className="font-semibold text-navy-950">{r.products?.title_ar ?? '—'}</p>
+                  {r.note && <p className="text-[11px] font-medium text-navy-600">{r.note}</p>}
+                </div>
+              ),
+            },
             { key: 'email', header: 'الإيميل المستلم', render: (r) => <span dir="ltr">{r.buyer_email}</span> },
             { key: 'amount', header: 'المبلغ', render: (r) => formatEgp(r.amount_egp) },
             { key: 'method', header: 'الطريقة', render: (r) => paymentMethodLabels[r.method] },

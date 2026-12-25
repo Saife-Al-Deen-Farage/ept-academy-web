@@ -156,3 +156,24 @@ export function checkPermission(
   const sec = (raw as UserPermissionsMap)[section]
   return Boolean(sec && sec[action])
 }
+
+export function hasAnyPermission(profile: Profile | null | undefined): boolean {
+  if (!profile) return false
+  const raw = profile.permissions
+  if (!raw || typeof raw !== 'object') return false
+  return Object.values(raw as UserPermissionsMap).some(
+    (actions) => actions && Object.values(actions).some(Boolean),
+  )
+}
+
+export function hasSectionAccess(
+  profile: Profile | null | undefined,
+  section: PermissionSection,
+): boolean {
+  if (!profile) return false
+  if (profile.role === 'admin') return true
+  const raw = profile.permissions
+  if (!raw || typeof raw !== 'object') return false
+  const actions = (raw as UserPermissionsMap)[section]
+  return Boolean(actions && Object.values(actions).some(Boolean))
+}

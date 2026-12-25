@@ -92,6 +92,11 @@ export function AdminPaymentsPage() {
                 <div className="text-xs space-y-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <p className="text-sm font-bold text-navy-950">{formatEgp(row.amount_egp)}</p>
+                    {Number(row.discount_egp) > 0 && (
+                      <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                        كود خصم: -{formatEgp(row.discount_egp)}
+                      </span>
+                    )}
                     <StatusBadge status={row.status} label="قيد المراجعة" />
                   </div>
                   <p>{paymentMethodLabels[row.method]}</p>

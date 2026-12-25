@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { PromoCodeBox } from '@/components/PromoCodeBox'
 import { Button } from '@/components/ui/Button'
@@ -7,6 +7,7 @@ import { FileInput, Input, Select, Textarea } from '@/components/ui/Input'
 import { useAuth } from '@/features/auth/useAuth'
 import { useCourses } from '@/features/courses/useCourses'
 import { useSubmitPayment } from '@/features/payments/usePayments'
+import { calculateDiscount, lookupPromoCode } from '@/features/promo/usePromoCodes'
 import { useMyScholarshipEnrollments } from '@/features/scholarship/useScholarship'
 import { useBankSettings } from '@/features/settings/useSettings'
 import { installmentLabel, paymentMethodLabels } from '@/lib/labels'
@@ -24,12 +25,14 @@ export function SubmitPaymentPage() {
 
   const initialScholarshipId = searchParams.get('scholarshipId') ?? ''
   const initialPurpose: PaymentPurpose = initialScholarshipId ? 'scholarship' : 'course'
+  const initialAmountParam = searchParams.get('amount') ?? ''
+  const initialPromoParam = searchParams.get('promo') ?? ''
 
   const [purpose, setPurpose] = useState<PaymentPurpose>(initialPurpose)
   const [courseId, setCourseId] = useState(searchParams.get('courseId') ?? '')
   const [scholarshipId, setScholarshipId] = useState(initialScholarshipId)
   const [installmentNumber, setInstallmentNumber] = useState(searchParams.get('installment') ?? '1')
-  const [amountEgp, setAmountEgp] = useState(searchParams.get('amount') ?? '')
+  const [amountEgp, setAmountEgp] = useState(initialAmountParam)
   const [method, setMethod] = useState<PaymentMethod>('vodafone_cash')
   const [senderNumber, setSenderNumber] = useState('')
   const [transferredAt, setTransferredAt] = useState('')
@@ -37,17 +40,34 @@ export function SubmitPaymentPage() {
   const [receiptFile, setReceiptFile] = useState<File | null>(null)
   const [appliedPromo, setAppliedPromo] = useState<PromoCode | null>(null)
   const [discountEgp, setDiscountEgp] = useState(0)
+  const [depositSelected, setDepositSelected] = useState(Number(initialAmountParam) === 200)
   const [error, setError] = useState('')
 
   const openScholarships = myScholarships.filter((s) => s.status === 'pending' || s.status === 'approved')
   const chosenScholarship = openScholarships.find((s) => s.id === scholarshipId) ?? openScholarships[0]
   const selectedCourse = courses.find((c) => c.id === courseId)
 
+  useEffect(() => {
+    if (!initialPromoParam || appliedPromo || !selectedCourse || selectedCourse.price_egp <= 0) return
+    lookupPromoCode(initialPromoParam, 'course')
+      .then((promo) => {
+        const disc = calculateDiscount(selectedCourse.price_egp, promo)
+        setAppliedPromo(promo)
+        setDiscountEgp(disc)
+        setDepositSelected(false)
+        setAmountEgp(String(Math.max(1, selectedCourse.price_egp - disc)))
+      })
+      .catch(() => {})
+  }, [initialPromoParam, selectedCourse?.id])
+
   function handleCourseChange(nextCourseId: string) {
     setCourseId(nextCourseId)
+    setAppliedPromo(null)
+    setDiscountEgp(0)
+    setDepositSelected(false)
     const found = courses.find((c) => c.id === nextCourseId)
     if (found && found.price_egp > 0) {
-      setAmountEgp(String(Math.max(0, found.price_egp - discountEgp)))
+      setAmountEgp(String(found.price_egp))
     }
   }
 
@@ -201,17 +221,28 @@ export function SubmitPaymentPage() {
             target={purpose === 'scholarship' ? 'scholarship' : 'course'}
             applied={appliedPromo}
             onApply={(promo, disc) => {
+              if (!promo) {
+                setAppliedPromo(null)
+                setDiscountEgp(0)
+                if (!depositSelected && purpose === 'course' && selectedCourse?.price_egp) {
+                  setAmountEgp(String(selectedCourse.price_egp))
+                }
+                return
+              }
               const base =
                 purpose === 'course' && selectedCourse?.price_egp
                   ? selectedCourse.price_egp
                   : Number(amountEgp) + discountEgp || 0
               setAppliedPromo(promo)
               setDiscountEgp(disc)
-              if (base > 0) setAmountEgp(String(Math.max(0, base - disc)))
+              setDepositSelected(false)
+              if (base > 0) setAmountEgp(String(Math.max(1, base - disc)))
             }}
           />
 
-          {appliedPromo?.code?.toUpperCase() === 'UPPERVIBE' && (
+          {appliedPromo?.code?.toUpperCase() === 'UPPERVIBE' &&
+            purpose === 'course' &&
+            Number(selectedCourse?.price_egp) === 360 && (
             <div className="space-y-1.5 rounded-2xl border-2 border-emerald-400 bg-emerald-50/90 p-4 text-xs text-emerald-950 shadow-xs">
               <p className="text-sm font-extrabold text-emerald-900">
                 🎉 تفاصيل باقة كود UPPERVIBE:
@@ -228,14 +259,19 @@ export function SubmitPaymentPage() {
             </div>
           )}
 
-          {purpose === 'course' && selectedCourse && selectedCourse.price_egp > 200 && (
+          {purpose === 'course' && selectedCourse && selectedCourse.price_egp > 200 && !appliedPromo && (
             <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-gold-300 bg-gold-50/70 p-3 text-xs">
               <span className="font-bold text-navy-900">اختر مبلغ الدفع:</span>
               <button
                 type="button"
-                onClick={() => setAmountEgp('200')}
+                onClick={() => {
+                  setDepositSelected(true)
+                  setAppliedPromo(null)
+                  setDiscountEgp(0)
+                  setAmountEgp('200')
+                }}
                 className={`rounded-xl px-3 py-1.5 font-extrabold transition ${
-                  Number(amountEgp) === 200
+                  depositSelected || Number(amountEgp) === 200
                     ? 'bg-gold-500 text-navy-950 shadow-xs'
                     : 'border border-navy-200 bg-white text-navy-800 hover:bg-navy-50'
                 }`}
@@ -244,14 +280,17 @@ export function SubmitPaymentPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setAmountEgp(String(Math.max(0, selectedCourse.price_egp - discountEgp)))}
+                onClick={() => {
+                  setDepositSelected(false)
+                  setAmountEgp(String(selectedCourse.price_egp))
+                }}
                 className={`rounded-xl px-3 py-1.5 font-extrabold transition ${
-                  Number(amountEgp) !== 200
+                  !depositSelected && Number(amountEgp) !== 200
                     ? 'bg-navy-900 text-white shadow-xs'
                     : 'border border-navy-200 bg-white text-navy-800 hover:bg-navy-50'
                 }`}
               >
-                المبلغ الكامل ({Math.max(0, selectedCourse.price_egp - discountEgp)} ج.م)
+                المبلغ الكامل ({selectedCourse.price_egp} ج.م)
               </button>
             </div>
           )}

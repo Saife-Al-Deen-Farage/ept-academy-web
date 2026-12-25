@@ -8,6 +8,7 @@ import { AcademyAssistant } from '@/components/AcademyAssistant'
 import { InstallAppButton } from '@/components/InstallAppButton'
 import { LiveLuckyWheel } from '@/components/LiveLuckyWheel'
 import { MascotBuddy } from '@/components/MascotBuddy'
+import { PromoVideoPlayer } from '@/components/PromoVideoPlayer'
 import { StudentSupportWidget } from '@/components/StudentSupportWidget'
 import { GoldBadge } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
@@ -21,10 +22,11 @@ import { useAdminSupportInbox } from '@/features/support/useSupportMessages'
 import { socialPlatformLabels } from '@/lib/labels'
 import { cn, isInternalUrl, safeUrl, whatsappLink } from '@/lib/utils'
 
-function NavItem({ to, label, onClick }: { to: string; label: string; onClick?: () => void }) {
+function NavItem({ to, label, onClick, end }: { to: string; label: string; onClick?: () => void; end?: boolean }) {
   return (
     <NavLink
       to={to}
+      end={end}
       onClick={onClick}
       className={({ isActive }) =>
         cn(
@@ -39,7 +41,7 @@ function NavItem({ to, label, onClick }: { to: string; label: string; onClick?: 
 }
 
 export function Layout() {
-  const { user, profile, isAdmin, isStaff, signOut, refreshProfile } = useAuth()
+  const { user, profile, isAdmin, isStaff, isLoading, signOut, refreshProfile } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const queryClient = useQueryClient()
@@ -49,6 +51,13 @@ export function Layout() {
   const [confirmSaving, setConfirmSaving] = useState(false)
   const [confirmError, setConfirmError] = useState('')
   const [receiptModal, setReceiptModal] = useState<{ url: string; isPdf: boolean } | null>(null)
+
+  useEffect(() => {
+    if (profile) {
+      setConfirmPhone((prev) => prev || profile.phone || '')
+      setConfirmName((prev) => prev || profile.full_name || '')
+    }
+  }, [profile?.id, profile?.phone, profile?.full_name])
 
   useEffect(() => {
     function onOpenReceipt(e: Event) {
@@ -93,7 +102,7 @@ export function Layout() {
   const { data: site } = useSiteSettings()
   const { data: theme } = useThemeSettings()
   const { data: myScholarships = [] } = useMyScholarshipEnrollments(user?.id)
-  const { data: myNotices = [] } = useMyNotices(Boolean(user && !isAdmin))
+  const { data: myNotices = [] } = useMyNotices(!isLoading && Boolean(user && !isAdmin))
   const [dismissedNoticeIds, setDismissedNoticeIds] = useState<string[]>(() => {
     if (typeof window === 'undefined') return []
     try {
@@ -225,7 +234,13 @@ export function Layout() {
         ]
 
   async function handleSignOut() {
-    await signOut()
+    try {
+      await signOut()
+    } catch {
+      // ignore signOut errors and navigate safely
+    }
+    setConfirmName('')
+    setConfirmPhone('')
     setMenuOpen(false)
     navigate('/')
   }
@@ -259,7 +274,7 @@ export function Layout() {
 
       <header className="sticky top-0 z-30 border-b border-navy-100/90 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
-          <Link to="/" className="flex items-center gap-2.5 shrink-0">
+          <Link to="/" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 shrink-0">
             <img src="/brand/ept-academy-logo.jpg" alt="EPT Academy" className="h-10 w-10 rounded-xl object-cover ring-1 ring-navy-100" />
             <div>
               <p className="text-sm font-bold text-navy-800 sm:text-base">{site?.academy_name || 'أكاديمية EPT'}</p>
@@ -293,7 +308,7 @@ export function Layout() {
                 <NavItem to="/student/profile" label="حسابي" />
               </>
             )}
-            {isAdmin && <NavItem to="/admin" label="الأدمن" />}
+            {isAdmin && <NavItem to="/admin" end label="الأدمن" />}
             {!isAdmin && isStaff && (
               <>
                 <NavItem to="/admin/courses" label="إدارة الدورات" />
@@ -625,6 +640,7 @@ export function Layout() {
       <StudentSupportWidget />
       <AcademyAssistant />
       <MascotBuddy />
+      <PromoVideoPlayer />
       <LiveLuckyWheel />
 
       {receiptModal && (
@@ -681,13 +697,14 @@ export function Layout() {
             onSubmit={async (e: FormEvent) => {
               e.preventDefault()
               const trimmedName = confirmName.trim()
-              const trimmedPhone = (confirmPhone || profile.phone || '').replace(/[^\d+]/g, '').trim()
+              const trimmedPhone = confirmPhone.replace(/[^\d+]/g, '').trim()
+              const phoneDigits = trimmedPhone.replace(/\D/g, '')
               if (trimmedName.length < 4) {
                 setConfirmError('يرجى كتابة اسمك الكامل الحقيقي (الاسم الثنائي أو الثلاثي على الأقل).')
                 return
               }
-              if (trimmedPhone.length < 10) {
-                setConfirmError('يرجى إدخال رقم هاتف صحيح للتواصل.')
+              if (phoneDigits.length < 10) {
+                setConfirmError('يرجى إدخال رقم هاتف صحيح لا يقل عن 10 أرقام للتواصل.')
                 return
               }
               setConfirmError('')
@@ -737,7 +754,7 @@ export function Layout() {
                   dir="ltr"
                   inputMode="numeric"
                   placeholder="010..."
-                  value={confirmPhone || profile.phone || ''}
+                  value={confirmPhone}
                   onChange={(e) => setConfirmPhone(e.target.value.replace(/[^\d+]/g, ''))}
                   className="w-full rounded-xl border border-navy-200 bg-white px-3 py-2.5 text-sm text-navy-950 focus:border-gold-400 focus:outline-none"
                 />

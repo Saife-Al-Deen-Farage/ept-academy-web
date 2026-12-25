@@ -64,6 +64,8 @@ export interface SiteSettings {
   special_event_title?: string
   special_event_subtitle?: string
   special_event_url?: string
+  promo_video_url?: string
+  promo_video_enabled?: boolean
   social_links: SocialLink[]
 }
 
@@ -1231,6 +1233,7 @@ export interface Database {
           cert_code: string
           student_id: string
           exam_id: string | null
+          room_id: string | null
           title_ar: string
           holder_name: string
           provider_name: string
@@ -1254,6 +1257,7 @@ export interface Database {
           cert_code?: string
           student_id: string
           exam_id?: string | null
+          room_id?: string | null
           title_ar: string
           holder_name: string
           provider_name?: string
@@ -1277,6 +1281,7 @@ export interface Database {
           cert_code?: string
           student_id?: string
           exam_id?: string | null
+          room_id?: string | null
           title_ar?: string
           holder_name?: string
           provider_name?: string
@@ -1856,6 +1861,13 @@ export interface Database {
           p_platform?: string | null
         }
         Returns: undefined
+      }
+      verify_exam_access_code: {
+        Args: {
+          p_exam_id: string
+          p_code: string
+        }
+        Returns: boolean
       }
       get_admin_users_emails: {
         Args: Record<string, never>

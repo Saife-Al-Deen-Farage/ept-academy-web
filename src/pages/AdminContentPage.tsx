@@ -343,7 +343,11 @@ export function AdminContentPage() {
                   size="sm"
                   variant="outline"
                   loading={saveAnnouncement.isPending}
-                  onClick={() =>
+                  onClick={() => {
+                    const endNow = new Date()
+                    const startBefore = a.starts_at && new Date(a.starts_at).getTime() < endNow.getTime()
+                      ? a.starts_at
+                      : new Date(endNow.getTime() - 1000).toISOString()
                     saveAnnouncement.mutate({
                       id: a.id,
                       placement: a.placement,
@@ -353,8 +357,8 @@ export function AdminContentPage() {
                       cta_url: a.cta_url,
                       price_egp: a.price_egp,
                       compare_at_price_egp: a.compare_at_price_egp,
-                      starts_at: a.starts_at,
-                      ends_at: new Date().toISOString(),
+                      starts_at: startBefore,
+                      ends_at: endNow.toISOString(),
                       show_countdown: false,
                       image_path: a.image_path,
                       is_active: a.is_active,
@@ -362,7 +366,7 @@ export function AdminContentPage() {
                       target_stage: a.target_stage,
                       target_grade: a.target_grade,
                     })
-                  }
+                  }}
                 >
                   تصفير التايمر
                 </Button>

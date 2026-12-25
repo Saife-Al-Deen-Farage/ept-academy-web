@@ -217,11 +217,29 @@ export function useRequestCertificate() {
           (r: { fee_egp: number; fee_paid?: boolean; status?: string }) =>
             Number(r.fee_egp) > 0 && (r.fee_paid === true || r.status === 'issued'),
         ).length
-        const totalIntl = intlRows?.length ?? 0
-        const qualifiesForThirdFree =
-          paidIntl >= 2 && totalIntl % 3 === 2 && paidIntl >= Math.floor(totalIntl / 3) * 2 + 2
-        if (qualifiesForThirdFree) {
+        const freeIntlUsed = (intlRows ?? []).filter(
+          (r: { fee_egp: number; status?: string }) => Number(r.fee_egp) === 0 && r.status === 'issued',
+        ).length
+        if (Math.floor(paidIntl / 2) > freeIntlUsed) {
           finalFee = 0
+        }
+      }
+
+      if (finalFee > 0) {
+        const { data: vipSubs } = await supabase
+          .from('vip_subscriptions')
+          .select('status, ends_at, vip_plans(cert_discount_percent)')
+          .eq('student_id', params.studentId)
+          .eq('status', 'approved')
+        const nowIso = Date.now()
+        const maxDiscount = (vipSubs ?? []).reduce((best, sub) => {
+          const valid = !sub.ends_at || new Date(sub.ends_at).getTime() > nowIso
+          if (!valid) return best
+          const pct = Number((sub.vip_plans as { cert_discount_percent?: number } | null)?.cert_discount_percent) || 0
+          return Math.max(best, pct)
+        }, 0)
+        if (maxDiscount > 0) {
+          finalFee = Math.max(0, Math.round(finalFee * (100 - Math.min(100, maxDiscount)) / 100 * 100) / 100)
         }
       }
       const needsFee = finalFee > 0
@@ -236,6 +254,7 @@ export function useRequestCertificate() {
           .from('certificate_templates')
           .select('*')
           .eq('id', params.exam.template_id)
+          .limit(1)
           .maybeSingle()
         matchedTpl = data
       } else {
@@ -243,6 +262,7 @@ export function useRequestCertificate() {
           .from('certificate_templates')
           .select('*')
           .eq('is_default', true)
+          .limit(1)
           .maybeSingle()
         matchedTpl = data
       }
@@ -493,7 +513,11 @@ export function useSaveCertificateTemplate() {
         bgImagePath = await uploadPublicMedia(params.bgImageFile, 'cert-templates')
       }
       if (params.isDefault) {
-        await supabase.from('certificate_templates').update({ is_default: false }).neq('id', params.id ?? '')
+        const clearQuery = supabase.from('certificate_templates').update({ is_default: false })
+        const { error: clrErr } = params.id
+          ? await clearQuery.neq('id', params.id)
+          : await clearQuery.eq('is_default', true)
+        if (clrErr) throw clrErr
       }
       const payload = {
         name_ar: params.nameAr.trim(),
@@ -552,6 +576,16 @@ export function useDecideCertificate() {
       templateId?: string | null
       blockReason?: string
     }) => {
+      let tplSnapshot: Record<string, unknown> | undefined
+      if (params.templateId) {
+        const { data: tplRow } = await supabase
+          .from('certificate_templates')
+          .select('bg_image_path, bg_color, accent_color, layout')
+          .eq('id', params.templateId)
+          .limit(1)
+          .maybeSingle()
+        if (tplRow) tplSnapshot = tplRow as Record<string, unknown>
+      }
       const { error } = await supabase
         .from('certificates')
         .update({
@@ -560,6 +594,7 @@ export function useDecideCertificate() {
           ...(params.bgColor ? { template_bg_color: params.bgColor } : {}),
           ...(params.accentColor ? { template_accent_color: params.accentColor } : {}),
           ...(params.templateId !== undefined ? { template_id: params.templateId } : {}),
+          ...(tplSnapshot ? { template_snapshot: tplSnapshot as never } : {}),
           ...(params.blockReason !== undefined ? { block_reason: params.blockReason } : {}),
           ...(params.status === 'issued' ? { block_reason: '', issued_at: new Date().toISOString() } : { issued_at: null }),
         })

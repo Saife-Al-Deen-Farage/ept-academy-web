@@ -19,7 +19,7 @@ import {
 import { useSendAdminSupportReply } from '@/features/support/useSupportMessages'
 import { paymentMethodLabels } from '@/lib/labels'
 import { openReceipt, publicMediaUrl, uploadPublicMedia } from '@/lib/storage'
-import { formatDateTimeAr, formatEgp } from '@/lib/utils'
+import { formatDateTimeAr, formatEgp, whatsappLink } from '@/lib/utils'
 import type { EducationStage, PaymentStatus, Product, TargetAudience } from '@/types/db'
 
 export function AdminProductsPage() {
@@ -262,10 +262,20 @@ export function AdminProductsPage() {
                 key: 'buyer',
                 header: 'المشتري',
                 render: (r) => (
-                  <div>
+                  <div className="space-y-0.5">
                     <p className="font-bold text-navy-950">{r.buyer_name}</p>
                     <p className="text-xs text-navy-600" dir="ltr">{r.buyer_email}</p>
                     {r.buyer_phone && <p className="text-xs text-navy-400" dir="ltr">{r.buyer_phone}</p>}
+                    {r.buyer_phone && whatsappLink(r.buyer_phone) && (
+                      <a
+                        href={whatsappLink(r.buyer_phone, `مرحباً ${r.buyer_name}، بخصوص طلبك لـ ${r.products?.title_ar ?? 'المنتج الرقمي'} في أكاديمية EPT`)!}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-block text-[11px] font-bold text-emerald-700 underline"
+                      >
+                        تواصل واتساب
+                      </a>
+                    )}
                   </div>
                 ),
               },
@@ -288,7 +298,14 @@ export function AdminProductsPage() {
                 header: 'التحويل',
                 render: (r) => (
                   <div className="text-xs space-y-0.5">
-                    <p className="font-bold text-sm text-navy-950">{formatEgp(r.amount_egp)}</p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="font-bold text-sm text-navy-950">{formatEgp(r.amount_egp)}</p>
+                      {Number(r.discount_egp) > 0 && (
+                        <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                          خصم: -{formatEgp(r.discount_egp)}
+                        </span>
+                      )}
+                    </div>
                     <p>{paymentMethodLabels[r.method]}</p>
                     {r.sender_number && <p dir="ltr">من: {r.sender_number}</p>}
                     {r.transferred_at && <p>{formatDateTimeAr(r.transferred_at)}</p>}

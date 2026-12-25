@@ -35,6 +35,7 @@ export function ScholarshipPage() {
   const [vipSender, setVipSender] = useState('')
   const [vipFile, setVipFile] = useState<File | null>(null)
   const [vipDone, setVipDone] = useState(false)
+  const [vipErr, setVipErr] = useState('')
 
   const [installmentsCount, setInstallmentsCount] = useState<number>(3)
   const [birthDate, setBirthDate] = useState(profile?.birth_date ?? '')
@@ -64,6 +65,11 @@ export function ScholarshipPage() {
       return
     }
     if (!program) return
+    const age = ageFromBirthDate(birthDate || null)
+    if (age !== null && age < 18 && (guardianName.trim().length < 2 || guardianPhone.replace(/\D/g, '').length < 8)) {
+      setError('يرجى إدخال اسم ورقم هاتف ولي الأمر لمن هم أقل من 18 سنة.')
+      return
+    }
     setError('')
     try {
       await requestScholarship.mutateAsync({
@@ -381,7 +387,13 @@ export function ScholarshipPage() {
           </div>
           <div className="grid gap-4 md:grid-cols-3">
             {vipPlans.map((plan) => {
-              const activeSub = myVipSubs.find((s) => s.plan_id === plan.id && s.status !== 'rejected')
+              const nowMs = Date.now()
+              const activeSub = myVipSubs.find(
+                (s) =>
+                  s.plan_id === plan.id &&
+                  s.status !== 'rejected' &&
+                  (s.status === 'pending' || !s.ends_at || new Date(s.ends_at).getTime() > nowMs),
+              )
               return (
                 <Card key={plan.id} tone="gold" className="flex flex-col justify-between gap-4">
                   <div className="space-y-2">
@@ -459,17 +471,25 @@ export function ScholarshipPage() {
               <form
                 onSubmit={async (e) => {
                   e.preventDefault()
-                  if (!vipFile) return
-                  await subscribeVip.mutateAsync({
-                    planId: selectedVip.id,
-                    studentId: user.id,
-                    amountEgp: selectedVip.price_egp,
-                    method: vipMethod,
-                    senderNumber: vipSender,
-                    receiptFile: vipFile,
-                  })
-                  setVipFile(null)
-                  setVipDone(true)
+                  if (!vipFile) {
+                    setVipErr('يرجى إرفاق صورة الإيصال أولاً')
+                    return
+                  }
+                  setVipErr('')
+                  try {
+                    await subscribeVip.mutateAsync({
+                      planId: selectedVip.id,
+                      studentId: user.id,
+                      amountEgp: selectedVip.price_egp,
+                      method: vipMethod,
+                      senderNumber: vipSender,
+                      receiptFile: vipFile,
+                    })
+                    setVipFile(null)
+                    setVipDone(true)
+                  } catch (err) {
+                    setVipErr(getErrorMessage(err, 'تعذر إرسال طلب الاشتراك VIP'))
+                  }
                 }}
                 className="space-y-3"
               >
@@ -481,6 +501,7 @@ export function ScholarshipPage() {
                 />
                 <Input label="الرقم المحول منه" type="tel" maxLength={20} value={vipSender} onChange={(e) => setVipSender(e.target.value)} dir="ltr" />
                 <FileInput label="صورة الإيصال *" required accept="image/*,application/pdf" file={vipFile} onChange={setVipFile} />
+                {vipErr && <p className="text-xs font-semibold text-rose-600">{vipErr}</p>}
                 <Button type="submit" variant="gold" className="w-full" loading={subscribeVip.isPending}>
                   إرسال الإيصال
                 </Button>

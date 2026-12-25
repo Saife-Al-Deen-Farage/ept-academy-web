@@ -43,8 +43,20 @@ export function SignUpPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    if (fullName.trim().length < 3) {
+      setError('يرجى كتابة الاسم الكامل (3 أحرف على الأقل)')
+      return
+    }
+    if (phone.replace(/\D/g, '').length < 10) {
+      setError('يرجى إدخال رقم هاتف صحيح (10 أرقام على الأقل)')
+      return
+    }
     if (!termsAccepted) {
       setError('يجب الموافقة على سياسة الخصوصية والشروط للمتابعة')
+      return
+    }
+    if (avatarFile && avatarFile.size > 2 * 1024 * 1024) {
+      setError('حجم الصورة الشخصية يتجاوز 2 ميجابايت')
       return
     }
     setError('')
@@ -151,6 +163,7 @@ export function SignUpPage() {
               <Input
                 label="تاريخ الميلاد (اختياري)"
                 type="date"
+                max={new Date().toISOString().split('T')[0]}
                 value={birthDate}
                 onChange={(e) => setBirthDate(e.target.value)}
                 dir="ltr"
@@ -213,7 +226,13 @@ export function SignUpPage() {
               shape="circle"
               accept="image/jpeg,image/png,image/webp"
               file={avatarFile}
-              onChange={setAvatarFile}
+              onChange={(f) => {
+                if (f && f.size > 2 * 1024 * 1024) {
+                  setError('حجم الصورة الشخصية يجب ألا يتعدى 2 ميجابايت')
+                  return
+                }
+                setAvatarFile(f)
+              }}
             />
 
             <Checkbox
@@ -230,14 +249,14 @@ export function SignUpPage() {
               }
             />
 
-            {error && <p className="text-sm text-rose-600">{error}</p>}
-
             <Button type="submit" variant="gold" size="lg" className="w-full" loading={loading}>
               <Mail className="h-4 w-4" />
               إنشاء الحساب بالبريد الإلكتروني
             </Button>
           </form>
         )}
+
+        {error && <p className="text-sm font-medium text-rose-600">{error}</p>}
 
         <div className="relative flex items-center py-1">
           <div className="flex-grow border-t border-navy-100" />

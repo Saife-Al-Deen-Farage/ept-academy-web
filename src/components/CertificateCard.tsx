@@ -16,11 +16,13 @@ import type { Certificate, CertificateTemplate, PaymentMethod } from '@/types/db
 export function CertificateCard({
   cert,
   showActions = true,
+  ignoreDismiss = false,
   overrideTemplate,
   overrideBgUrl,
 }: {
   cert: Certificate
   showActions?: boolean
+  ignoreDismiss?: boolean
   overrideTemplate?: Partial<CertificateTemplate> | null
   overrideBgUrl?: string | null
 }) {
@@ -89,7 +91,7 @@ export function CertificateCard({
     }
   }
 
-  if (dismissed && cert.status !== 'issued') return null
+  if (dismissed && !ignoreDismiss && cert.status !== 'issued') return null
 
   const verifyUrl = `${window.location.origin}/verify/${cert.cert_code}`
 
@@ -345,7 +347,7 @@ export function CertificateCard({
       {bgImgUrl ? (
         <div
           ref={certRef}
-          className="relative aspect-[1.414/1] w-full overflow-hidden rounded-3xl border-4 shadow-lift print:shadow-none"
+          className="relative aspect-[1.414/1] w-full overflow-hidden rounded-3xl border-4 shadow-lift print:rounded-none print:border-0 print:shadow-none"
           style={{ borderColor: accentColor, backgroundColor: bgColor, containerType: 'inline-size' }}
         >
           <img src={bgImgUrl} alt={cert.title_ar} className="h-full w-full object-cover" />
@@ -489,7 +491,7 @@ export function CertificateCard({
               {cert.rights_text && <p className="pt-1 text-[11px] text-white/60">{cert.rights_text}</p>}
             </div>
 
-            <div className="flex shrink-0 flex-col items-center gap-2 self-start rounded-2xl bg-white p-3 text-navy-950 sm:self-center">
+            <div className="flex shrink-0 flex-col items-center gap-2 self-start rounded-2xl !bg-white p-3 !text-navy-950 sm:self-center">
               <QRCodeSVG value={verifyUrl} size={110} />
               <span className="text-[10px] font-bold" dir="ltr">
                 {cert.cert_code}
@@ -522,18 +524,20 @@ export function CertificateCard({
           </a>
           <button
             type="button"
-            onClick={async () => {
+            onClick={() => {
               if (user?.id === cert.student_id) {
                 trackCertAction.mutate({ certificateId: cert.id, action: 'share', platform: 'linkedin' })
               }
-              try {
-                await navigator.clipboard.writeText(linkedInPostText)
-                setLinkedInPostMsg('تم نسخ نص البوست بالمنشن لـ EPT Academy ✓ الصقه في LinkedIn وأرفق الشهادة!')
-                window.setTimeout(() => setLinkedInPostMsg(''), 5000)
-              } catch {
-                // ignore clipboard error
-              }
               window.open(linkedInPostUrl, '_blank', 'noopener,noreferrer')
+              if (navigator.clipboard?.writeText) {
+                void navigator.clipboard
+                  .writeText(linkedInPostText)
+                  .then(() => {
+                    setLinkedInPostMsg('تم نسخ نص البوست بالمنشن لـ EPT Academy ✓ الصقه في LinkedIn وأرفق الشهادة!')
+                    window.setTimeout(() => setLinkedInPostMsg(''), 5000)
+                  })
+                  .catch(() => {})
+              }
             }}
             className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#0A66C2] bg-white px-3 text-xs font-semibold text-[#0A66C2] hover:bg-sky-50"
           >

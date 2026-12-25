@@ -194,13 +194,29 @@ export function HomePage() {
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap gap-2.5">
-              <ButtonLink
-                to={site?.special_event_url || '/courses/98e31344-753e-46bc-a902-b1b31d0aad31'}
-                variant="gold"
-                size="lg"
-              >
-                اشترك الآن في الحدث الخاص
-              </ButtonLink>
+              {(() => {
+                const fallbackCourse =
+                  courses.find((c) => c.title_ar.includes('الإجازة') || c.discount_label_ar?.includes('4 أيام')) ??
+                  courses[0]
+                const eventHref =
+                  safeUrl(site?.special_event_url) ||
+                  (fallbackCourse ? `/courses/${fallbackCourse.id}` : '/courses')
+                const isExt = !isInternalUrl(eventHref)
+                return isExt ? (
+                  <a
+                    href={eventHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-gold-500 px-6 text-sm font-bold text-navy-950 shadow transition hover:bg-gold-400"
+                  >
+                    اشترك الآن في الحدث الخاص
+                  </a>
+                ) : (
+                  <ButtonLink to={eventHref} variant="gold" size="lg">
+                    اشترك الآن في الحدث الخاص
+                  </ButtonLink>
+                )
+              })()}
               <ButtonLink
                 to="/certificates"
                 variant="outline"
@@ -230,9 +246,19 @@ export function HomePage() {
               الورش الأونلاين + اشتراك Canva Pro لمدة سنة + شهادة حضور مجانية معتمدة بـ QR Code.
             </p>
           </div>
-          <ButtonLink to="/new-valley" variant="gold" size="md">
-            عرض تفاصيل الإيفنت والخصومات
-          </ButtonLink>
+          <div className="flex flex-wrap gap-2">
+            <ButtonLink to="/new-valley" variant="gold" size="md">
+              صفحة الوادي الجديد
+            </ButtonLink>
+            <ButtonLink
+              to="/upper-vibe"
+              variant="outline"
+              size="md"
+              className="border-white/30 bg-white/10 text-white hover:bg-white/20"
+            >
+              صفحة Upper Vibe
+            </ButtonLink>
+          </div>
         </section>
       </Reveal>
 
