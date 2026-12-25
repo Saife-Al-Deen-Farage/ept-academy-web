@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { TargetAudienceFields } from '@/components/TargetAudienceFields'
 import { StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
+import { CollapsibleSection } from '@/components/ui/CollapsibleSection'
 import { Checkbox, FileInput, Input, Select, Textarea } from '@/components/ui/Input'
 import {
   useAnnouncements,
@@ -222,10 +222,13 @@ export function AdminContentPage() {
       <h1 className="text-2xl font-bold text-navy-900">إدارة الإعلانات ولوحة الشرف والشركاء</h1>
 
       {/* Announcements */}
-      <Card className="space-y-5">
-        <h2 className="text-lg font-bold text-navy-900">
-          {editingAnnId ? 'تعديل إعلان / عرض' : 'الإعلانات والعروض والفعاليات'}
-        </h2>
+      <CollapsibleSection
+        title={editingAnnId ? 'تعديل إعلان / عرض' : 'الإعلانات والعروض والفعاليات'}
+        subtitle="إدارة البانرات والعروض التنازلية والفعاليات"
+        badge={announcements.length}
+        defaultOpen={false}
+      >
+        <div className="space-y-5">
         <form onSubmit={handleSaveAnnouncement} className="space-y-4 rounded-xl bg-navy-50/50 p-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Select
@@ -369,13 +372,17 @@ export function AdminContentPage() {
             </div>
           ))}
         </div>
-      </Card>
+        </div>
+      </CollapsibleSection>
 
       {/* Honors */}
-      <Card className="space-y-5">
-        <h2 className="text-lg font-bold text-navy-900">
-          {editingHonorId ? 'تعديل تكريم' : 'لوحة الشرف والتكريم (بدون إظهار الهاتف)'}
-        </h2>
+      <CollapsibleSection
+        title={editingHonorId ? 'تعديل تكريم' : 'لوحة الشرف والتكريم (بدون إظهار الهاتف)'}
+        subtitle="تكريم الطلاب والمدربين المتميزين"
+        badge={honors.length}
+        defaultOpen={false}
+      >
+        <div className="space-y-5">
         <form onSubmit={handleSaveHonor} className="space-y-4 rounded-xl bg-navy-50/50 p-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Select
@@ -433,13 +440,17 @@ export function AdminContentPage() {
             </div>
           ))}
         </div>
-      </Card>
+        </div>
+      </CollapsibleSection>
 
       {/* Partners */}
-      <Card className="space-y-5">
-        <h2 className="text-lg font-bold text-navy-900">
-          {editingPartnerId ? 'تعديل شريك / اعتماد' : 'بروتوكولات التعاون والاعتمادات'}
-        </h2>
+      <CollapsibleSection
+        title={editingPartnerId ? 'تعديل شريك / اعتماد' : 'بروتوكولات التعاون والاعتمادات'}
+        subtitle="الشركاء والجهات المعتمدة"
+        badge={partners.length}
+        defaultOpen={false}
+      >
+        <div className="space-y-5">
         <form onSubmit={handleSavePartner} className="space-y-4 rounded-xl bg-navy-50/50 p-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Select
@@ -482,7 +493,8 @@ export function AdminContentPage() {
             )
           })}
         </div>
-      </Card>
+        </div>
+      </CollapsibleSection>
     </div>
   )
 }

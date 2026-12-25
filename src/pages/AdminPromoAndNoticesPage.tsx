@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
+import { CollapsibleSection } from '@/components/ui/CollapsibleSection'
 import { Checkbox, Input, Select, Textarea } from '@/components/ui/Input'
 import { Table } from '@/components/ui/Table'
 import { useAuth } from '@/features/auth/useAuth'
@@ -155,8 +155,13 @@ export function AdminPromoAndNoticesPage() {
 
       {/* Promo Codes (Admin Only) */}
       {isAdmin && (
-      <Card className="space-y-5">
-        <h2 className="text-lg font-bold text-navy-900">أكواد الخصم ومتابعة المسوّقين</h2>
+      <CollapsibleSection
+        title="أكواد الخصم ومتابعة المسوّقين"
+        subtitle="إنشاء وإدارة أكواد الخصم ونسب المسوقين"
+        badge={promos.length}
+        defaultOpen={false}
+      >
+        <div className="space-y-5">
         <form onSubmit={handleAddPromo} className="space-y-4 rounded-xl bg-navy-50/50 p-4">
           <div className="grid gap-4 sm:grid-cols-3">
             <Input label="الكود (إنجليزي)" required placeholder="SAIF10" value={code} onChange={(e) => setCode(e.target.value)} dir="ltr" />
@@ -283,12 +288,18 @@ export function AdminPromoAndNoticesPage() {
             <span className="text-emerald-700">{formatEgp(totalPendingCommission)}</span>
           </p>
         )}
-      </Card>
+        </div>
+      </CollapsibleSection>
       )}
 
       {/* Targeted WhatsApp Notices */}
-      <Card className="space-y-5">
-        <h2 className="text-lg font-bold text-navy-900">إرسال إشعار ورابط جروب واتساب لفئة محددة</h2>
+      <CollapsibleSection
+        title="إرسال إشعار ورابط جروب واتساب لفئة محددة"
+        subtitle="إرسال تنبيهات موجهة أو عامة مع تايمر أو تثبيت دائم"
+        badge={notices.length}
+        defaultOpen={false}
+      >
+        <div className="space-y-5">
         <form onSubmit={handleAddNotice} className="space-y-4 rounded-xl bg-navy-50/50 p-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Input label="عنوان الرسالة" required placeholder="مثال: انضم لجروب دفعة Python" value={noticeTitle} onChange={(e) => setNoticeTitle(e.target.value)} />
@@ -523,7 +534,8 @@ export function AdminPromoAndNoticesPage() {
             )
           })}
         </div>
-      </Card>
+        </div>
+      </CollapsibleSection>
     </div>
   )
 }
