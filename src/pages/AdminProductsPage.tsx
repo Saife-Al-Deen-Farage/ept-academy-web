@@ -269,7 +269,20 @@ export function AdminProductsPage() {
                   </div>
                 ),
               },
-              { key: 'product', header: 'المنتج', render: (r) => r.products?.title_ar ?? '—' },
+              {
+                key: 'product',
+                header: 'المنتج / الباقة والملاحظات',
+                render: (r) => (
+                  <div className="space-y-1">
+                    <p className="font-semibold text-navy-950">{r.products?.title_ar ?? '—'}</p>
+                    {r.note && (
+                      <p className="max-w-56 rounded-lg bg-amber-50 px-2 py-1 text-[11px] font-bold text-amber-950">
+                        {r.note}
+                      </p>
+                    )}
+                  </div>
+                ),
+              },
               {
                 key: 'amount',
                 header: 'التحويل',

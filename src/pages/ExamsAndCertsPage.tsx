@@ -8,7 +8,9 @@ import { Card } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { FileInput, Input } from '@/components/ui/Input'
 import { useAuth } from '@/features/auth/useAuth'
+import { useCourses } from '@/features/courses/useCourses'
 import { useMyEnrollments } from '@/features/enrollments/useEnrollments'
+import { coursePaymentSummary, useMyPayments } from '@/features/payments/usePayments'
 import {
   deduplicateStudentCerts,
   getBestAttemptScore,
@@ -28,6 +30,8 @@ import type { Exam } from '@/types/db'
 export function ExamsAndCertsPage() {
   const { user, profile, isAdmin } = useAuth()
   const { data: site } = useSiteSettings()
+  const { data: courses = [] } = useCourses(false)
+  const { data: myPayments = [] } = useMyPayments(user?.id)
   const { data: exams = [], isLoading } = usePublishedExams(true)
   const { data: rawMyCerts = [] } = useMyCertificates(user?.id)
   const myCerts = deduplicateStudentCerts(rawMyCerts)
@@ -847,17 +851,38 @@ export function ExamsAndCertsPage() {
                               </div>
                             ) : (
                               <div className="flex flex-wrap items-center gap-2 border-t border-navy-50 pt-3">
-                                {user ? (
-                                  exam.course_id &&
-                                  !isAdmin &&
-                                  !myEnrollments.some(
-                                    (en) => en.course_id === exam.course_id && en.status === 'approved',
-                                  ) ? (
-                                    <ButtonLink to={`/courses/${exam.course_id}`} size="sm" variant="outline">
-                                      <Lock className="h-3.5 w-3.5" />
-                                      مطلوب الاشتراك وإتمام الدورة أولاً
-                                    </ButtonLink>
-                                  ) : (
+                                {user ? (() => {
+                                  if (exam.course_id && !isAdmin) {
+                                    const enrolled = myEnrollments.some(
+                                      (en) => en.course_id === exam.course_id && en.status === 'approved',
+                                    )
+                                    if (!enrolled) {
+                                      return (
+                                        <ButtonLink to={`/courses/${exam.course_id}`} size="sm" variant="outline">
+                                          <Lock className="h-3.5 w-3.5" />
+                                          مطلوب الاشتراك وإتمام الدورة أولاً
+                                        </ButtonLink>
+                                      )
+                                    }
+                                    const linkedCourse = courses.find((c) => c.id === exam.course_id)
+                                    const paySum =
+                                      linkedCourse && linkedCourse.price_egp > 0
+                                        ? coursePaymentSummary(myPayments, exam.course_id, linkedCourse.price_egp)
+                                        : null
+                                    if (paySum && paySum.remaining > 0) {
+                                      return (
+                                        <ButtonLink
+                                          to={`/student/pay?courseId=${exam.course_id}&amount=${paySum.remaining}`}
+                                          size="sm"
+                                          variant="gold"
+                                        >
+                                          <Lock className="h-3.5 w-3.5" />
+                                          عليك رسوم متبقية ({formatEgp(paySum.remaining)}) — سدد لفتح الامتحان
+                                        </ButtonLink>
+                                      )
+                                    }
+                                  }
+                                  return (
                                     <Button
                                       size="sm"
                                       variant="primary"
@@ -871,7 +896,7 @@ export function ExamsAndCertsPage() {
                                       بدء الاختبار
                                     </Button>
                                   )
-                                ) : (
+                                })() : (
                                   <ButtonLink to="/signup" size="sm" variant="gold">
                                     سجّل الآن لبدء الاختبار
                                   </ButtonLink>

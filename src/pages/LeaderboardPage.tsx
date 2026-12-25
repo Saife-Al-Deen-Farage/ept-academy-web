@@ -1,53 +1,14 @@
-import { Link } from 'react-router-dom'
-import { useState } from 'react'
-import { Crown, Smartphone, Sparkles, Trophy } from 'lucide-react'
+import { Crown, Sparkles, Trophy } from 'lucide-react'
+import { InstallAppButton } from '@/components/InstallAppButton'
 import { GoldBadge } from '@/components/ui/Badge'
-import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/EmptyState'
-import { Select } from '@/components/ui/Input'
 import { useAuth } from '@/features/auth/useAuth'
-import { useAwardPointsAdmin, useLeaderboard, useWheelPrizes } from '@/features/community/useCommunity'
-import { useAllProfiles } from '@/features/profile/useProfile'
+import { useLeaderboard } from '@/features/community/useCommunity'
 
 export function LeaderboardPage() {
-  const { isAdmin, profile } = useAuth()
+  const { profile } = useAuth()
   const { data: leaders = [], isLoading } = useLeaderboard()
-  const { data: prizes = [] } = useWheelPrizes()
-  const { data: profiles = [] } = useAllProfiles()
-  const awardPoints = useAwardPointsAdmin()
-
-  const [pickedStudent, setPickedStudent] = useState('')
-  const [spinResult, setSpinResult] = useState<{ name: string; prize: string; bonus: number } | null>(null)
-  const [spinning, setSpinning] = useState(false)
-
-  const students = profiles.filter((p) => p.role === 'student')
-
-  async function spinWheel() {
-    if (prizes.length === 0 || students.length === 0) return
-    setSpinning(true)
-    setSpinResult(null)
-    const targetStudent =
-      (pickedStudent ? students.find((s) => s.id === pickedStudent) : null) ??
-      students[Math.floor(Math.random() * students.length)]
-    const prize = prizes[Math.floor(Math.random() * prizes.length)]
-
-    setTimeout(async () => {
-      if (prize.points_bonus > 0) {
-        await awardPoints.mutateAsync({
-          studentId: targetStudent.id,
-          points: prize.points_bonus,
-          reason: `عجلة الحظ: ${prize.label_ar}`,
-        })
-      }
-      setSpinResult({
-        name: targetStudent.full_name || 'طالب بالأكاديمية',
-        prize: prize.label_ar,
-        bonus: prize.points_bonus,
-      })
-      setSpinning(false)
-    }, 800)
-  }
 
   return (
     <div className="space-y-8">
@@ -90,48 +51,12 @@ export function LeaderboardPage() {
                 </p>
               </div>
               <div className="flex shrink-0 flex-wrap gap-2">
-                <Link
-                  to="/student"
-                  className="inline-flex items-center gap-2 rounded-xl bg-gold-500 px-4 py-2.5 text-xs font-extrabold text-navy-950 shadow transition hover:bg-gold-400"
-                >
-                  <Smartphone className="h-4 w-4" />
-                  حمّل التطبيق (+50 نقطة)
-                </Link>
+                <InstallAppButton variant="gold" size="sm" label="حمّل التطبيق (+50 نقطة)" />
               </div>
             </div>
           </Card>
         )
       })()}
-
-      {/* Admin Lucky Wheel */}
-      {isAdmin && (
-        <Card tone="navy" className="pattern-grid-dark space-y-4">
-          <div className="flex items-center gap-2 text-gold-400">
-            <Sparkles className="h-5 w-5" />
-            <h2 className="text-lg font-bold">عجلة الحظ والمكافآت العشوائية (للأدمن)</h2>
-          </div>
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="min-w-56 flex-1">
-              <Select
-                label="اختيار طالب (أو اتركه عشوائياً)"
-                placeholder="اختيار طالب عشوائي..."
-                value={pickedStudent}
-                onChange={(e) => setPickedStudent(e.target.value)}
-                options={students.map((s) => ({ value: s.id, label: s.full_name || s.id }))}
-              />
-            </div>
-            <Button variant="gold" size="lg" loading={spinning} onClick={spinWheel}>
-              لف عجلة الحظ 🎡
-            </Button>
-          </div>
-          {spinResult && (
-            <div className="rounded-xl bg-white/10 p-4 text-sm text-white">
-              الفائز: <strong className="text-gold-300">{spinResult.name}</strong> — الجائزة:{' '}
-              <strong className="text-gold-300">{spinResult.prize}</strong>
-            </div>
-          )}
-        </Card>
-      )}
 
       {isLoading ? (
         <p className="text-sm text-navy-500">جاري تحميل الترتيب...</p>

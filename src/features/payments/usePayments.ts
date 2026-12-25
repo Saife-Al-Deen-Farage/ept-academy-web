@@ -25,6 +25,23 @@ export function paymentItemTitle(payment: PaymentWithDetails): string {
   return payment.courses?.title_ar ?? '—'
 }
 
+export function coursePaymentSummary(
+  payments: PaymentWithDetails[],
+  courseId: string,
+  coursePriceEgp: number,
+) {
+  const approvedForCourse = payments.filter(
+    (p) => p.purpose === 'course' && p.course_id === courseId && p.status === 'approved',
+  )
+  const paidCash = approvedForCourse.reduce((s, p) => s + (Number(p.amount_egp) || 0), 0)
+  const coveredTotal = approvedForCourse.reduce(
+    (s, p) => s + (Number(p.amount_egp) || 0) + (Number(p.discount_egp) || 0),
+    0,
+  )
+  const remaining = Math.max(0, coursePriceEgp - coveredTotal)
+  return { paidCash, coveredTotal, remaining }
+}
+
 export function useMyPayments(studentId: string | undefined) {
   return useQuery({
     queryKey: ['payments', 'mine', studentId],

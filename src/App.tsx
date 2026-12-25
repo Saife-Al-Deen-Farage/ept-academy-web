@@ -46,7 +46,7 @@ function RequireAuth({ children, roles }: { children: ReactNode; roles?: UserRol
 
   if (isLoading) return <p className="text-sm text-navy-500">جاري التحقق من الجلسة...</p>
   if (!user) return <Navigate to="/signin" replace />
-  if (roles && profile && !roles.includes(profile.role)) return <Navigate to="/" replace />
+  if (roles && (!profile || !roles.includes(profile.role))) return <Navigate to="/" replace />
   return <>{children}</>
 }
 
@@ -94,6 +94,7 @@ export function App() {
               <Route path="/admin/settings" element={<RequireAuth roles={['admin']}><AdminSettingsPage /></RequireAuth>} />
               <Route path="/admin/inbox" element={<RequireAuth roles={['admin']}><AdminInboxPage /></RequireAuth>} />
               <Route path="/admin/courses" element={<RequireAuth roles={['admin', 'instructor']}><AdminCoursesPage /></RequireAuth>} />
+              <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>
         </Suspense>

@@ -15,6 +15,7 @@ import {
 } from '@/features/courses/useCourseLessons'
 import { useCourse } from '@/features/courses/useCourses'
 import { useMyEnrollments, useRequestEnrollment } from '@/features/enrollments/useEnrollments'
+import { coursePaymentSummary, useMyPayments } from '@/features/payments/usePayments'
 import { publicMediaUrl } from '@/lib/storage'
 import { formatEgp, getErrorMessage, safeUrl } from '@/lib/utils'
 
@@ -24,6 +25,7 @@ export function CourseDetailPage() {
   const { user, isAdmin } = useAuth()
   const { data: course, isLoading } = useCourse(id)
   const { data: myEnrollments = [] } = useMyEnrollments(user?.id)
+  const { data: myPayments = [] } = useMyPayments(user?.id)
   const { data: lessons = [] } = useCourseLessons(id)
   const { data: progress = [] } = useMyLessonProgress(user?.id)
   const toggleLesson = useToggleLessonComplete()
@@ -37,6 +39,8 @@ export function CourseDetailPage() {
 
   const existing = myEnrollments.find((e) => e.course_id === course.id && e.status !== 'cancelled')
   const isApprovedEnrolled = existing?.status === 'approved'
+  const paymentSummary = coursePaymentSummary(myPayments, course.id, course.price_egp)
+  const hasRemainingBalance = isApprovedEnrolled && !isAdmin && course.price_egp > 0 && paymentSummary.remaining > 0
   const cover = publicMediaUrl(course.cover_path)
   const completedIds = new Set(progress.map((p) => p.lesson_id))
   const completedCount = lessons.filter((l) => completedIds.has(l.id)).length
@@ -141,10 +145,29 @@ export function CourseDetailPage() {
             )}
           </>
         )}
+        {hasRemainingBalance && (
+          <ButtonLink
+            to={`/student/pay?courseId=${course.id}&amount=${paymentSummary.remaining}`}
+            variant="gold"
+          >
+            سداد المبلغ المتبقي ({formatEgp(paymentSummary.remaining)}) لفتح الامتحان والشهادة
+          </ButtonLink>
+        )}
         <ButtonLink to="/courses" variant="outline">
           العودة للدورات
         </ButtonLink>
       </div>
+
+      {hasRemainingBalance && (
+        <div className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 text-xs text-amber-950">
+          <p className="font-extrabold text-sm">
+            تم سداد {formatEgp(paymentSummary.paidCash)} من رسوم الدورة — متبقي عليك {formatEgp(paymentSummary.remaining)}
+          </p>
+          <p className="mt-1">
+            يمكنك متابعة محتوى الدورة الآن، ولكن لن يُفتح لك الامتحان النهائي أو الشهادة المعتمدة إلا بعد سداد المبلغ المتبقي بالكامل.
+          </p>
+        </div>
+      )}
 
       {lessons.length > 0 && (
         <div className="space-y-4 border-t border-navy-100 pt-5">

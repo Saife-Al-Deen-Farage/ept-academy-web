@@ -74,6 +74,18 @@ export function AdminPaymentsPage() {
             },
             { key: 'item', header: 'البيان', render: (row) => paymentItemTitle(row) },
             {
+              key: 'note',
+              header: 'الملاحظات / الليدر / الباقة',
+              render: (row) =>
+                row.note ? (
+                  <p className="max-w-52 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-950">
+                    {row.note}
+                  </p>
+                ) : (
+                  <span className="text-xs text-navy-400">—</span>
+                ),
+            },
+            {
               key: 'amount',
               header: 'التحويل وتاريخ الطلب',
               render: (row) => (
