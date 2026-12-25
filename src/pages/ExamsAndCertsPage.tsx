@@ -20,12 +20,14 @@ import {
   useRequestCertificate,
   useSubmitExamAttempt,
 } from '@/features/exams/useExams'
+import { useSiteSettings } from '@/features/settings/useSettings'
 import { publicMediaUrl } from '@/lib/storage'
 import { formatEgp, getErrorMessage, safeUrl } from '@/lib/utils'
 import type { Exam } from '@/types/db'
 
 export function ExamsAndCertsPage() {
   const { user, profile, isAdmin } = useAuth()
+  const { data: site } = useSiteSettings()
   const { data: exams = [], isLoading } = usePublishedExams(true)
   const { data: rawMyCerts = [] } = useMyCertificates(user?.id)
   const myCerts = deduplicateStudentCerts(rawMyCerts)
@@ -38,7 +40,7 @@ export function ExamsAndCertsPage() {
   const requestCert = useRequestCertificate()
 
   const [answers, setAnswers] = useState<Record<string, number>>({})
-  const [activePortal, setActivePortal] = useState<'international' | 'academy' | 'my_certs' | null>(null)
+  const [activePortal, setActivePortal] = useState<'international' | 'academy' | 'my_certs' | 'special_event' | null>(null)
   const [nowTick, setNowTick] = useState(() => Date.now())
   const [result, setResult] = useState<{ score: number; passed: boolean; correct: number; total: number } | null>(null)
   const [proofFile, setProofFile] = useState<File | null>(null)
@@ -371,10 +373,20 @@ export function ExamsAndCertsPage() {
         </Card>
       )}
 
-      {/* 3 Cinematic Interactive Portals */}
+      {/* 4 Cinematic Interactive Portals (with Pinned Special Event Certificate) */}
       {!activeExam && (
-        <div className="grid gap-5 md:grid-cols-3">
+        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
           {[
+            {
+              key: 'special_event' as const,
+              title: 'شهادة الحدث الخاص',
+              subtitle:
+                site?.special_event_title ||
+                'عرض الإجازة المكثف — التصميم والذكاء الاصطناعي والبيزنس',
+              count: 'حصري للحدث فقط',
+              icon: Sparkles,
+              accent: 'from-gold-500 via-amber-400 to-rose-500',
+            },
             {
               key: 'international' as const,
               title: 'الشهادات والامتحانات الدولية',
@@ -475,11 +487,13 @@ export function ExamsAndCertsPage() {
             >
               <div className="flex items-center justify-between gap-3 border-b border-navy-100 pb-3">
                 <h2 className="text-xl font-bold text-navy-950">
-                  {activePortal === 'international'
-                    ? 'الشهادات والامتحانات الدولية'
-                    : activePortal === 'academy'
-                      ? 'الاختبارات والشهادات المتاحة'
-                      : 'شهاداتي'}
+                  {activePortal === 'special_event'
+                    ? `شهادة الحدث الخاص: ${site?.special_event_title || 'عرض الإجازة المكثف'}`
+                    : activePortal === 'international'
+                      ? 'الشهادات والامتحانات الدولية'
+                      : activePortal === 'academy'
+                        ? 'الاختبارات والشهادات المتاحة'
+                        : 'شهاداتي'}
                 </h2>
                 <button
                   type="button"
@@ -491,7 +505,40 @@ export function ExamsAndCertsPage() {
                 </button>
               </div>
 
-              {activePortal === 'my_certs' ? (
+              {activePortal === 'special_event' ? (
+                <div className="space-y-4">
+                  <div className="rounded-2xl border-2 border-gold-400 bg-gradient-to-l from-navy-950 via-navy-900 to-navy-950 p-5 text-white space-y-3">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-gold-400/20 px-3 py-1 text-xs font-extrabold text-gold-300">
+                      <Sparkles className="h-3.5 w-3.5" />
+                      حدث أساسي حصري — اشتراكات ChatGPT و Canva Pro وسحب Cloud للحدث فقط
+                    </span>
+                    <h3 className="text-lg font-extrabold text-gold-300">
+                      {site?.special_event_title || 'عرض الإجازة المكثف — التصميم والذكاء الاصطناعي والبيزنس'}
+                    </h3>
+                    <p className="text-xs leading-relaxed text-navy-100 sm:text-sm">
+                      {site?.special_event_subtitle ||
+                        'اشترك في الحدث الخاص فقط لتحصل على اشتراك ChatGPT لمدة شهر + تفعيل Canva Pro على إيميلك + سحب Cloud AI لـ 3 فائزين. (هذه المزايا حصرية للحدث الخاص فقط ولا تشملها أي امتحانات أخرى).'}
+                    </p>
+                    <div className="flex flex-wrap gap-2.5 pt-1">
+                      <ButtonLink
+                        to={site?.special_event_url || '/courses/98e31344-753e-46bc-a902-b1b31d0aad31'}
+                        variant="gold"
+                        onClick={() => setActivePortal(null)}
+                      >
+                        الانتقال للاشتراك في الحدث الخاص
+                      </ButtonLink>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="border-white/30 bg-white/10 text-white hover:bg-white/20"
+                        onClick={() => setActivePortal('academy')}
+                      >
+                        عرض اختبارات الأكاديمية
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              ) : activePortal === 'my_certs' ? (
                 !user ? (
                   <div className="space-y-4 py-6 text-center">
                     <Lock className="mx-auto h-9 w-9 text-gold-600" />
@@ -541,6 +588,9 @@ export function ExamsAndCertsPage() {
 
                   return (
                     <div className="space-y-4">
+                      <div className="rounded-2xl border border-amber-300 bg-amber-50/80 px-4 py-2.5 text-xs font-bold text-amber-950">
+                        ملاحظة: هذه الامتحانات تمنح الشهادة المعتمدة فقط ولا تشمل اشتراكات ChatGPT أو Canva Pro (تلك الهدايا والاشتراكات حصرية فقط للمشتركين في الحدث الخاص).
+                      </div>
                       {activePortal === 'international' && (
                         <div className="space-y-3">
                           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-gold-400 bg-gold-50/90 p-3.5 text-xs text-navy-950">

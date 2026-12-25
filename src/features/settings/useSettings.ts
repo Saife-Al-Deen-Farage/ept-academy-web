@@ -23,6 +23,9 @@ export const emptySiteSettings: SiteSettings = {
   address: '',
   google_group_url: '',
   google_play_url: '',
+  special_event_title: 'عرض الإجازة المكثف — التصميم والذكاء الاصطناعي والبيزنس',
+  special_event_subtitle: 'اشترك في الحدث الخاص فقط لتحصل على اشتراك ChatGPT لمدة شهر + تفعيل Canva Pro على إيميلك + سحب Cloud AI لـ 3 فائزين (هذه المزايا حصرية للحدث الخاص فقط ولا تشملها أي امتحانات أخرى).',
+  special_event_url: '/courses/98e31344-753e-46bc-a902-b1b31d0aad31',
   social_links: [],
 }
 

@@ -61,6 +61,9 @@ export interface SiteSettings {
   address: string
   google_group_url?: string
   google_play_url?: string
+  special_event_title?: string
+  special_event_subtitle?: string
+  special_event_url?: string
   social_links: SocialLink[]
 }
 

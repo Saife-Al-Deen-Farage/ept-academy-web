@@ -220,6 +220,27 @@ export function AdminSettingsPage() {
                 placeholder="https://play.google.com/store/apps/details?id=..."
                 dir="ltr"
               />
+              <div className="space-y-3 rounded-2xl border border-gold-300/70 bg-gold-50/50 p-3">
+                <p className="text-xs font-extrabold text-navy-900">إعدادات الحدث الأساسي الخاص (الشاشة الرئيسية + شهادة الحدث الخاص)</p>
+                <Input
+                  label="اسم الحدث الخاص"
+                  value={site.special_event_title || ''}
+                  onChange={(e) => setSite({ ...site, special_event_title: e.target.value })}
+                  placeholder="عرض الإجازة المكثف — التصميم والذكاء الاصطناعي والبيزنس"
+                />
+                <Input
+                  label="وصف الحدث الخاص (يوضح المزايا الحصرية للحدث فقط)"
+                  value={site.special_event_subtitle || ''}
+                  onChange={(e) => setSite({ ...site, special_event_subtitle: e.target.value })}
+                />
+                <Input
+                  label="رابط الاشتراك في الحدث الخاص"
+                  value={site.special_event_url || ''}
+                  onChange={(e) => setSite({ ...site, special_event_url: e.target.value })}
+                  placeholder="/courses/98e31344-753e-46bc-a902-b1b31d0aad31"
+                  dir="ltr"
+                />
+              </div>
 
               <div className="space-y-2 border-t border-navy-100 pt-3">
                 <div className="flex items-center justify-between">

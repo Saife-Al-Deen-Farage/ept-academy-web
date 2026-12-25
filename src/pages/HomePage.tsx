@@ -176,6 +176,44 @@ export function HomePage() {
         </section>
       </Reveal>
 
+      {/* Primary Special Event Section */}
+      <Reveal>
+        <section className="relative overflow-hidden rounded-3xl border-2 border-gold-400 bg-gradient-to-l from-navy-950 via-navy-900 to-navy-950 p-6 text-white shadow-lift sm:p-8">
+          <div className="flex flex-wrap items-center justify-between gap-6">
+            <div className="max-w-2xl space-y-2.5">
+              <Pill tone="gold">
+                <Flame className="h-3.5 w-3.5" />
+                الحدث الأساسي الحصري
+              </Pill>
+              <h2 className="text-xl font-extrabold text-white sm:text-2xl">
+                {site?.special_event_title || 'عرض الإجازة المكثف — التصميم والذكاء الاصطناعي والبيزنس'}
+              </h2>
+              <p className="text-xs leading-relaxed text-navy-100 sm:text-sm">
+                {site?.special_event_subtitle ||
+                  'اشترك في الحدث الخاص فقط لتحصل على اشتراك ChatGPT لمدة شهر + تفعيل Canva Pro على إيميلك + سحب Cloud AI لـ 3 فائزين. (هذه المزايا حصرية للحدث الخاص فقط ولا تشملها أي امتحانات أخرى).'}
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2.5">
+              <ButtonLink
+                to={site?.special_event_url || '/courses/98e31344-753e-46bc-a902-b1b31d0aad31'}
+                variant="gold"
+                size="lg"
+              >
+                اشترك الآن في الحدث الخاص
+              </ButtonLink>
+              <ButtonLink
+                to="/certificates"
+                variant="outline"
+                size="lg"
+                className="border-white/30 bg-white/10 text-white hover:bg-white/20"
+              >
+                شهادة الحدث الخاص
+              </ButtonLink>
+            </div>
+          </div>
+        </section>
+      </Reveal>
+
       {/* New Valley x Upper Vibe Event Banner */}
       <Reveal>
         <section className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border-2 border-gold-400 bg-gradient-to-l from-navy-950 via-navy-900 to-navy-950 p-6 text-white shadow-lift">
