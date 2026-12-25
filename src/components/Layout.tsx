@@ -6,6 +6,7 @@ import { showSystemNotification, subscribeToWebPush } from '@/lib/pushNotify'
 import { supabase } from '@/lib/supabase'
 import { AcademyAssistant } from '@/components/AcademyAssistant'
 import { InstallAppButton } from '@/components/InstallAppButton'
+import { LiveLuckyWheel } from '@/components/LiveLuckyWheel'
 import { MascotBuddy } from '@/components/MascotBuddy'
 import { StudentSupportWidget } from '@/components/StudentSupportWidget'
 import { GoldBadge } from '@/components/ui/Badge'
@@ -624,6 +625,7 @@ export function Layout() {
       <StudentSupportWidget />
       <AcademyAssistant />
       <MascotBuddy />
+      <LiveLuckyWheel />
 
       {receiptModal && (
         <div

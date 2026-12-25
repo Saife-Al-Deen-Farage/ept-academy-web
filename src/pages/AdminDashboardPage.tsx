@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { AlertCircle, Bell, Download, Inbox, MessageCircle, MessageSquare, Trash2 } from 'lucide-react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { AlertCircle, Bell, CheckCircle2, Download, Eye, Inbox, MessageCircle, MessageSquare, Smartphone, Sparkles, Trash2, XCircle } from 'lucide-react'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -28,12 +28,14 @@ import { useBankSettings } from '@/features/settings/useSettings'
 import { useAdminSupportInbox, useSendAdminSupportReply } from '@/features/support/useSupportMessages'
 import { downloadExcel } from '@/lib/csv'
 import { paymentMethodLabels, revenueSourceLabels } from '@/lib/labels'
+import { openReceipt } from '@/lib/storage'
 import { supabase } from '@/lib/supabase'
 import { formatDateTimeAr, formatEgp, whatsappLink } from '@/lib/utils'
-import type { RevenueEntry } from '@/types/db'
+import type { AppInstallClaim, LuckyWheelDraw, RevenueEntry } from '@/types/db'
 
 export function AdminDashboardPage() {
   const { user } = useAuth()
+  const queryClient = useQueryClient()
   const [range, setRange] = useState<RevenueRange>('30d')
   const [selectedMonth, setSelectedMonth] = useState('')
   const { data: profiles = [] } = useAllProfiles()
@@ -78,6 +80,148 @@ export function AdminDashboardPage() {
     },
   })
   const inboxTotalCount = unreadSupportCount + newLeadsCount
+
+  const { data: playClaims = [] } = useQuery({
+    queryKey: ['admin', 'app-install-claims'],
+    queryFn: async (): Promise<AppInstallClaim[]> => {
+      const { data, error } = await supabase
+        .from('app_install_claims')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(50)
+      if (error) return []
+      return (data as AppInstallClaim[]) ?? []
+    },
+  })
+  const pendingPlayClaims = playClaims.filter((c) => c.status === 'pending').length
+
+  const { data: latestWheelDraw = null } = useQuery({
+    queryKey: ['admin', 'latest-lucky-wheel'],
+    queryFn: async (): Promise<LuckyWheelDraw | null> => {
+      const { data, error } = await supabase
+        .from('lucky_wheel_draws')
+        .select('*')
+        .in('status', ['spinning', 'finished'])
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      if (error) return null
+      return (data as LuckyWheelDraw | null) ?? null
+    },
+  })
+
+  const [claimBusyId, setClaimBusyId] = useState<string | null>(null)
+  const [wheelTitle, setWheelTitle] = useState('السحب المباشر على حساب Cloud AI')
+  const [wheelPrize, setWheelPrize] = useState('حساب Cloud AI / ChatGPT Plus')
+  const [wheelDuration, setWheelDuration] = useState('60')
+  const [wheelWinnerMode, setWheelWinnerMode] = useState<'weighted' | 'manual'>('weighted')
+  const [wheelManualWinnerId, setWheelManualWinnerId] = useState('')
+  const [wheelBusy, setWheelBusy] = useState(false)
+  const [wheelFeedback, setWheelFeedback] = useState('')
+
+  async function handleDecidePlayClaim(claim: AppInstallClaim, approve: boolean) {
+    setClaimBusyId(claim.id)
+    try {
+      const note = approve ? 'تمت مراجعة صورة التثبيت وإضافة +50 نقطة لحسابك' : 'لم يتم التأكد من صورة تثبيت التطبيق من Google Play'
+      const { error } = await supabase
+        .from('app_install_claims')
+        .update({
+          status: approve ? 'approved' : 'rejected',
+          decision_reason: note,
+          decided_by: user?.id ?? null,
+          decided_at: new Date().toISOString(),
+        })
+        .eq('id', claim.id)
+      if (error) throw error
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'app-install-claims'] })
+      await queryClient.invalidateQueries({ queryKey: ['leaderboard'] })
+    } finally {
+      setClaimBusyId(null)
+    }
+  }
+
+  async function handleStartLiveWheel() {
+    const studentProfiles = profiles.filter((p) => p.role === 'student')
+    if (studentProfiles.length === 0) {
+      setWheelFeedback('لا يوجد طلاب مسجلون حالياً لإجراء السحب.')
+      return
+    }
+    let chosen = studentProfiles[0]
+    if (wheelWinnerMode === 'manual') {
+      const found = studentProfiles.find((p) => p.id === wheelManualWinnerId)
+      if (!found) {
+        setWheelFeedback('يرجى اختيار الطالب الفائز من القائمة أولاً.')
+        return
+      }
+      chosen = found
+    } else {
+      // Weighted random based on points (minimum weight 10 so everyone has a base chance)
+      const weights = studentProfiles.map((p) => Math.max(10, (p.points ?? 0) + 10))
+      const totalWeight = weights.reduce((a, b) => a + b, 0)
+      let roll = Math.random() * totalWeight
+      for (let i = 0; i < studentProfiles.length; i++) {
+        roll -= weights[i]
+        if (roll <= 0) {
+          chosen = studentProfiles[i]
+          break
+        }
+      }
+    }
+
+    const durationSec = Math.max(5, Math.min(300, Number(wheelDuration) || 60))
+    const now = new Date()
+    const endsAt = new Date(now.getTime() + durationSec * 1000)
+    const participants = [...studentProfiles]
+      .sort((a, b) => (b.points ?? 0) - (a.points ?? 0))
+      .slice(0, 12)
+      .map((p) => ({ id: p.id, name: p.full_name || p.phone || 'طالب', points: p.points ?? 0 }))
+
+    setWheelBusy(true)
+    setWheelFeedback('')
+    try {
+      // Cancel previous active draws
+      await supabase
+        .from('lucky_wheel_draws')
+        .update({ status: 'cancelled' })
+        .in('status', ['spinning', 'finished'])
+
+      const { error } = await supabase.from('lucky_wheel_draws').insert({
+        title_ar: wheelTitle.trim() || 'السحب المباشر',
+        prize_ar: wheelPrize.trim() || 'حساب Cloud AI',
+        spin_duration_seconds: durationSec,
+        status: 'spinning',
+        winner_id: chosen.id,
+        winner_name: chosen.full_name || chosen.phone || 'طالب بالأكاديمية',
+        participants,
+        starts_at: now.toISOString(),
+        ends_at: endsAt.toISOString(),
+        created_by: user?.id ?? null,
+      })
+      if (error) throw error
+      setWheelFeedback(`تم إطلاق عجلة الحظ المباشرة! الفائز المحدد: ${chosen.full_name || chosen.phone} (لمدة ${durationSec} ثانية).`)
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'latest-lucky-wheel'] })
+      await queryClient.invalidateQueries({ queryKey: ['live-lucky-wheel'] })
+    } catch (err) {
+      setWheelFeedback(err instanceof Error ? err.message : 'تعذر إطلاق السحب')
+    } finally {
+      setWheelBusy(false)
+    }
+  }
+
+  async function handleArchiveWheel() {
+    setWheelBusy(true)
+    try {
+      await supabase
+        .from('lucky_wheel_draws')
+        .update({ status: 'cancelled' })
+        .in('status', ['spinning', 'finished'])
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'latest-lucky-wheel'] })
+      await queryClient.invalidateQueries({ queryKey: ['live-lucky-wheel'] })
+      setWheelFeedback('تم إخفاء عجلة الحظ من شاشات المستخدمين.')
+    } finally {
+      setWheelBusy(false)
+    }
+  }
 
   const zeroPriceCourses = courses.filter((c) => c.is_published && c.price_egp <= 0).length
   const missingBank = !bank?.vodafone_cash && !bank?.instapay && !bank?.account_number
@@ -235,6 +379,7 @@ export function AdminDashboardPage() {
             { label: 'شهادات بانتظار المراجعة', count: pendingCertReviews, to: '/admin/exams', cta: 'مراجعة الشهادات' },
             { label: 'طلبات المنحة والـ VIP', count: (counts?.scholarships ?? 0) + pendingVipSubs, to: '/admin/scholarship', cta: 'مراجعة الطلبات' },
             { label: 'طلبات المنتجات والملازم', count: counts?.orders ?? 0, to: '/admin/products', cta: 'مراجعة الطلبات' },
+            { label: 'صور تثبيت Google Play (+50 نقطة)', count: pendingPlayClaims, to: '#play-claims', cta: 'مراجعة الصور' },
           ].map((item) => {
             const urgent = item.count > 0
             return (
@@ -490,6 +635,170 @@ export function AdminDashboardPage() {
           </div>
         </div>
       )}
+
+      {/* Google Play Install Claims (+50 pts) & Live Cloud AI Lucky Wheel */}
+      <section id="play-claims" className="grid gap-6 lg:grid-cols-2">
+        <Card className="space-y-4 border-2 border-gold-300/60">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Smartphone className="h-5 w-5 text-gold-600" />
+              <h2 className="text-base font-bold text-navy-900">مراجعة صور تثبيت التطبيق من Google Play (+50 نقطة)</h2>
+            </div>
+            {pendingPlayClaims > 0 && (
+              <span className="rounded-full bg-rose-600 px-2.5 py-0.5 text-xs font-extrabold text-white">
+                {pendingPlayClaims} معلق
+              </span>
+            )}
+          </div>
+          {playClaims.length === 0 ? (
+            <p className="text-xs text-navy-500">لا توجد طلبات تثبيت من Google Play حتى الآن.</p>
+          ) : (
+            <div className="max-h-96 space-y-2.5 overflow-y-auto pr-1">
+              {playClaims.map((claim) => {
+                const student = profiles.find((p) => p.id === claim.student_id)
+                return (
+                <div
+                  key={claim.id}
+                  className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border p-3 text-xs ${
+                    claim.status === 'pending'
+                      ? 'border-amber-300 bg-amber-50/70'
+                      : claim.status === 'approved'
+                        ? 'border-emerald-200 bg-emerald-50/50'
+                        : 'border-rose-200 bg-rose-50/50'
+                  }`}
+                >
+                  <div className="space-y-0.5">
+                    <p className="font-bold text-navy-950">{student?.full_name || student?.phone || 'طالب'}</p>
+                    {student?.phone && (
+                      <p className="text-[11px] text-navy-500" dir="ltr">
+                        {student.phone}
+                      </p>
+                    )}
+                    <p className="text-[11px] text-navy-600">{formatDateTimeAr(claim.created_at)}</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void openReceipt(claim.screenshot_path)}
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      معاينة الصورة
+                    </Button>
+                    {claim.status === 'pending' ? (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="gold"
+                          loading={claimBusyId === claim.id}
+                          onClick={() => handleDecidePlayClaim(claim, true)}
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          اعتماد (+50 نقطة)
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          loading={claimBusyId === claim.id}
+                          onClick={() => handleDecidePlayClaim(claim, false)}
+                        >
+                          <XCircle className="h-3.5 w-3.5" />
+                          رفض
+                        </Button>
+                      </>
+                    ) : (
+                      <span
+                        className={`rounded-lg px-2 py-1 text-[11px] font-bold ${
+                          claim.status === 'approved'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-rose-100 text-rose-800'
+                        }`}
+                      >
+                        {claim.status === 'approved' ? 'معتمد (+50 نقطة)' : 'مرفوض'}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                )
+              })}
+            </div>
+          )}
+        </Card>
+
+        <Card className="space-y-4 border-2 border-navy-200">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-gold-600" />
+              <h2 className="text-base font-bold text-navy-900">عجلة الحظ المباشرة (سحب Cloud AI)</h2>
+            </div>
+            {latestWheelDraw && (
+              <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                آخر سحب: {latestWheelDraw.winner_name}
+              </span>
+            )}
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input
+              label="عنوان السحب المباشر"
+              value={wheelTitle}
+              onChange={(e) => setWheelTitle(e.target.value)}
+            />
+            <Input
+              label="الجائزة المعروضة"
+              value={wheelPrize}
+              onChange={(e) => setWheelPrize(e.target.value)}
+            />
+            <Input
+              label="مدة دوران العجلة (بالثواني)"
+              type="number"
+              min={5}
+              max={300}
+              dir="ltr"
+              value={wheelDuration}
+              onChange={(e) => setWheelDuration(e.target.value)}
+            />
+            <Select
+              label="طريقة اختيار الفائز"
+              value={wheelWinnerMode}
+              onChange={(e) => setWheelWinnerMode(e.target.value as 'weighted' | 'manual')}
+              options={[
+                { value: 'weighted', label: 'عشوائي موزون (الأعلى نقاطاً فرصته أكبر)' },
+                { value: 'manual', label: 'تحديد الفائز مسبقاً (يظهر كسحب مباشر)' },
+              ]}
+            />
+          </div>
+          {wheelWinnerMode === 'manual' && (
+            <Select
+              label="اختر الطالب الفائز (من القائمة أو بالإيميل)"
+              value={wheelManualWinnerId}
+              onChange={(e) => setWheelManualWinnerId(e.target.value)}
+              options={[
+                { value: '', label: '— اختر الطالب الفائز —' },
+                ...profiles
+                  .filter((p) => p.role === 'student')
+                  .map((p) => ({
+                    value: p.id,
+                    label: `${p.full_name || 'طالب'} (${p.phone || 'بدون هاتف'}) — ${p.points ?? 0} نقطة`,
+                  })),
+              ]}
+            />
+          )}
+          {wheelFeedback && (
+            <p className="rounded-xl bg-emerald-50 p-2.5 text-xs font-bold text-emerald-800">{wheelFeedback}</p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button variant="gold" loading={wheelBusy} onClick={handleStartLiveWheel}>
+              <Sparkles className="h-4 w-4" />
+              بدء السحب المباشر الآن أمام الجميع
+            </Button>
+            {latestWheelDraw && (
+              <Button variant="outline" loading={wheelBusy} onClick={handleArchiveWheel}>
+                إخفاء السحب الحالي من الموقع
+              </Button>
+            )}
+          </div>
+        </Card>
+      </section>
     </div>
   )
 }

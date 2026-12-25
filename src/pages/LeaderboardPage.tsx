@@ -1,5 +1,6 @@
+import { Link } from 'react-router-dom'
 import { useState } from 'react'
-import { Crown, Sparkles, Trophy } from 'lucide-react'
+import { Crown, Smartphone, Sparkles, Trophy } from 'lucide-react'
 import { GoldBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -10,7 +11,7 @@ import { useAwardPointsAdmin, useLeaderboard, useWheelPrizes } from '@/features/
 import { useAllProfiles } from '@/features/profile/useProfile'
 
 export function LeaderboardPage() {
-  const { isAdmin } = useAuth()
+  const { isAdmin, profile } = useAuth()
   const { data: leaders = [], isLoading } = useLeaderboard()
   const { data: prizes = [] } = useWheelPrizes()
   const { data: profiles = [] } = useAllProfiles()
@@ -59,6 +60,48 @@ export function LeaderboardPage() {
           اجمع النقاط من الاختبارات والفوازير ودعوة الأصدقاء! أصحاب العضوية الذهبية (المنحة الشاملة) يظهرون بالشارة الذهبية.
         </p>
       </div>
+
+      {/* Cloud AI Giveaway Winning Chance Card */}
+      {(() => {
+        const myPoints = profile?.points ?? 0
+        const totalPoints = leaders.reduce((sum, l) => sum + (l.points || 0), 0)
+        const chancePct =
+          totalPoints > 0 && myPoints > 0 ? Math.max(0.5, (myPoints / totalPoints) * 100).toFixed(1) : '0.0'
+        return (
+          <Card className="border-2 border-gold-400 bg-gradient-to-l from-navy-950 via-navy-900 to-navy-950 text-white">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1.5">
+                <div className="inline-flex items-center gap-2 rounded-full bg-gold-500/20 px-3 py-1 text-xs font-bold text-gold-300">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  السحب المباشر على حساب Cloud AI / ChatGPT Plus
+                </div>
+                <h2 className="text-lg font-extrabold text-white">
+                  نقاطك الحالية:{' '}
+                  <span className="text-gold-400">{myPoints} نقطة</span>
+                  {profile && (
+                    <span className="mr-2 text-sm font-bold text-emerald-300">
+                      (فرصة فوزك في السحب: {chancePct}%)
+                    </span>
+                  )}
+                </h2>
+                <p className="text-xs leading-relaxed text-navy-200">
+                  كل نقطة إضافية تقرّبك أكثر من الفوز في السحب المباشر على حساب Cloud AI! حمّل التطبيق من Google Play وارفع صورة التثبيت لتحصل على{' '}
+                  <strong className="text-gold-300">+50 نقطة فورية</strong> بعد مراجعة الإدارة.
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <Link
+                  to="/student"
+                  className="inline-flex items-center gap-2 rounded-xl bg-gold-500 px-4 py-2.5 text-xs font-extrabold text-navy-950 shadow transition hover:bg-gold-400"
+                >
+                  <Smartphone className="h-4 w-4" />
+                  حمّل التطبيق (+50 نقطة)
+                </Link>
+              </div>
+            </div>
+          </Card>
+        )
+      })()}
 
       {/* Admin Lucky Wheel */}
       {isAdmin && (

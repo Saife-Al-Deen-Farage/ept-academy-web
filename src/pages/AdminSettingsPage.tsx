@@ -206,6 +206,20 @@ export function AdminSettingsPage() {
               <Input label="رقم واتساب الدعم الفني" value={site.whatsapp_support} onChange={(e) => setSite({ ...site, whatsapp_support: e.target.value })} dir="ltr" />
               <Input label="البريد الإلكتروني" value={site.email} onChange={(e) => setSite({ ...site, email: e.target.value })} dir="ltr" />
               <Input label="العنوان" value={site.address} onChange={(e) => setSite({ ...site, address: e.target.value })} />
+              <Input
+                label="رابط مجموعة Google Group (للمختبرين على Google Play)"
+                value={site.google_group_url || ''}
+                onChange={(e) => setSite({ ...site, google_group_url: e.target.value })}
+                placeholder="https://groups.google.com/g/ept-academy-testers"
+                dir="ltr"
+              />
+              <Input
+                label="رابط التطبيق على متجر Google Play"
+                value={site.google_play_url || ''}
+                onChange={(e) => setSite({ ...site, google_play_url: e.target.value })}
+                placeholder="https://play.google.com/store/apps/details?id=..."
+                dir="ltr"
+              />
 
               <div className="space-y-2 border-t border-navy-100 pt-3">
                 <div className="flex items-center justify-between">

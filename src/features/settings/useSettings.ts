@@ -21,6 +21,8 @@ export const emptySiteSettings: SiteSettings = {
   whatsapp_support: '',
   email: '',
   address: '',
+  google_group_url: '',
+  google_play_url: '',
   social_links: [],
 }
 

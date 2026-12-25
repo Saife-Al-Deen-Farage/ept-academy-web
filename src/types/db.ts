@@ -59,6 +59,8 @@ export interface SiteSettings {
   whatsapp_support: string
   email: string
   address: string
+  google_group_url?: string
+  google_play_url?: string
   social_links: SocialLink[]
 }
 
@@ -157,6 +159,87 @@ export interface Database {
           name_en?: string
           sort_order?: number
           is_active?: boolean
+        }
+        Relationships: []
+      }
+      app_install_claims: {
+        Row: {
+          id: string
+          student_id: string
+          screenshot_path: string
+          status: string
+          points_awarded: number
+          decision_reason: string | null
+          decided_by: string | null
+          decided_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          student_id: string
+          screenshot_path: string
+          status?: string
+          points_awarded?: number
+          decision_reason?: string | null
+          decided_by?: string | null
+          decided_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          student_id?: string
+          screenshot_path?: string
+          status?: string
+          points_awarded?: number
+          decision_reason?: string | null
+          decided_by?: string | null
+          decided_at?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      lucky_wheel_draws: {
+        Row: {
+          id: string
+          title_ar: string
+          prize_ar: string
+          participants: Array<{ id: string; name: string; points: number }>
+          winner_id: string | null
+          winner_name: string
+          spin_duration_seconds: number
+          starts_at: string
+          ends_at: string
+          status: string
+          created_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          title_ar?: string
+          prize_ar?: string
+          participants?: Array<{ id: string; name: string; points: number }>
+          winner_id?: string | null
+          winner_name?: string
+          spin_duration_seconds?: number
+          starts_at?: string
+          ends_at: string
+          status?: string
+          created_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          title_ar?: string
+          prize_ar?: string
+          participants?: Array<{ id: string; name: string; points: number }>
+          winner_id?: string | null
+          winner_name?: string
+          spin_duration_seconds?: number
+          starts_at?: string
+          ends_at?: string
+          status?: string
+          created_by?: string | null
+          created_at?: string
         }
         Relationships: []
       }
@@ -1827,6 +1910,8 @@ export type ScholarshipItem = TableRow<'scholarship_items'>
 export type ScholarshipEnrollment = TableRow<'scholarship_enrollments'>
 export type Product = TableRow<'products'>
 export type Lead = TableRow<'leads'>
+export type AppInstallClaim = TableRow<'app_install_claims'>
+export type LuckyWheelDraw = TableRow<'lucky_wheel_draws'>
 export type ProductOrder = TableRow<'product_orders'>
 export type Announcement = TableRow<'announcements'>
 export type Honor = TableRow<'honors'>
