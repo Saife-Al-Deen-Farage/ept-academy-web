@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { Award, Bell, Clock, Copy, Gift, MessageCircle } from 'lucide-react'
+import { Award, Bell, BookOpen, Clock, Copy, Gift, MessageCircle } from 'lucide-react'
 import { CertificateCard } from '@/components/CertificateCard'
 import { Pill, StatusBadge } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
+import { CollapsibleSection } from '@/components/ui/CollapsibleSection'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { useAuth } from '@/features/auth/useAuth'
 import { useCancelEnrollment, useMyEnrollments } from '@/features/enrollments/useEnrollments'
@@ -99,32 +100,43 @@ export function StudentCoursesPage() {
 
       {/* Student Certificates & Pending Fees */}
       {myCerts.length > 0 && (
-        <section className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Award className="h-4 w-4 text-gold-600" />
-              <h2 className="text-base font-bold text-navy-900">شهاداتي ورسوم الشهادات ({myCerts.length})</h2>
-            </div>
-            <ButtonLink to="/certificates" size="sm" variant="outline">
-              صفحة الامتحانات والشهادات
-            </ButtonLink>
-          </div>
+        <CollapsibleSection
+          title="شهاداتي ورسوم الشهادات"
+          subtitle="اضغط لعرض شهاداتك المعتمدة، التحميل والطباعة، أو متابعة رسوم الشهادات"
+          icon={<Award className="h-5 w-5" />}
+          badge={myCerts.length}
+          defaultOpen={false}
+        >
           <div className="space-y-4">
-            {myCerts.map((cert) => (
-              <CertificateCard key={cert.id} cert={cert} />
-            ))}
+            <div className="flex justify-end">
+              <ButtonLink to="/certificates" size="sm" variant="outline">
+                صفحة الامتحانات والشهادات
+              </ButtonLink>
+            </div>
+            <div className="space-y-4">
+              {myCerts.map((cert) => (
+                <CertificateCard key={cert.id} cert={cert} />
+              ))}
+            </div>
           </div>
-        </section>
+        </CollapsibleSection>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-navy-900">دوراتي وطلبات التسجيل</h1>
-        <ButtonLink to="/courses" size="sm" variant="outline">
-          تصفح الدورات
-        </ButtonLink>
-      </div>
+      <CollapsibleSection
+        title="دوراتي وطلبات التسجيل"
+        subtitle="اضغط لعرض دوراتك المسجلة، حالة طلبات التسجيل، وحالة سداد الرسوم"
+        icon={<BookOpen className="h-5 w-5" />}
+        badge={enrollments.length}
+        defaultOpen={false}
+      >
+        <div className="space-y-4">
+          <div className="flex justify-end">
+            <ButtonLink to="/courses" size="sm" variant="outline">
+              تصفح الدورات
+            </ButtonLink>
+          </div>
 
-      {enrollments.length === 0 ? (
+          {enrollments.length === 0 ? (
         <EmptyState
           title="لم تسجل في أي دورة بعد"
           description="اختر دورة من قائمة الدورات وأرسل طلب تسجيل."
@@ -287,6 +299,8 @@ export function StudentCoursesPage() {
           })}
         </div>
       )}
+        </div>
+      </CollapsibleSection>
     </div>
   )
 }
