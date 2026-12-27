@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { AnimatePresence } from 'framer-motion'
 import { Award, CheckCircle2, Clock, ExternalLink, KeyRound, Lock, PlayCircle } from 'lucide-react'
+import { CourseReelSidebar } from '@/components/CourseReelAd'
 import { Pill } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -18,6 +20,11 @@ import { useCourse } from '@/features/courses/useCourses'
 import { useMyEnrollments, useRequestEnrollment } from '@/features/enrollments/useEnrollments'
 import { coursePaymentSummary, useMyPayments } from '@/features/payments/usePayments'
 import { calculateDiscount, lookupPromoCode } from '@/features/promo/usePromoCodes'
+import {
+  INTENSIVE_COURSE_ID,
+  INTENSIVE_REEL_DISMISS_KEY,
+  openIntensiveReelModal,
+} from '@/lib/promoReel'
 import { publicMediaUrl } from '@/lib/storage'
 import { formatEgp, getErrorMessage, safeUrl } from '@/lib/utils'
 import type { PromoCode } from '@/types/db'
@@ -44,6 +51,22 @@ export function CourseDetailPage() {
   const [verifiedInvitePromo, setVerifiedInvitePromo] = useState<PromoCode | null>(null)
   const [inviteChecking, setInviteChecking] = useState(false)
   const [inviteErr, setInviteErr] = useState('')
+  const [reelDismissed, setReelDismissed] = useState<boolean>(() => {
+    try {
+      return typeof window !== 'undefined' && localStorage.getItem(INTENSIVE_REEL_DISMISS_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+
+  function dismissReel() {
+    setReelDismissed(true)
+    try {
+      localStorage.setItem(INTENSIVE_REEL_DISMISS_KEY, '1')
+    } catch {
+      // ignore storage failure
+    }
+  }
 
   useEffect(() => {
     if (!course?.require_invite_code) return
@@ -138,7 +161,10 @@ export function CourseDetailPage() {
     }
   }
 
+  const showReelSidebar = course.id === INTENSIVE_COURSE_ID && !reelDismissed
+
   return (
+    <div className={showReelSidebar ? 'grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_310px]' : undefined}>
     <Card className="space-y-5">
       {cover && <img src={cover} alt={course.title_ar} className="max-h-80 w-full rounded-2xl bg-navy-950/5 object-contain" />}
 
@@ -512,5 +538,13 @@ export function CourseDetailPage() {
         </div>
       )}
     </Card>
+    {course.id === INTENSIVE_COURSE_ID && (
+      <AnimatePresence>
+        {!reelDismissed && (
+          <CourseReelSidebar onDismiss={dismissReel} onExpand={openIntensiveReelModal} />
+        )}
+      </AnimatePresence>
+    )}
+    </div>
   )
 }

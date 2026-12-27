@@ -1,11 +1,12 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Bell, Bot, Film, MessageCircle, MessageSquare, Sparkles, X } from 'lucide-react'
+import { Bell, Bot, Film, MessageCircle, MessageSquare, Play, Sparkles, X } from 'lucide-react'
 import { useAuth } from '@/features/auth/useAuth'
 import { useAdminCounts } from '@/features/revenue/useRevenue'
 import { useSiteSettings } from '@/features/settings/useSettings'
 import { useMySupportMessages } from '@/features/support/useSupportMessages'
+import { INTENSIVE_REEL_EVENT } from '@/lib/promoReel'
 import { showSystemNotification } from '@/lib/pushNotify'
 
 const LazyAcademyAssistant = lazy(() =>
@@ -19,6 +20,9 @@ const LazyPromoVideoPlayer = lazy(() =>
 )
 const LazyLiveLuckyWheel = lazy(() =>
   import('@/components/LiveLuckyWheel').then((m) => ({ default: m.LiveLuckyWheel }))
+)
+const LazyCourseReelModal = lazy(() =>
+  import('@/components/CourseReelAd').then((m) => ({ default: m.CourseReelModal }))
 )
 
 interface FloatingHubProps {
@@ -34,11 +38,13 @@ export function FloatingHub({ waHref }: FloatingHubProps) {
   const [assistantOpen, setAssistantOpen] = useState(false)
   const [supportOpen, setSupportOpen] = useState(false)
   const [videoOpen, setVideoOpen] = useState(false)
+  const [reelOpen, setReelOpen] = useState(false)
 
   // Track if lazy panels have been requested at least once (so chunks load on demand only)
   const [assistantMounted, setAssistantMounted] = useState(false)
   const [supportMounted, setSupportMounted] = useState(false)
   const [videoMounted, setVideoMounted] = useState(false)
+  const [reelMounted, setReelMounted] = useState(false)
 
   const [bannerDismissed, setBannerDismissed] = useState(false)
   const lastNotifiedIdRef = useRef<string | null>(null)
@@ -92,6 +98,17 @@ export function FloatingHub({ waHref }: FloatingHubProps) {
     }
     window.addEventListener('ept:open-assistant', onOpenAssistant)
     return () => window.removeEventListener('ept:open-assistant', onOpenAssistant)
+  }, [])
+
+  // Global custom event to open the Intensive Course Reel modal from anywhere
+  useEffect(() => {
+    const onOpenReel = () => {
+      setReelMounted(true)
+      setReelOpen(true)
+      setMenuOpen(false)
+    }
+    window.addEventListener(INTENSIVE_REEL_EVENT, onOpenReel)
+    return () => window.removeEventListener(INTENSIVE_REEL_EVENT, onOpenReel)
   }, [])
 
   // Close menu with Escape key
@@ -189,6 +206,21 @@ export function FloatingHub({ waHref }: FloatingHubProps) {
               transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
               className="flex flex-col items-start gap-2"
             >
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false)
+                  setReelMounted(true)
+                  setReelOpen(true)
+                }}
+                className="flex items-center gap-2.5 rounded-full border border-gold-400/70 bg-gradient-to-l from-navy-950 via-navy-900 to-navy-950 px-4 py-2.5 text-xs font-bold text-gold-200 shadow-lift transition hover:scale-[1.03]"
+              >
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gold-400 text-navy-950">
+                  <Play className="h-3.5 w-3.5 fill-current" />
+                </span>
+                <span>إعلان مبادرة الإجازة المكثفة</span>
+              </button>
+
               <button
                 type="button"
                 onClick={openAssistant}
@@ -308,6 +340,9 @@ export function FloatingHub({ waHref }: FloatingHubProps) {
           />
         )}
         <LazyLiveLuckyWheel />
+        {reelMounted && (
+          <LazyCourseReelModal open={reelOpen} onClose={() => setReelOpen(false)} />
+        )}
       </Suspense>
     </>
   )

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowRight, BookOpen, ChevronLeft, GraduationCap, Laptop, Layers, Tag } from 'lucide-react'
+import { ArrowRight, BookOpen, ChevronLeft, GraduationCap, Laptop, Layers, Play, Tag } from 'lucide-react'
 import { Pill } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { InteractiveCard } from '@/components/ui/Motion'
 import { useCourses, useDepartments } from '@/features/courses/useCourses'
+import { INTENSIVE_COURSE_ID, openIntensiveReelModal } from '@/lib/promoReel'
 import { publicMediaUrl } from '@/lib/storage'
 import { formatEgp } from '@/lib/utils'
 
@@ -347,9 +348,22 @@ export function CoursesPage() {
                     </div>
                     <p className="text-xs text-navy-400">{course.duration_text}</p>
                   </div>
-                  <ButtonLink to={`/courses/${course.id}`} size="sm" variant="primary">
-                    عرض الدورة
-                  </ButtonLink>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {course.id === INTENSIVE_COURSE_ID && (
+                      <Button
+                        size="sm"
+                        variant="gold"
+                        onClick={openIntensiveReelModal}
+                        title="مشاهدة فيديو إعلان المبادرة"
+                      >
+                        <Play className="h-3.5 w-3.5 fill-current" />
+                        فيديو الإعلان
+                      </Button>
+                    )}
+                    <ButtonLink to={`/courses/${course.id}`} size="sm" variant="primary">
+                      عرض الدورة
+                    </ButtonLink>
+                  </div>
                 </div>
               </InteractiveCard>
             )

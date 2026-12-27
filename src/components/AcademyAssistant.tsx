@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { Bot, Check, MessageSquareHeart, RefreshCw, Send, ShieldAlert, Sparkles, X } from 'lucide-react'
+import { Bot, Check, MessageSquareHeart, Play, RefreshCw, Send, ShieldAlert, Sparkles, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { useAuth } from '@/features/auth/useAuth'
 import { useLiveRooms } from '@/features/community/useCommunity'
@@ -15,6 +15,7 @@ import { runAdminPlatformHealthAudit } from '@/features/admin/usePlatformHealthA
 import { buildInstallmentSchedule, summarizeInstallments } from '@/features/scholarship/installments'
 import { useFeaturedScholarship, useMyScholarshipEnrollments } from '@/features/scholarship/useScholarship'
 import { useBankSettings, useSiteSettings } from '@/features/settings/useSettings'
+import { openIntensiveReelModal } from '@/lib/promoReel'
 import { supabase } from '@/lib/supabase'
 import { formatEgp } from '@/lib/utils'
 import type { AiFollowup } from '@/types/db'
@@ -25,9 +26,13 @@ interface ChatMsg {
   suggestions?: string[]
   links?: Array<{ label: string; to: string }>
   escalated?: boolean
+  actionReel?: boolean
   modelUsed?: string
   debugNote?: string
 }
+
+const REEL_QUERY_RE =
+  /فيديو|ريل|ريلز|إعلان.*مكثف|اعلان.*مكثف|إعلان.*إجازة|اعلان.*اجازة|إعلان.*مبادرة|اعلان.*مبادرة|إعلان.*الدورة|اعلان.*الدورة|شغل.*إعلان|شغل.*اعلان|هات.*إعلان|هات.*اعلان|فين.*إعلان|فين.*اعلان|video|reel/i
 
 function renderChatText(text: string) {
   const segments = text.split(/(\*\*[^*]+\*\*)/g)
@@ -310,6 +315,18 @@ export function AcademyAssistant({ controlledOpen, onOpenChange, hideTrigger = f
       return
     }
 
+    if (REEL_QUERY_RE.test(q)) {
+      openIntensiveReelModal()
+      pushReply({
+        role: 'bot',
+        text: `أكيد يا ${firstName}! 🎬 شغّلت لك فيديو **مبادرة EPT Academy لطلاب كل الكليات** اللي بيشرح تفاصيل العرض المكثف للإجازة.\nتقدر تقفله أو تكبّره براحتك، ولو عايز ترجعله تاني هتلاقيه فوق زر المساعد الذكي مباشرةً!`,
+        suggestions: ['احكيلي عن عرض الـ 350 ج.م', 'إزاي أجيب كود الدعوة من الليدر؟', 'إيه طريقة الدفع؟'],
+        actionReel: true,
+        debugNote,
+      })
+      return
+    }
+
     if (/مش فاهم|مستوعب|غب|مش شغال|انسان|بشري|اكلم الادمن|أكلم الأدمن|مشكلة|تواصل/.test(q)) {
       pushReply({
         role: 'bot',
@@ -529,12 +546,17 @@ export function AcademyAssistant({ controlledOpen, onOpenChange, hideTrigger = f
         runLocalPersonalFallback(trimmed, data?.fallbackReason || 'API_FALLBACK')
         return
       }
+      const shouldOpenReel = Boolean(data.openPromoReel) || REEL_QUERY_RE.test(trimmed)
+      if (shouldOpenReel) {
+        openIntensiveReelModal()
+      }
       pushReply({
         role: 'bot',
         text: String(data.reply),
         suggestions: Array.isArray(data.suggestions) && data.suggestions.length > 0 ? data.suggestions : undefined,
         links: Array.isArray(data.links) && data.links.length > 0 ? data.links : undefined,
         escalated: Boolean(data.escalate),
+        actionReel: shouldOpenReel,
         modelUsed: typeof data.modelUsed === 'string' && data.modelUsed ? data.modelUsed : undefined,
       })
       if (data.escalate && !user) {
@@ -920,6 +942,18 @@ export function AcademyAssistant({ controlledOpen, onOpenChange, hideTrigger = f
                         {s}
                       </button>
                     ))}
+                  </div>
+                )}
+                {m.actionReel && (
+                  <div className="mt-2.5">
+                    <button
+                      type="button"
+                      onClick={openIntensiveReelModal}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-gold-400 px-3 py-1.5 text-[11px] font-extrabold text-navy-950 transition hover:bg-gold-300"
+                    >
+                      <Play className="h-3.5 w-3.5 fill-current" />
+                      <span>تشغيل فيديو إعلان المبادرة</span>
+                    </button>
                   </div>
                 )}
                 {m.links && m.links.length > 0 && (

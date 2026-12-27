@@ -300,6 +300,7 @@ export default async function handler(req, res) {
 العنوان: ${siteSetting.address || 'سوهاج – جهينة'}
 الهاتف: ${siteSetting.phone || '01203246226'} | واتساب الدعم: ${siteSetting.whatsapp_support || '01003164911'}
 الدفع: فودافون كاش (${bankSetting.vodafone_cash || 'راجع صفحة الدفع'}) | إنستاباي (${bankSetting.instapay || 'راجع صفحة الدفع'})
+فيديو إعلان مبادرة الإجازة المكثفة (YouTube Reel): https://www.youtube.com/watch?v=N9xyDPTF44U — يشرح تفاصيل مبادرة EPT Academy لطلاب كل الكليات والعرض المكثف.
 
 الدورات المتاحة:
 ${coursesText || 'لا توجد دورات منشورة حالياً.'}
@@ -323,9 +324,11 @@ ${studentContext}
   "links": [],
   "escalate": false,
   "escalation_reason": "",
+  "open_promo_reel": false,
   "intent": "course_inquiry | pricing_hesitation | scholarship | payment | certificate | escalation | feedback | general",
   "interested_item": "اسم الدورة أو العرض أو المنتج إن ذُكر، وإلا فارغ"
-}`
+}
+ملاحظة: اجعل open_promo_reel = true إذا طلب المستخدم مشاهدة أو تشغيل أو إعادة فتح فيديو/ريلز إعلان مبادرة الإجازة المكثفة أو سأل "فين الفيديو/الإعلان".`
 
   const contents = [
     ...history
@@ -417,6 +420,7 @@ ${studentContext}
     links,
     escalate,
     escalationReason,
+    openPromoReel: Boolean(parsed.open_promo_reel),
     intent,
     interestedItem,
     modelUsed,
