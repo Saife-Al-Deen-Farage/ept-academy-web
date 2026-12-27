@@ -39,6 +39,7 @@
   --shadow-block-gold: 5px 5px 0 0 var(--color-gold-400);
 
   --animate-marquee: marquee 40s linear infinite;
+  --animate-marquee-slow: marquee 32s linear infinite;
   --animate-rise: rise 0.5s ease-out both;
 
   @keyframes marquee {
@@ -62,15 +63,27 @@
   }
 }
 
+:root {
+  --surface-page: #fbfaf6;
+  --surface-card: #ffffff;
+  --surface-subtle: #f4f7fc;
+  --border-subtle: rgba(11, 44, 113, 0.12);
+  --text-primary: #051230;
+  --text-secondary: #1c4096;
+  --text-muted: #526791;
+}
+
 @layer base {
   html {
     font-family: var(--font-sans);
     -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
   }
 
   body {
-    background-color: var(--color-paper);
-    color: var(--color-navy-950);
+    background-color: var(--surface-page);
+    color: var(--text-primary);
+    overflow-x: clip;
   }
 
   ::selection {
@@ -143,6 +156,26 @@
    ========================================================= */
 
 /* 1. Dark Tech Theme & 5. Obsidian Black-Gold VIP Theme */
+html[data-theme="dark_tech"] {
+  --surface-page: #060f26;
+  --surface-card: #0d1b3d;
+  --surface-subtle: rgba(15, 31, 68, 0.85);
+  --border-subtle: rgba(148, 163, 184, 0.22);
+  --text-primary: #f1f5f9;
+  --text-secondary: #e2e8f0;
+  --text-muted: #cbd5e1;
+  color-scheme: dark;
+}
+html[data-theme="obsidian_gold"] {
+  --surface-page: #070709;
+  --surface-card: #121318;
+  --surface-subtle: rgba(24, 24, 30, 0.92);
+  --border-subtle: rgba(246, 188, 51, 0.24);
+  --text-primary: #ffffff;
+  --text-secondary: #f4f4f5;
+  --text-muted: #d4d4d8;
+  color-scheme: dark;
+}
 html[data-theme="dark_tech"] body {
   background-color: #060f26;
   background-image: radial-gradient(circle at top right, rgba(246, 188, 51, 0.08), transparent 45%),
@@ -297,9 +330,11 @@ html[data-theme="obsidian_gold"] .bg-gold-500 * {
   color: #08132e !important;
 }
 html[data-theme="dark_tech"] .bg-gold-50,
+html[data-theme="dark_tech"] .bg-gold-50\/75,
 html[data-theme="dark_tech"] .bg-gold-50\/70,
 html[data-theme="dark_tech"] .bg-gold-50\/40,
 html[data-theme="obsidian_gold"] .bg-gold-50,
+html[data-theme="obsidian_gold"] .bg-gold-50\/75,
 html[data-theme="obsidian_gold"] .bg-gold-50\/70,
 html[data-theme="obsidian_gold"] .bg-gold-50\/40 {
   background-color: rgba(246, 188, 51, 0.14) !important;
@@ -326,11 +361,36 @@ html[data-theme="obsidian_gold"] .bg-amber-50\/80 .text-amber-900 {
 }
 html[data-theme="dark_tech"] .from-gold-50,
 html[data-theme="dark_tech"] .from-navy-50,
+html[data-theme="dark_tech"] .from-white,
 html[data-theme="obsidian_gold"] .from-gold-50,
-html[data-theme="obsidian_gold"] .from-navy-50 {
-  --tw-gradient-from: rgba(19, 36, 82, 0.9) !important;
-  --tw-gradient-to: rgba(13, 27, 61, 0.9) !important;
-  --tw-gradient-via: rgba(19, 36, 82, 0.85) !important;
+html[data-theme="obsidian_gold"] .from-navy-50,
+html[data-theme="obsidian_gold"] .from-white {
+  --tw-gradient-from: rgba(13, 27, 61, 0.96) !important;
+  --tw-gradient-to: rgba(10, 21, 48, 0.96) !important;
+  --tw-gradient-via: rgba(13, 27, 61, 0.94) !important;
+}
+html[data-theme="obsidian_gold"] .from-gold-50,
+html[data-theme="obsidian_gold"] .from-navy-50,
+html[data-theme="obsidian_gold"] .from-white {
+  --tw-gradient-from: rgba(18, 19, 24, 0.98) !important;
+  --tw-gradient-to: rgba(12, 13, 18, 0.98) !important;
+  --tw-gradient-via: rgba(18, 19, 24, 0.96) !important;
+}
+html[data-theme="dark_tech"] .text-gold-700,
+html[data-theme="dark_tech"] .text-gold-800,
+html[data-theme="obsidian_gold"] .text-gold-700,
+html[data-theme="obsidian_gold"] .text-gold-800 {
+  color: #fde68a !important;
+}
+html[data-theme="dark_tech"] .bg-gold-100,
+html[data-theme="dark_tech"] .bg-gold-100.text-gold-700,
+html[data-theme="dark_tech"] .bg-gold-100.text-gold-800,
+html[data-theme="dark_tech"] .bg-gold-100 *,
+html[data-theme="obsidian_gold"] .bg-gold-100,
+html[data-theme="obsidian_gold"] .bg-gold-100.text-gold-700,
+html[data-theme="obsidian_gold"] .bg-gold-100.text-gold-800,
+html[data-theme="obsidian_gold"] .bg-gold-100 * {
+  color: #08132e !important;
 }
 html[data-theme="dark_tech"] .bg-emerald-50,
 html[data-theme="dark_tech"] .bg-emerald-50\/70,
@@ -360,6 +420,43 @@ html[data-theme="dark_tech"] .bg-sky-50,
 html[data-theme="obsidian_gold"] .bg-sky-50 {
   background-color: rgba(14, 165, 233, 0.15) !important;
   color: #bae6fd !important;
+}
+html[data-theme="dark_tech"] .marker,
+html[data-theme="obsidian_gold"] .marker {
+  background-image: linear-gradient(transparent 58%, rgba(246, 188, 51, 0.3) 58%, rgba(246, 188, 51, 0.3) 90%, transparent 90%);
+}
+html[data-theme="dark_tech"] .bg-navy-950\/5,
+html[data-theme="obsidian_gold"] .bg-navy-950\/5 {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+}
+html[data-theme="dark_tech"] .bg-navy-100,
+html[data-theme="obsidian_gold"] .bg-navy-100 {
+  background-color: rgba(30, 58, 138, 0.35) !important;
+}
+html[data-theme="dark_tech"] .divide-navy-50 > :not(:first-child),
+html[data-theme="obsidian_gold"] .divide-navy-50 > :not(:first-child) {
+  border-color: rgba(148, 163, 184, 0.14) !important;
+}
+html[data-theme="dark_tech"] .surface-logo-plate,
+html[data-theme="obsidian_gold"] .surface-logo-plate {
+  background-color: #ffffff !important;
+  color: #0b2c71 !important;
+}
+html[data-theme="dark_tech"] .surface-dark-only,
+html[data-theme="obsidian_gold"] .surface-dark-only {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+  color: #ffffff !important;
+}
+html[data-theme="dark_tech"] .surface-dark-only:hover,
+html[data-theme="obsidian_gold"] .surface-dark-only:hover {
+  background-color: rgba(255, 255, 255, 0.2) !important;
+}
+html[data-theme="dark_tech"] .pattern-grid,
+html[data-theme="obsidian_gold"] .pattern-grid {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.04) 1px, transparent 1px);
+  background-size: 28px 28px;
 }
 
 /* 2. Festive / Eid & Ramadan Theme */

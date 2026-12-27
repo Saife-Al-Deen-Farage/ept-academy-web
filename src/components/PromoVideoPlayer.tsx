@@ -30,7 +30,17 @@ function extractYouTubeId(rawUrl: string): string | null {
   return null
 }
 
-export function PromoVideoPlayer() {
+interface PromoVideoPlayerProps {
+  controlledOpen?: boolean
+  onClose?: () => void
+  modalMode?: boolean
+}
+
+export function PromoVideoPlayer({
+  controlledOpen,
+  onClose,
+  modalMode = false,
+}: PromoVideoPlayerProps = {}) {
   const { pathname } = useLocation()
   const { data: site } = useSiteSettings()
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
@@ -57,6 +67,7 @@ export function PromoVideoPlayer() {
   }, [videoId])
 
   if (!enabled || !videoId || hiddenRoute) return null
+  if (modalMode && !controlledOpen) return null
 
   const embedSrc = `https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1&loop=1&playlist=${videoId}&playsinline=1&rel=0&modestbranding=1&enablejsapi=1`
 
@@ -79,6 +90,10 @@ export function PromoVideoPlayer() {
   }
 
   function handleClose() {
+    if (modalMode) {
+      onClose?.()
+      return
+    }
     setClosed(true)
     try {
       localStorage.setItem(DISMISS_KEY, '1')
@@ -95,6 +110,59 @@ export function PromoVideoPlayer() {
     } catch {
       // ignore
     }
+  }
+
+  if (modalMode) {
+    return (
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/75 p-4 backdrop-blur-xs print:hidden"
+        onClick={handleClose}
+      >
+        <div
+          className="w-full max-w-2xl overflow-hidden rounded-3xl border-2 border-gold-400/80 bg-navy-950 shadow-2xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-center justify-between gap-2 bg-navy-900 px-4 py-3 text-white">
+            <div className="flex items-center gap-2 min-w-0">
+              <Film className="h-4 w-4 shrink-0 text-gold-400" />
+              <span className="truncate text-sm font-bold text-gold-200">جولة سريعة في منصة أكاديمية EPT</span>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={toggleMute}
+                aria-label={muted ? 'تشغيل الصوت' : 'كتم الصوت'}
+                title={muted ? 'تشغيل الصوت' : 'كتم الصوت'}
+                className="inline-flex items-center gap-1 rounded-xl bg-white/10 px-2.5 py-1.5 text-xs font-bold text-gold-300 transition hover:bg-white/20"
+              >
+                {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+                <span>{muted ? 'تشغيل الصوت' : 'كتم'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleClose}
+                aria-label="إغلاق الفيديو"
+                title="إغلاق الفيديو"
+                className="rounded-xl bg-rose-500/85 p-1.5 text-white transition hover:bg-rose-600"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="relative aspect-video w-full bg-black">
+            <iframe
+              ref={iframeRef}
+              src={embedSrc}
+              title="فيديو تعريفي بمنصة أكاديمية EPT"
+              allow="autoplay; encrypted-media; picture-in-picture"
+              allowFullScreen
+              className="h-full w-full border-0"
+            />
+          </div>
+        </div>
+      </div>
+    )
   }
 
   if (closed || minimized) {

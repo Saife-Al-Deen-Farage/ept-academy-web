@@ -17,7 +17,7 @@ interface TableProps<T> {
 
 export function Table<T>({ columns, data, getRowKey, footer }: TableProps<T>) {
   return (
-    <div className="overflow-x-auto rounded-2xl border border-navy-100/80 bg-white shadow-soft">
+    <div className="overflow-x-auto rounded-2xl border border-navy-100/90 bg-white shadow-soft">
       <table className="w-full text-right text-sm">
         <thead className="border-b border-navy-100 bg-navy-50/60 text-xs font-semibold text-navy-600">
           <tr>

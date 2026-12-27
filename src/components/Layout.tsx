@@ -1,15 +1,26 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, Bell, MapPin, Megaphone, Menu, MessageCircle, Moon, RefreshCw, Sun, X } from 'lucide-react'
+import { AnimatePresence, motion } from 'framer-motion'
+import {
+  ArrowRight,
+  Bell,
+  ChevronDown,
+  LogOut,
+  MapPin,
+  Megaphone,
+  Menu,
+  Moon,
+  RefreshCw,
+  Sun,
+  User,
+  X,
+} from 'lucide-react'
 import { showSystemNotification, subscribeToWebPush } from '@/lib/pushNotify'
 import { supabase } from '@/lib/supabase'
-import { AcademyAssistant } from '@/components/AcademyAssistant'
+import { FloatingHub } from '@/components/FloatingHub'
+import { FooterAccreditationsBar } from '@/components/FooterAccreditationsBar'
 import { InstallAppButton } from '@/components/InstallAppButton'
-import { LiveLuckyWheel } from '@/components/LiveLuckyWheel'
-import { MascotBuddy } from '@/components/MascotBuddy'
-import { PromoVideoPlayer } from '@/components/PromoVideoPlayer'
-import { StudentSupportWidget } from '@/components/StudentSupportWidget'
 import { GoldBadge } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { useAuth } from '@/features/auth/useAuth'
@@ -90,6 +101,8 @@ export function Layout() {
   const unreadInboxCount = unreadMessagesCount + newLeadsCount
   const inboxBadgeText = unreadInboxCount > 99 ? '+99' : String(unreadInboxCount)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false)
+  const accountMenuRef = useRef<HTMLDivElement | null>(null)
   const [userTheme, setUserTheme] = useState<'dark_tech' | 'obsidian_gold' | 'classic' | null>(() => {
     if (typeof window === 'undefined') return null
     const saved = localStorage.getItem('ept_user_theme')
@@ -197,11 +210,36 @@ export function Layout() {
     }
   }
 
-  const effectiveTheme = userTheme ?? theme?.id ?? 'dark_tech'
+  const effectiveTheme = userTheme ?? theme?.id ?? 'classic'
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', effectiveTheme)
   }, [effectiveTheme])
+
+  // Close menus on route change
+  useEffect(() => {
+    setMenuOpen(false)
+    setAccountMenuOpen(false)
+  }, [location.pathname])
+
+  // Close desktop account dropdown on outside click or Escape
+  useEffect(() => {
+    if (!accountMenuOpen) return
+    const onPointerDown = (e: MouseEvent) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
+        setAccountMenuOpen(false)
+      }
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAccountMenuOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [accountMenuOpen])
 
   function toggleDarkLight() {
     const isCurrentlyDark = effectiveTheme === 'dark_tech' || effectiveTheme === 'obsidian_gold'
@@ -209,6 +247,8 @@ export function Layout() {
     setUserTheme(next)
     localStorage.setItem('ept_user_theme', next)
   }
+
+  const firstName = profile?.full_name?.trim().split(' ')[0] || 'حسابي'
 
   const hasGold = myScholarships.some((s) => s.status === 'approved' || s.status === 'completed')
   const waHref = site?.whatsapp_support ? whatsappLink(site.whatsapp_support, 'مرحباً، أستفسر عن أكاديمية EPT') : null
@@ -299,20 +339,11 @@ export function Layout() {
             <NavItem to="/certificates" label="الشهادات" />
             <NavItem to="/leaderboard" label="الدوري" />
             <NavItem to="/rooms" label="الغرف" />
-            {user && (
-              <>
-                <NavItem to="/student/courses" label="دوراتي" />
-                <NavItem to="/student/scholarship" label="منحتي" />
-                <NavItem to="/student/payments" label="مدفوعاتي" />
-                <NavItem to="/student/orders" label="طلباتي" />
-                <NavItem to="/student/profile" label="حسابي" />
-              </>
-            )}
             {isAdmin && <NavItem to="/admin" end label="الأدمن" />}
             {!isAdmin && isStaff && (
               <>
                 <NavItem to="/admin/courses" label="إدارة الدورات" />
-                <NavItem to="/admin/exams" label="الامتحانات والأسئلة" />
+                <NavItem to="/admin/exams" label="الامتحانات" />
                 <NavItem to="/admin/promo" label="إشعارات الطلاب" />
               </>
             )}
@@ -322,17 +353,18 @@ export function Layout() {
             <button
               type="button"
               onClick={toggleDarkLight}
+              aria-label={effectiveTheme === 'dark_tech' || effectiveTheme === 'obsidian_gold' ? 'التبديل للوضع الفاتح' : 'التبديل للوضع المظلم'}
               title={effectiveTheme === 'dark_tech' || effectiveTheme === 'obsidian_gold' ? 'التبديل للوضع الفاتح' : 'التبديل للوضع المظلم'}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-navy-200 bg-white text-navy-700 hover:bg-navy-50"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-navy-200 bg-white text-navy-700 transition hover:border-gold-400 hover:bg-navy-50"
             >
               {effectiveTheme === 'dark_tech' || effectiveTheme === 'obsidian_gold' ? <Sun className="h-4 w-4 text-gold-400" /> : <Moon className="h-4 w-4" />}
             </button>
-            <InstallAppButton variant="outline" size="sm" label="تحميل التطبيق" />
+            <InstallAppButton variant="outline" size="sm" label="التطبيق" />
             {isAdmin && (
               <Link
                 to="/admin/inbox"
                 title="صندوق رسائل الطلاب"
-                className="relative flex h-9 items-center gap-1.5 rounded-xl border border-navy-200 bg-white px-2.5 text-xs font-bold text-navy-800 hover:bg-navy-50"
+                className="relative flex h-9 items-center gap-1.5 rounded-xl border border-navy-200 bg-white px-2.5 text-xs font-bold text-navy-800 transition hover:border-gold-400 hover:bg-navy-50"
               >
                 <Bell className={`h-4 w-4 ${unreadInboxCount > 0 ? 'animate-pulse text-rose-600' : 'text-navy-600'}`} />
                 {unreadInboxCount > 0 && (
@@ -344,9 +376,52 @@ export function Layout() {
             )}
             {hasGold && <GoldBadge compact />}
             {user ? (
-              <Button variant="outline" size="sm" onClick={handleSignOut}>
-                خروج
-              </Button>
+              <div ref={accountMenuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setAccountMenuOpen((v) => !v)}
+                  aria-expanded={accountMenuOpen}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-navy-200 bg-white px-3 text-xs font-bold text-navy-900 transition hover:border-gold-400 hover:bg-navy-50"
+                >
+                  <User className="h-3.5 w-3.5 text-gold-600" />
+                  <span className="max-w-[90px] truncate">{firstName}</span>
+                  <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', accountMenuOpen && 'rotate-180')} />
+                </button>
+
+                <AnimatePresence>
+                  {accountMenuOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 6, scale: 0.96 }}
+                      transition={{ duration: 0.16 }}
+                      className="absolute left-0 top-11 z-40 w-56 overflow-hidden rounded-2xl border border-navy-100 bg-white p-1.5 shadow-lift"
+                    >
+                      <div className="border-b border-navy-100 px-3 py-2">
+                        <p className="truncate text-xs font-extrabold text-navy-950">{profile?.full_name || user.email}</p>
+                        <p className="truncate text-[11px] text-navy-500">{user.email}</p>
+                      </div>
+                      <div className="flex flex-col gap-0.5 py-1.5">
+                        <NavItem to="/student/courses" label="دوراتي" onClick={() => setAccountMenuOpen(false)} />
+                        <NavItem to="/student/scholarship" label="منحتي والأقساط" onClick={() => setAccountMenuOpen(false)} />
+                        <NavItem to="/student/payments" label="مدفوعاتي" onClick={() => setAccountMenuOpen(false)} />
+                        <NavItem to="/student/orders" label="طلبات المنتجات" onClick={() => setAccountMenuOpen(false)} />
+                        <NavItem to="/student/profile" label="الملف الشخصي" onClick={() => setAccountMenuOpen(false)} />
+                      </div>
+                      <div className="border-t border-navy-100 pt-1.5">
+                        <button
+                          type="button"
+                          onClick={handleSignOut}
+                          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-bold text-rose-600 transition hover:bg-rose-50"
+                        >
+                          <LogOut className="h-3.5 w-3.5" />
+                          <span>تسجيل الخروج</span>
+                        </button>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
             ) : (
               <>
                 <ButtonLink to="/signin" variant="outline" size="sm">
@@ -360,82 +435,111 @@ export function Layout() {
           </div>
         </div>
 
-        {menuOpen && (
-          <nav className="flex flex-col gap-1 border-t border-navy-100 bg-white px-4 py-3 lg:hidden">
-            <NavItem to="/courses" label="الدورات" onClick={() => setMenuOpen(false)} />
-            <NavItem to="/scholarship" label="المنحة الشاملة" onClick={() => setMenuOpen(false)} />
-            <NavItem to="/kids-coding" label="دبلومة الأطفال" onClick={() => setMenuOpen(false)} />
-            <NavItem to="/products" label="المنتجات الرقمية" onClick={() => setMenuOpen(false)} />
-            <NavItem to="/certificates" label="الشهادات والامتحانات" onClick={() => setMenuOpen(false)} />
-            <NavItem to="/leaderboard" label="دوري النقاط" onClick={() => setMenuOpen(false)} />
-            <NavItem to="/rooms" label="غرف المحاضرات" onClick={() => setMenuOpen(false)} />
-            {user && (
-              <>
-                <NavItem to="/student/courses" label="دوراتي" onClick={() => setMenuOpen(false)} />
-                <NavItem to="/student/scholarship" label="منحتي والأقساط" onClick={() => setMenuOpen(false)} />
-                <NavItem to="/student/payments" label="مدفوعاتي" onClick={() => setMenuOpen(false)} />
-                <NavItem to="/student/orders" label="طلبات المنتجات" onClick={() => setMenuOpen(false)} />
-                <NavItem to="/student/profile" label="الملف الشخصي" onClick={() => setMenuOpen(false)} />
-              </>
-            )}
-            {isAdmin && (
-              <>
-                <NavItem to="/admin" label="لوحة تحكم الأدمن" onClick={() => setMenuOpen(false)} />
-                <NavItem
-                  to="/admin/inbox"
-                  label={unreadInboxCount > 0 ? `رسائل الطلاب (${inboxBadgeText} جديد)` : 'رسائل الطلاب (الإنبوكس)'}
-                  onClick={() => setMenuOpen(false)}
-                />
-              </>
-            )}
-            {!isAdmin && isStaff && (
-              <>
-                <NavItem to="/admin/courses" label="إدارة الدورات" onClick={() => setMenuOpen(false)} />
-                <NavItem to="/admin/exams" label="الامتحانات والأسئلة" onClick={() => setMenuOpen(false)} />
-                <NavItem to="/admin/promo" label="إشعارات الطلاب" onClick={() => setMenuOpen(false)} />
-              </>
-            )}
+        <AnimatePresence>
+          {menuOpen && (
+            <motion.nav
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              className="overflow-hidden border-t border-navy-100 bg-white lg:hidden"
+            >
+              <div className="flex max-h-[80vh] flex-col gap-3 overflow-y-auto px-4 py-4">
+                <div className="space-y-1">
+                  <p className="px-2.5 text-[11px] font-bold text-navy-400">استكشف الأكاديمية</p>
+                  <div className="grid grid-cols-2 gap-1">
+                    <NavItem to="/courses" label="الدورات" onClick={() => setMenuOpen(false)} />
+                    <NavItem to="/scholarship" label="المنحة الشاملة" onClick={() => setMenuOpen(false)} />
+                    <NavItem to="/kids-coding" label="دبلومة الأطفال" onClick={() => setMenuOpen(false)} />
+                    <NavItem to="/products" label="المنتجات الرقمية" onClick={() => setMenuOpen(false)} />
+                    <NavItem to="/certificates" label="الشهادات" onClick={() => setMenuOpen(false)} />
+                    <NavItem to="/leaderboard" label="دوري النقاط" onClick={() => setMenuOpen(false)} />
+                    <NavItem to="/rooms" label="غرف المحاضرات" onClick={() => setMenuOpen(false)} />
+                  </div>
+                </div>
 
-            <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-navy-50 pt-3">
-              <button
-                type="button"
-                onClick={toggleDarkLight}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-navy-200 bg-white px-3 py-1.5 text-xs font-bold text-navy-800 hover:bg-navy-50"
-              >
-                {effectiveTheme === 'dark_tech' || effectiveTheme === 'obsidian_gold' ? (
-                  <>
-                    <Sun className="h-4 w-4 text-gold-400" />
-                    الوضع الفاتح
-                  </>
-                ) : (
-                  <>
-                    <Moon className="h-4 w-4" />
-                    الوضع المظلم
-                  </>
+                {user && (
+                  <div className="space-y-1 border-t border-navy-100 pt-3">
+                    <p className="px-2.5 text-[11px] font-bold text-navy-400">حسابي</p>
+                    <div className="grid grid-cols-2 gap-1">
+                      <NavItem to="/student/courses" label="دوراتي" onClick={() => setMenuOpen(false)} />
+                      <NavItem to="/student/scholarship" label="منحتي والأقساط" onClick={() => setMenuOpen(false)} />
+                      <NavItem to="/student/payments" label="مدفوعاتي" onClick={() => setMenuOpen(false)} />
+                      <NavItem to="/student/orders" label="طلبات المنتجات" onClick={() => setMenuOpen(false)} />
+                      <NavItem to="/student/profile" label="الملف الشخصي" onClick={() => setMenuOpen(false)} />
+                    </div>
+                  </div>
                 )}
-              </button>
-              <InstallAppButton variant="gold" size="sm" label="تحميل التطبيق" />
-              {user ? (
-                <>
-                  {hasGold && <GoldBadge compact />}
-                  <span className="text-xs text-navy-600 truncate flex-1">{profile?.full_name}</span>
-                  <Button variant="outline" size="sm" onClick={handleSignOut}>
-                    خروج
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <ButtonLink to="/signin" variant="outline" size="sm" className="flex-1" onClick={() => setMenuOpen(false)}>
-                    دخول
-                  </ButtonLink>
-                  <ButtonLink to="/signup" variant="gold" size="sm" className="flex-1" onClick={() => setMenuOpen(false)}>
-                    حساب جديد
-                  </ButtonLink>
-                </>
-              )}
-            </div>
-          </nav>
-        )}
+
+                {(isAdmin || isStaff) && (
+                  <div className="space-y-1 border-t border-navy-100 pt-3">
+                    <p className="px-2.5 text-[11px] font-bold text-navy-400">لوحة التحكم</p>
+                    <div className="flex flex-col gap-1">
+                      {isAdmin && (
+                        <>
+                          <NavItem to="/admin" label="لوحة تحكم الأدمن" onClick={() => setMenuOpen(false)} />
+                          <NavItem
+                            to="/admin/inbox"
+                            label={unreadInboxCount > 0 ? `رسائل الطلاب (${inboxBadgeText} جديد)` : 'رسائل الطلاب (الإنبوكس)'}
+                            onClick={() => setMenuOpen(false)}
+                          />
+                        </>
+                      )}
+                      {!isAdmin && isStaff && (
+                        <>
+                          <NavItem to="/admin/courses" label="إدارة الدورات" onClick={() => setMenuOpen(false)} />
+                          <NavItem to="/admin/exams" label="الامتحانات والأسئلة" onClick={() => setMenuOpen(false)} />
+                          <NavItem to="/admin/promo" label="إشعارات الطلاب" onClick={() => setMenuOpen(false)} />
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2 border-t border-navy-100 pt-3">
+                  <button
+                    type="button"
+                    onClick={toggleDarkLight}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-navy-200 bg-white px-3 py-2 text-xs font-bold text-navy-800 hover:bg-navy-50"
+                  >
+                    {effectiveTheme === 'dark_tech' || effectiveTheme === 'obsidian_gold' ? (
+                      <>
+                        <Sun className="h-4 w-4 text-gold-400" />
+                        الوضع الفاتح
+                      </>
+                    ) : (
+                      <>
+                        <Moon className="h-4 w-4" />
+                        الوضع المظلم
+                      </>
+                    )}
+                  </button>
+                  <InstallAppButton variant="gold" size="sm" label="تحميل التطبيق" />
+                  {user ? (
+                    <div className="flex w-full items-center justify-between gap-2 pt-1">
+                      <div className="flex items-center gap-2 min-w-0">
+                        {hasGold && <GoldBadge compact />}
+                        <span className="text-xs font-semibold text-navy-600 truncate">{profile?.full_name}</span>
+                      </div>
+                      <Button variant="outline" size="sm" onClick={handleSignOut}>
+                        خروج
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex w-full gap-2 pt-1">
+                      <ButtonLink to="/signin" variant="outline" size="sm" className="flex-1" onClick={() => setMenuOpen(false)}>
+                        دخول
+                      </ButtonLink>
+                      <ButtonLink to="/signup" variant="gold" size="sm" className="flex-1" onClick={() => setMenuOpen(false)}>
+                        حساب جديد
+                      </ButtonLink>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </motion.nav>
+          )}
+        </AnimatePresence>
       </header>
 
       {user && !isAdmin && activeTopNotice && (
@@ -540,12 +644,20 @@ export function Layout() {
         <Outlet />
       </main>
 
-      <footer className="border-t border-navy-100 bg-navy-950 text-navy-100">
-        <div className="mx-auto grid max-w-7xl gap-6 px-4 py-8 sm:grid-cols-3">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <img src="/brand/ept-academy-logo.png" alt="EPT Academy" className="h-10 w-auto sm:h-12 object-contain" />
-              <span className="font-bold text-white">{site?.academy_name || 'أكاديمية EPT'}</span>
+      <footer className="border-t border-white/10 bg-navy-950 text-navy-100">
+        {/* Persistent Accreditations & Cooperation Protocols Bar (Visible on every page) */}
+        <FooterAccreditationsBar />
+
+        <div className="mx-auto grid max-w-7xl gap-8 px-4 py-8 sm:grid-cols-3">
+          <div className="space-y-3">
+            <div className="flex items-center gap-2.5">
+              <img src="/brand/ept-academy-logo.png" alt="EPT Academy" className="h-11 w-auto sm:h-12 object-contain" />
+              <div>
+                <span className="block font-extrabold text-white">{site?.academy_name || 'أكاديمية EPT'}</span>
+                <span className="block text-[11px] text-gold-300" dir="ltr">
+                  {site?.tagline_en || 'Learn Today .. Build Tomorrow'}
+                </span>
+              </div>
             </div>
             <a
               href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
@@ -573,11 +685,12 @@ export function Layout() {
             )}
           </div>
 
-          <div className="space-y-2 text-sm">
-            <p className="font-semibold text-white">روابط سريعة</p>
-            <div className="flex flex-col gap-1.5 text-xs text-navy-300">
+          <div className="space-y-2.5 text-sm">
+            <p className="font-bold text-white">روابط سريعة</p>
+            <div className="grid grid-cols-2 gap-1.5 text-xs text-navy-200 sm:grid-cols-1">
               <Link to="/courses" className="hover:text-gold-300">الدورات المتاحة</Link>
               <Link to="/scholarship" className="hover:text-gold-300">المنحة الشاملة</Link>
+              <Link to="/kids-coding" className="hover:text-gold-300">دبلومة الأطفال</Link>
               <Link to="/products" className="hover:text-gold-300">المنتجات الرقمية</Link>
               <Link to="/certificates" className="hover:text-gold-300">الشهادات والامتحانات الدولية</Link>
               <Link to="/instructor/apply" className="hover:text-gold-300">التقديم كمدرب بالأكاديمية</Link>
@@ -585,8 +698,8 @@ export function Layout() {
             </div>
           </div>
 
-          <div className="space-y-2 text-sm">
-            <p className="font-semibold text-white">تواصل معنا</p>
+          <div className="space-y-2.5 text-sm">
+            <p className="font-bold text-white">تواصل معنا</p>
             <div className="flex flex-wrap gap-2">
               {site?.social_links
                 ?.map((s) => ({
@@ -622,26 +735,13 @@ export function Layout() {
             </div>
           </div>
         </div>
+
+        <div className="border-t border-white/10 px-4 py-3 text-center text-[11px] text-navy-300">
+          © {new Date().getFullYear()} {site?.academy_name || 'أكاديمية EPT'} — جميع الحقوق محفوظة.
+        </div>
       </footer>
 
-      {waHref && (
-        <a
-          href={waHref}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="واتساب الدعم الفني"
-          className="fixed bottom-5 left-5 z-40 flex h-12 items-center gap-2 rounded-full bg-emerald-600 px-4 text-sm font-bold text-white shadow-lift transition-transform hover:scale-105 hover:bg-emerald-500 print:hidden"
-        >
-          <MessageCircle className="h-5 w-5" />
-          <span className="hidden sm:inline">الدعم الفني</span>
-        </a>
-      )}
-
-      <StudentSupportWidget />
-      <AcademyAssistant />
-      <MascotBuddy />
-      <PromoVideoPlayer />
-      <LiveLuckyWheel />
+      <FloatingHub waHref={waHref} />
 
       {receiptModal && (
         <div

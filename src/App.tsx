@@ -4,13 +4,13 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from '@/components/Layout'
 import { hasSectionAccess, type PermissionSection } from '@/features/auth/permissions'
 import { useAuth } from '@/features/auth/useAuth'
-import { CoursesPage } from '@/pages/CoursesPage'
 import { HomePage } from '@/pages/HomePage'
-import { ScholarshipPage } from '@/pages/ScholarshipPage'
-import { SignInPage } from '@/pages/SignInPage'
-import { SignUpPage } from '@/pages/SignUpPage'
 import type { UserRole } from '@/types/db'
 
+const CoursesPage = lazy(() => import('@/pages/CoursesPage').then((m) => ({ default: m.CoursesPage })))
+const ScholarshipPage = lazy(() => import('@/pages/ScholarshipPage').then((m) => ({ default: m.ScholarshipPage })))
+const SignInPage = lazy(() => import('@/pages/SignInPage').then((m) => ({ default: m.SignInPage })))
+const SignUpPage = lazy(() => import('@/pages/SignUpPage').then((m) => ({ default: m.SignUpPage })))
 const CourseDetailPage = lazy(() => import('@/pages/CourseDetailPage').then((m) => ({ default: m.CourseDetailPage })))
 const ProductsPage = lazy(() => import('@/pages/ProductsPage').then((m) => ({ default: m.ProductsPage })))
 const PrivacyPage = lazy(() => import('@/pages/PrivacyPage').then((m) => ({ default: m.PrivacyPage })))
@@ -42,6 +42,23 @@ const AdminSchedulePage = lazy(() => import('@/pages/AdminSchedulePage').then((m
 const AdminSettingsPage = lazy(() => import('@/pages/AdminSettingsPage').then((m) => ({ default: m.AdminSettingsPage })))
 const AdminInboxPage = lazy(() => import('@/pages/AdminInboxPage').then((m) => ({ default: m.AdminInboxPage })))
 
+function PageLoadingFallback() {
+  return (
+    <div className="mx-auto w-full max-w-5xl space-y-5 px-4 py-12" aria-busy="true" aria-label="جاري تحميل الصفحة">
+      <div className="flex items-center justify-center gap-3">
+        <span className="h-5 w-5 animate-spin rounded-full border-2 border-gold-400 border-t-transparent" />
+        <span className="text-sm font-semibold text-navy-600">جاري تحميل الصفحة...</span>
+      </div>
+      <div className="h-44 animate-pulse rounded-3xl border border-navy-100 bg-white/75" />
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div className="h-32 animate-pulse rounded-2xl border border-navy-100 bg-white/75" />
+        <div className="h-32 animate-pulse rounded-2xl border border-navy-100 bg-white/75" />
+        <div className="h-32 animate-pulse rounded-2xl border border-navy-100 bg-white/75" />
+      </div>
+    </div>
+  )
+}
+
 function RequireAuth({
   children,
   roles,
@@ -68,7 +85,7 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <BrowserRouter>
-        <Suspense fallback={<p className="p-6 text-center text-sm text-navy-500">جاري تحميل الصفحة...</p>}>
+        <Suspense fallback={<PageLoadingFallback />}>
           <Routes>
             <Route element={<Layout />}>
               <Route path="/" element={<HomePage />} />

@@ -14,7 +14,7 @@ const variantClasses: Record<ButtonVariant, string> = {
   ghost: 'text-navy-700 hover:bg-navy-50 disabled:opacity-50',
   danger: 'bg-rose-600 text-white hover:bg-rose-700 hover:shadow-[0_8px_20px_-6px_rgba(225,29,72,0.45)] disabled:opacity-50',
   success: 'bg-emerald-600 text-white hover:bg-emerald-700 hover:shadow-[0_8px_20px_-6px_rgba(5,150,105,0.45)] disabled:opacity-50',
-  light: 'bg-white/10 text-white ring-1 ring-white/25 hover:bg-white/20 hover:ring-gold-300/60 disabled:opacity-50',
+  light: 'surface-dark-only bg-white/10 text-white ring-1 ring-white/25 hover:bg-white/20 hover:ring-gold-300/60 disabled:opacity-50',
 }
 
 const sizeClasses: Record<ButtonSize, string> = {

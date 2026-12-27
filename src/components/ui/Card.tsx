@@ -8,10 +8,10 @@ interface CardProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 const toneClasses = {
-  default: 'border border-navy-100/80 bg-white shadow-soft',
-  navy: 'border border-navy-800 bg-navy-800 text-white',
-  gold: 'border border-gold-200 bg-gold-50',
-  flat: 'border border-navy-100/80 bg-white',
+  default: 'border border-navy-100/90 bg-white shadow-soft transition-colors',
+  navy: 'border border-navy-800 bg-navy-800 text-white shadow-lift',
+  gold: 'border border-gold-300/80 bg-gold-50 shadow-soft',
+  flat: 'border border-navy-100/90 bg-white',
 }
 
 export function Card({ className, children, tone = 'default', padded = true, ...props }: CardProps) {

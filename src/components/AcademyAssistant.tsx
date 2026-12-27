@@ -27,11 +27,23 @@ interface PendingAction {
   run: () => Promise<void>
 }
 
-export function AcademyAssistant() {
+interface AcademyAssistantProps {
+  controlledOpen?: boolean
+  onOpenChange?: (open: boolean) => void
+  hideTrigger?: boolean
+}
+
+export function AcademyAssistant({ controlledOpen, onOpenChange, hideTrigger = false }: AcademyAssistantProps = {}) {
   const queryClient = useQueryClient()
   const { user, profile, isAdmin } = useAuth()
   const isInstructor = profile?.role === 'instructor'
-  const [open, setOpen] = useState(false)
+  const [internalOpen, setInternalOpen] = useState(false)
+  const open = controlledOpen !== undefined ? controlledOpen : internalOpen
+  const setOpen = (value: boolean | ((prev: boolean) => boolean)) => {
+    const next = typeof value === 'function' ? value(open) : value
+    if (controlledOpen === undefined) setInternalOpen(next)
+    onOpenChange?.(next)
+  }
   const [mode, setMode] = useState<'personal' | 'admin'>('admin')
   const [input, setInput] = useState('')
   const [messages, setMessages] = useState<ChatMsg[]>([])
@@ -368,28 +380,30 @@ export function AcademyAssistant() {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-label="المساعد الذكي"
-        className="fixed bottom-5 right-5 z-40 flex h-12 items-center gap-2 rounded-full bg-navy-800 px-4 text-sm font-bold text-gold-300 shadow-lift ring-2 ring-gold-400/50 transition-transform hover:scale-105 hover:bg-navy-900 print:hidden"
-      >
-        <Bot className="h-5 w-5" />
-        <span className="hidden sm:inline">المساعد الذكي</span>
-        {isAdmin && totalAdminPending > 0 && (
-          <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
-            {totalAdminPending}
-          </span>
-        )}
-        {!isAdmin && unseenNoticeCount > 0 && (
-          <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
-            {unseenNoticeCount}
-          </span>
-        )}
-      </button>
+      {!hideTrigger && (
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-label="المساعد الذكي"
+          className="fixed bottom-5 right-5 z-40 flex h-12 items-center gap-2 rounded-full bg-navy-800 px-4 text-sm font-bold text-gold-300 shadow-lift ring-2 ring-gold-400/50 transition-transform hover:scale-105 hover:bg-navy-900 print:hidden"
+        >
+          <Bot className="h-5 w-5" />
+          <span className="hidden sm:inline">المساعد الذكي</span>
+          {isAdmin && totalAdminPending > 0 && (
+            <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+              {totalAdminPending}
+            </span>
+          )}
+          {!isAdmin && unseenNoticeCount > 0 && (
+            <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+              {unseenNoticeCount}
+            </span>
+          )}
+        </button>
+      )}
 
       {open && (
-        <div className="fixed bottom-20 right-4 left-4 z-50 flex max-h-[75vh] flex-col overflow-hidden rounded-3xl border border-navy-200 bg-white shadow-lift sm:left-auto sm:w-96 print:hidden">
+        <div className="fixed bottom-20 left-4 right-4 z-50 flex max-h-[75vh] flex-col overflow-hidden rounded-3xl border border-navy-200 bg-white shadow-lift sm:right-auto sm:w-96 print:hidden">
           <div className="flex items-center justify-between bg-navy-900 px-4 py-3 text-white">
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-gold-400" />

@@ -9,9 +9,27 @@ import {
 import { formatDateTimeAr, getErrorMessage } from '@/lib/utils'
 import { showSystemNotification, subscribeToWebPush } from '@/lib/pushNotify'
 
-export function StudentSupportWidget() {
+interface StudentSupportWidgetProps {
+  controlledOpen?: boolean
+  onOpenChange?: (open: boolean) => void
+  hideTrigger?: boolean
+  hideBanner?: boolean
+}
+
+export function StudentSupportWidget({
+  controlledOpen,
+  onOpenChange,
+  hideTrigger = false,
+  hideBanner = false,
+}: StudentSupportWidgetProps = {}) {
   const { user, isAdmin, isLoading } = useAuth()
-  const [open, setOpen] = useState(false)
+  const [internalOpen, setInternalOpen] = useState(false)
+  const open = controlledOpen !== undefined ? controlledOpen : internalOpen
+  const setOpen = (value: boolean | ((prev: boolean) => boolean)) => {
+    const next = typeof value === 'function' ? value(open) : value
+    if (controlledOpen === undefined) setInternalOpen(next)
+    onOpenChange?.(next)
+  }
   const [bannerDismissed, setBannerDismissed] = useState(false)
   const [text, setText] = useState('')
   const [sendError, setSendError] = useState('')
@@ -90,7 +108,7 @@ export function StudentSupportWidget() {
   return (
     <>
       {/* In-App & Website Notification Banner when Admin sends a message */}
-      {!open && unreadFromAdmin > 0 && !bannerDismissed && latestUnread && (
+      {!hideBanner && !open && unreadFromAdmin > 0 && !bannerDismissed && latestUnread && (
         <div className="fixed top-20 left-4 right-4 z-50 mx-auto max-w-md rounded-2xl border-2 border-gold-400 bg-navy-950 p-3.5 text-white shadow-2xl print:hidden">
           <div className="flex items-start justify-between gap-2">
             <button
@@ -121,20 +139,22 @@ export function StudentSupportWidget() {
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-label="تواصل مع الإدارة"
-        className="fixed bottom-20 right-4 z-40 flex h-11 items-center gap-2 rounded-full border border-gold-300 bg-white px-3.5 text-xs font-bold text-navy-900 shadow-lift transition-transform hover:scale-105 hover:bg-gold-50 sm:right-5 sm:px-4 print:hidden"
-      >
-        <MessageSquare className="h-4 w-4 text-gold-600" />
-        <span>تواصل مع الأدمن</span>
-        {unreadFromAdmin > 0 && (
-          <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 text-[10px] font-extrabold text-white">
-            {unreadFromAdmin}
-          </span>
-        )}
-      </button>
+      {!hideTrigger && (
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-label="تواصل مع الإدارة"
+          className="fixed bottom-20 right-4 z-40 flex h-11 items-center gap-2 rounded-full border border-gold-300 bg-white px-3.5 text-xs font-bold text-navy-900 shadow-lift transition-transform hover:scale-105 hover:bg-gold-50 sm:right-5 sm:px-4 print:hidden"
+        >
+          <MessageSquare className="h-4 w-4 text-gold-600" />
+          <span>تواصل مع الأدمن</span>
+          {unreadFromAdmin > 0 && (
+            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 text-[10px] font-extrabold text-white">
+              {unreadFromAdmin}
+            </span>
+          )}
+        </button>
+      )}
 
       {open && (
         <>
@@ -142,7 +162,7 @@ export function StudentSupportWidget() {
             className="fixed inset-0 z-40 bg-navy-950/70 backdrop-blur-xs print:hidden"
             onClick={() => setOpen(false)}
           />
-          <div className="fixed bottom-32 right-4 left-4 z-50 flex max-h-[68vh] flex-col overflow-hidden rounded-3xl border-2 border-gold-400/80 bg-white shadow-[0_25px_70px_rgba(0,0,0,0.8)] ring-2 ring-gold-400/25 sm:left-auto sm:w-96 print:hidden">
+          <div className="fixed bottom-24 left-4 right-4 z-50 flex max-h-[68vh] flex-col overflow-hidden rounded-3xl border-2 border-gold-400/80 bg-white shadow-[0_25px_70px_rgba(0,0,0,0.8)] ring-2 ring-gold-400/25 sm:right-auto sm:w-96 print:hidden">
           <div className="flex items-center justify-between bg-navy-900 px-4 py-3 text-white">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-5 w-5 text-gold-400" />
