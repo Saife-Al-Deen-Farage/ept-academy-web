@@ -96,6 +96,11 @@ export function AdminUserInspectorModal({ user, onClose }: AdminUserInspectorMod
                   {roleLabels[user.role]}
                 </Pill>
                 <Pill tone="gold">{user.points} نقطة</Pill>
+                {user.signup_promo_code && (
+                  <Pill tone="approved">
+                    سجّل بكود: <span dir="ltr">{user.signup_promo_code}</span>
+                  </Pill>
+                )}
               </div>
               <p className="text-xs text-navy-600">
                 <span dir="ltr">{user.phone || 'بدون هاتف'}</span> • {occupationLabels[user.occupation]}
@@ -549,6 +554,12 @@ export function AdminUserInspectorModal({ user, onClose }: AdminUserInspectorMod
                         {p.discount_egp > 0 ? <> • خصم: <strong>{formatEgp(p.discount_egp)}</strong></> : null}
                         {' '}• {paymentMethodLabels[p.method] ?? p.method} • {formatDateTimeAr(p.submitted_at)}
                       </p>
+                      {p.promoCode && (
+                        <p className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                          كود الخصم: <span dir="ltr">{p.promoCode}</span>
+                          {p.promoAffiliate ? ` (${p.promoAffiliate})` : ''}
+                        </p>
+                      )}
                       {p.decision_reason && (
                         <p className="text-[11px] font-semibold text-rose-600">السبب: {p.decision_reason}</p>
                       )}

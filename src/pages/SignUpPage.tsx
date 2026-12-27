@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Mail } from 'lucide-react'
 import { OAuthButtons } from '@/components/OAuthButtons'
@@ -29,8 +29,20 @@ export function SignUpPage() {
   const [institutionName, setInstitutionName] = useState('')
   const [educationStage, setEducationStage] = useState<EducationStage>('preparatory')
   const [gradeLevel, setGradeLevel] = useState<number>(1)
+  const urlPromoParam = (searchParams.get('promo') ?? searchParams.get('ref') ?? '').trim().toUpperCase()
   const [birthDate, setBirthDate] = useState('')
-  const [referralCode, setReferralCode] = useState(searchParams.get('ref') ?? '')
+  const [referralCode, setReferralCode] = useState(urlPromoParam)
+
+  useEffect(() => {
+    if (urlPromoParam) {
+      setReferralCode(urlPromoParam)
+      try {
+        window.localStorage.setItem('ept_pending_promo_code', urlPromoParam)
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }, [urlPromoParam])
   const [avatarFile, setAvatarFile] = useState<File | null>(null)
   const [termsAccepted, setTermsAccepted] = useState(false)
   const [error, setError] = useState('')
@@ -215,12 +227,20 @@ export function SignUpPage() {
               </div>
             )}
 
-            <Input
-              label="كود الدعوة / الإحالة (اختياري — يمنحك نقاط إضافية)"
-              value={referralCode}
-              onChange={(e) => setReferralCode(e.target.value)}
-              dir="ltr"
-            />
+            <div className="space-y-1.5">
+              <Input
+                label="كود الخصم أو الدعوة (اختياري — لو معاك كود من مسوّق أو صديق)"
+                placeholder="مثال: AHMED350"
+                value={referralCode}
+                onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                dir="ltr"
+              />
+              {referralCode.trim() !== '' && urlPromoParam !== '' && (
+                <p className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800 border border-emerald-200">
+                  سيتم ربط حسابك بكود: <span dir="ltr">{referralCode.trim()}</span> ✓
+                </p>
+              )}
+            </div>
 
             <FileInput
               label="الصورة الشخصية (اختياري — يجب أن تكون لائقة)"

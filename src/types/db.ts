@@ -100,6 +100,8 @@ export interface Database {
           points: number
           permissions: Record<string, Record<string, boolean>>
           name_confirmed: boolean
+          signup_promo_code_id: string | null
+          signup_promo_code: string | null
         }
         Insert: {
           id: string
@@ -119,6 +121,8 @@ export interface Database {
           points?: number
           permissions?: Record<string, Record<string, boolean>>
           name_confirmed?: boolean
+          signup_promo_code_id?: string | null
+          signup_promo_code?: string | null
         }
         Update: {
           id?: string
@@ -138,6 +142,8 @@ export interface Database {
           points?: number
           permissions?: Record<string, Record<string, boolean>>
           name_confirmed?: boolean
+          signup_promo_code_id?: string | null
+          signup_promo_code?: string | null
         }
         Relationships: []
       }

@@ -16,7 +16,7 @@ import { extractInstaPayUrl, formatEgp, fromDateTimeLocal, getErrorMessage } fro
 import type { PaymentMethod, PaymentPurpose, PromoCode } from '@/types/db'
 
 export function SubmitPaymentPage() {
-  const { user } = useAuth()
+  const { user, profile } = useAuth()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { data: courses = [] } = useCourses(false)
@@ -49,6 +49,12 @@ export function SubmitPaymentPage() {
   const openScholarships = myScholarships.filter((s) => s.status === 'pending' || s.status === 'approved')
   const chosenScholarship = openScholarships.find((s) => s.id === scholarshipId) ?? openScholarships[0]
   const selectedCourse = courses.find((c) => c.id === courseId)
+  const discountedCoursePrice = selectedCourse ? Math.max(1, selectedCourse.price_egp - discountEgp) : 0
+  const autoPromoCode =
+    initialPromoParam ||
+    profile?.signup_promo_code ||
+    (typeof window !== 'undefined' ? window.localStorage.getItem('ept_pending_promo_code') ?? '' : '')
+  const autoTriedCourseRef = useRef<string>('')
   const selectedCoursePaySum =
     purpose === 'course' && selectedCourse && selectedCourse.price_egp > 0
       ? coursePaymentSummary(myPayments, selectedCourse.id, selectedCourse.price_egp)
@@ -61,17 +67,33 @@ export function SubmitPaymentPage() {
   )
 
   useEffect(() => {
-    if (!initialPromoParam || appliedPromo || !selectedCourse || selectedCourse.price_egp <= 0) return
-    lookupPromoCode(initialPromoParam, 'course')
+    if (
+      purpose !== 'course' ||
+      !autoPromoCode ||
+      appliedPromo ||
+      !selectedCourse ||
+      selectedCourse.price_egp <= 0
+    ) {
+      return
+    }
+    const key = `${selectedCourse.id}:${autoPromoCode.toUpperCase()}`
+    if (autoTriedCourseRef.current === key) return
+    autoTriedCourseRef.current = key
+    lookupPromoCode(autoPromoCode, 'course')
       .then((promo) => {
         const disc = calculateDiscount(selectedCourse.price_egp, promo)
+        const afterDisc = Math.max(1, selectedCourse.price_egp - disc)
         setAppliedPromo(promo)
         setDiscountEgp(disc)
-        setDepositSelected(false)
-        setAmountEgp(String(Math.max(1, selectedCourse.price_egp - disc)))
+        if (depositSelected && afterDisc > 200) {
+          setAmountEgp('200')
+        } else {
+          setDepositSelected(false)
+          setAmountEgp(String(afterDisc))
+        }
       })
       .catch(() => {})
-  }, [initialPromoParam, selectedCourse?.id])
+  }, [purpose, autoPromoCode, selectedCourse?.id, appliedPromo, depositSelected])
 
   function handleCourseChange(nextCourseId: string) {
     setCourseId(nextCourseId)
@@ -268,10 +290,15 @@ export function SubmitPaymentPage() {
                 purpose === 'course' && selectedCourse?.price_egp
                   ? selectedCourse.price_egp
                   : Number(amountEgp) + discountEgp || 0
+              const afterDisc = base > 0 ? Math.max(1, base - disc) : 0
               setAppliedPromo(promo)
               setDiscountEgp(disc)
-              setDepositSelected(false)
-              if (base > 0) setAmountEgp(String(Math.max(1, base - disc)))
+              if (depositSelected && purpose === 'course' && afterDisc > 200) {
+                setAmountEgp('200')
+              } else {
+                setDepositSelected(false)
+                if (base > 0) setAmountEgp(String(afterDisc))
+              }
             }}
           />
 
@@ -294,39 +321,48 @@ export function SubmitPaymentPage() {
             </div>
           )}
 
-          {purpose === 'course' && selectedCourse && selectedCourse.price_egp > 200 && !appliedPromo && (
-            <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-gold-300 bg-gold-50/70 p-3 text-xs">
-              <span className="font-bold text-navy-900">اختر مبلغ الدفع:</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setDepositSelected(true)
-                  setAppliedPromo(null)
-                  setDiscountEgp(0)
-                  setAmountEgp('200')
-                }}
-                className={`rounded-xl px-3 py-1.5 font-extrabold transition ${
-                  depositSelected || Number(amountEgp) === 200
-                    ? 'bg-gold-500 text-navy-950 shadow-xs'
-                    : 'border border-navy-200 bg-white text-navy-800 hover:bg-navy-50'
-                }`}
-              >
-                دفع ديبوزيت حجز (200 ج.م)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setDepositSelected(false)
-                  setAmountEgp(String(selectedCourse.price_egp))
-                }}
-                className={`rounded-xl px-3 py-1.5 font-extrabold transition ${
-                  !depositSelected && Number(amountEgp) !== 200
-                    ? 'bg-navy-900 text-white shadow-xs'
-                    : 'border border-navy-200 bg-white text-navy-800 hover:bg-navy-50'
-                }`}
-              >
-                المبلغ الكامل ({selectedCourse.price_egp} ج.م)
-              </button>
+          {purpose === 'course' && selectedCourse && discountedCoursePrice > 200 && (
+            <div className="space-y-2 rounded-2xl border border-gold-300 bg-gold-50/70 p-3 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-bold text-navy-900">اختر مبلغ الدفع:</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDepositSelected(true)
+                    setAmountEgp('200')
+                  }}
+                  className={`rounded-xl px-3 py-1.5 font-extrabold transition ${
+                    depositSelected || Number(amountEgp) === 200
+                      ? 'bg-gold-500 text-navy-950 shadow-xs'
+                      : 'border border-navy-200 bg-white text-navy-800 hover:bg-navy-50'
+                  }`}
+                >
+                  دفع ديبوزيت حجز (200 ج.م)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDepositSelected(false)
+                    setAmountEgp(String(discountedCoursePrice))
+                  }}
+                  className={`rounded-xl px-3 py-1.5 font-extrabold transition ${
+                    !depositSelected && Number(amountEgp) !== 200
+                      ? 'bg-navy-900 text-white shadow-xs'
+                      : 'border border-navy-200 bg-white text-navy-800 hover:bg-navy-50'
+                  }`}
+                >
+                  {appliedPromo
+                    ? `المبلغ الكامل بعد الخصم (${formatEgp(discountedCoursePrice)})`
+                    : `المبلغ الكامل (${formatEgp(selectedCourse.price_egp)})`}
+                </button>
+              </div>
+              {appliedPromo && (
+                <p className="font-semibold text-emerald-800">
+                  {depositSelected || Number(amountEgp) === 200
+                    ? `خصم كود ${appliedPromo.code}: -${formatEgp(discountEgp)} → الإجمالي ${formatEgp(discountedCoursePrice)} (تدفع 200 ج.م الآن ويتبقى عليك ${formatEgp(Math.max(0, discountedCoursePrice - 200))} لاحقاً).`
+                    : `خصم كود ${appliedPromo.code}: -${formatEgp(discountEgp)} → الإجمالي النهائي ${formatEgp(discountedCoursePrice)} بدلاً من ${formatEgp(selectedCourse.price_egp)}.`}
+                </p>
+              )}
             </div>
           )}
 

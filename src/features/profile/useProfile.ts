@@ -127,6 +127,8 @@ export interface AdminUserPaymentItem {
   submitted_at: string
   decision_reason: string | null
   courseTitle: string | null
+  promoCode: string | null
+  promoAffiliate: string | null
 }
 
 export interface AdminUserRoomItem {
@@ -216,7 +218,7 @@ export function useAdminUserActivity(userId: string | undefined) {
           .order('requested_at', { ascending: false }),
         supabase
           .from('payments')
-          .select('id, purpose, course_id, scholarship_enrollment_id, installment_number, amount_egp, discount_egp, status, method, submitted_at, decision_reason, courses(title_ar)')
+          .select('id, purpose, course_id, scholarship_enrollment_id, installment_number, amount_egp, discount_egp, status, method, submitted_at, decision_reason, courses(title_ar), promo_codes(code, affiliate_name)')
           .eq('student_id', userId)
           .order('submitted_at', { ascending: false }),
         supabase
@@ -276,6 +278,7 @@ export function useAdminUserActivity(userId: string | undefined) {
         submitted_at: string
         decision_reason: string | null
         courses?: { title_ar: string } | null
+        promo_codes?: { code: string; affiliate_name: string } | null
       }>
 
       const payments: AdminUserPaymentItem[] = rawPayments.map((p) => ({
@@ -291,6 +294,8 @@ export function useAdminUserActivity(userId: string | undefined) {
         submitted_at: p.submitted_at,
         decision_reason: p.decision_reason,
         courseTitle: p.courses?.title_ar ?? null,
+        promoCode: p.promo_codes?.code ?? null,
+        promoAffiliate: p.promo_codes?.affiliate_name ?? null,
       }))
 
       const totalApprovedPaid = payments
