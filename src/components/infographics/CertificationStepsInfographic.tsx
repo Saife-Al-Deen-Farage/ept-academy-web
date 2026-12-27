@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from 'lucide-react'
+import { BrandLogo } from '@/components/ui/BrandLogo'
 import { ButtonLink } from '@/components/ui/Button'
 import { SectionHeading } from '@/components/ui/Motion'
 
@@ -140,13 +141,7 @@ export function CertificationStepsInfographic() {
 
               {/* Certificate Body Mockup */}
               <div className="space-y-2 py-2 text-center">
-                <img
-                  src="/brand/ept-academy-logo.png"
-                  alt="EPT Academy"
-                  loading="lazy"
-                  decoding="async"
-                  className="mx-auto h-12 w-auto object-contain"
-                />
+                <BrandLogo size="lg" className="mx-auto" />
                 <p className="text-[11px] font-semibold tracking-wider text-gold-300" dir="ltr">
                   CERTIFICATE OF ACHIEVEMENT
                 </p>
@@ -168,7 +163,7 @@ export function CertificationStepsInfographic() {
                   transition={{ type: 'spring', stiffness: 320, damping: 22 }}
                   className="surface-logo-plate flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-white p-1.5 shadow-md"
                 >
-                  <QrCode className="h-12 w-12 text-navy-950" />
+                  <QrCode className="h-12 w-12" style={{ color: '#051230' }} />
                 </motion.div>
               </div>
 

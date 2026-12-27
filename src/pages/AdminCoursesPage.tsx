@@ -54,6 +54,7 @@ export function AdminCoursesPage() {
   const [compareAtPriceEgp, setCompareAtPriceEgp] = useState('')
   const [discountLabelAr, setDiscountLabelAr] = useState('')
   const [durationText, setDurationText] = useState('')
+  const [trainingHours, setTrainingHours] = useState('')
   const [isPublished, setIsPublished] = useState(true)
   const [coverFile, setCoverFile] = useState<File | null>(null)
   const [existingCover, setExistingCover] = useState<string | null>(null)
@@ -70,6 +71,7 @@ export function AdminCoursesPage() {
     setCompareAtPriceEgp(course.compare_at_price_egp ? String(course.compare_at_price_egp) : '')
     setDiscountLabelAr(course.discount_label_ar ?? '')
     setDurationText(course.duration_text)
+    setTrainingHours(course.training_hours && course.training_hours > 0 ? String(course.training_hours) : '')
     setIsPublished(course.is_published)
     setExistingCover(course.cover_path)
     setCoverFile(null)
@@ -87,6 +89,7 @@ export function AdminCoursesPage() {
     setCompareAtPriceEgp('')
     setDiscountLabelAr('')
     setDurationText('')
+    setTrainingHours('')
     setIsPublished(true)
     setExistingCover(null)
     setCoverFile(null)
@@ -128,6 +131,8 @@ export function AdminCoursesPage() {
       compare_at_price_egp: compareAtPriceEgp.trim() ? Number(compareAtPriceEgp) || null : null,
       discount_label_ar: discountLabelAr.trim(),
       duration_text: durationText.trim(),
+      training_hours:
+        trainingHours.trim() !== '' ? Math.max(0, Math.round(Number(trainingHours) || 0)) || null : null,
       cover_path: coverPath,
       is_published: isPublished,
     })
@@ -292,6 +297,15 @@ export function AdminCoursesPage() {
               onChange={(e) => setDiscountLabelAr(e.target.value)}
             />
             <Input label="المدة" value={durationText} onChange={(e) => setDurationText(e.target.value)} />
+            <Input
+              label="عدد الساعات التدريبية (اختياري — للشهادة)"
+              type="number"
+              min="0"
+              placeholder="مثال: 24"
+              value={trainingHours}
+              onChange={(e) => setTrainingHours(e.target.value)}
+              dir="ltr"
+            />
           </div>
 
           <Textarea label="الوصف" rows={2} value={descriptionAr} onChange={(e) => setDescriptionAr(e.target.value)} />

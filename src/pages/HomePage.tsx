@@ -26,6 +26,7 @@ import { AcademyStatsBar } from '@/components/infographics/AcademyStatsBar'
 import { CertificationStepsInfographic } from '@/components/infographics/CertificationStepsInfographic'
 import { StudentJourneyInfographic } from '@/components/infographics/StudentJourneyInfographic'
 import { Pill } from '@/components/ui/Badge'
+import { BrandLogo } from '@/components/ui/BrandLogo'
 import { ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -234,16 +235,15 @@ export function HomePage() {
               )}
             </div>
 
-            {/* Official Transparent Logo — strictly NO background, border, or frame */}
+            {/* Official logo on crisp circular white plate for high contrast on dark navy */}
             <div className="flex flex-col items-center gap-3">
-              <motion.img
-                src="/brand/ept-academy-logo.png"
-                alt="EPT Academy"
+              <motion.div
                 initial={{ opacity: 0, scale: 0.92 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-                className="h-28 w-auto object-contain sm:h-36 md:h-40"
-              />
+              >
+                <BrandLogo size="xl" priority />
+              </motion.div>
               <p className="text-xs font-semibold tracking-wider text-gold-300" dir="ltr">
                 {site?.tagline_en || 'Learn Today .. Build Tomorrow'}
               </p>

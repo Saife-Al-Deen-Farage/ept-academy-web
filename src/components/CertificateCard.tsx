@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { FileInput, Input, Select, Textarea } from '@/components/ui/Input'
 import { useAuth } from '@/features/auth/useAuth'
-import { parseCertLayout } from '@/features/exams/certificateTemplates'
+import { formatTrainingHoursText, parseCertLayout } from '@/features/exams/certificateTemplates'
 import { useCertificateTemplates, useSubmitCertificateFeePayment, useTrackCertificateAction } from '@/features/exams/useExams'
 import { useBankSettings } from '@/features/settings/useSettings'
 import { paymentMethodLabels } from '@/lib/labels'
@@ -313,6 +313,7 @@ export function CertificateCard({
   const bgImgUrl =
     overrideBgUrl ?? (matchedTemplate?.bg_image_path ? publicMediaUrl(matchedTemplate.bg_image_path) : null)
   const layout = parseCertLayout(matchedTemplate?.layout)
+  const hoursLabel = formatTrainingHoursText(cert.training_hours, layout.trainingHours.templateText)
   const bgColor = matchedTemplate?.bg_color || cert.template_bg_color || '#0B2C71'
   const accentColor = matchedTemplate?.accent_color || cert.template_accent_color || '#F6BC33'
 
@@ -386,6 +387,20 @@ export function CertificateCard({
               </div>
             )
           })()}
+          {layout.trainingHours.visible && hoursLabel && (
+            <div
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 text-center font-semibold whitespace-nowrap max-w-[75%] truncate"
+              style={{
+                left: `${layout.trainingHours.x}%`,
+                top: `${layout.trainingHours.y}%`,
+                fontSize: `${(layout.trainingHours.size / 720) * 100}cqw`,
+                color: layout.trainingHours.color,
+                lineHeight: 1.2,
+              }}
+            >
+              {hoursLabel}
+            </div>
+          )}
           {layout.issuedAt.visible && (
             <div
               className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 text-center font-semibold whitespace-nowrap"
@@ -476,27 +491,45 @@ export function CertificateCard({
                 </span>
               </div>
               <p className="text-xs text-white/80">تُمنح هذه الشهادة المعتمدة إلى:</p>
-              <h3 className="text-2xl font-bold sm:text-3xl">{cert.holder_name}</h3>
+              {layout.holderName.visible && (
+                <h3 className="text-2xl font-bold sm:text-3xl">{cert.holder_name}</h3>
+              )}
               <p className="text-sm text-white/90">لاجتيازه بنجاح برنامج / اختبار:</p>
-              <p className="text-lg font-bold" style={{ color: accentColor }}>
-                {cert.title_ar}
-              </p>
+              {layout.titleAr.visible && (
+                <p className="text-lg font-bold" style={{ color: accentColor }}>
+                  {cert.title_ar}
+                </p>
+              )}
+              {layout.trainingHours.visible && hoursLabel && (
+                <div
+                  className="inline-flex w-fit items-center rounded-full bg-white/10 px-3 py-1 text-xs font-bold ring-1 ring-white/20"
+                  style={{ color: accentColor }}
+                >
+                  {hoursLabel}
+                </div>
+              )}
               <div className="flex flex-wrap gap-4 pt-2 text-xs text-white/75">
-                <span>
-                  رقم الشهادة: <strong dir="ltr">{cert.cert_code}</strong>
-                </span>
-                <span>التاريخ: {formatDateAr(cert.issued_at)}</span>
+                {layout.certCode.visible && (
+                  <span>
+                    رقم الشهادة: <strong dir="ltr">{cert.cert_code}</strong>
+                  </span>
+                )}
+                {layout.issuedAt.visible && <span>التاريخ: {formatDateAr(cert.issued_at)}</span>}
                 <span>الجهة: {cert.provider_name}</span>
               </div>
               {cert.rights_text && <p className="pt-1 text-[11px] text-white/60">{cert.rights_text}</p>}
             </div>
 
-            <div className="flex shrink-0 flex-col items-center gap-2 self-start rounded-2xl !bg-white p-3 !text-navy-950 sm:self-center">
-              <QRCodeSVG value={verifyUrl} size={110} />
-              <span className="text-[10px] font-bold" dir="ltr">
-                {cert.cert_code}
-              </span>
-            </div>
+            {layout.qr.visible && (
+              <div className="flex shrink-0 flex-col items-center gap-2 self-start rounded-2xl !bg-white p-3 !text-navy-950 sm:self-center">
+                <QRCodeSVG value={verifyUrl} size={110} />
+                {layout.certCode.visible && (
+                  <span className="text-[10px] font-bold" dir="ltr">
+                    {cert.cert_code}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}

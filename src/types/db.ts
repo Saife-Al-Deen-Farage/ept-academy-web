@@ -298,6 +298,7 @@ export interface Database {
           compare_at_price_egp: number | null
           discount_label_ar: string
           duration_text: string
+          training_hours: number | null
           cover_path: string | null
           is_published: boolean
           track_ar: string
@@ -315,6 +316,7 @@ export interface Database {
           compare_at_price_egp?: number | null
           discount_label_ar?: string
           duration_text?: string
+          training_hours?: number | null
           cover_path?: string | null
           is_published?: boolean
           track_ar?: string
@@ -332,6 +334,7 @@ export interface Database {
           compare_at_price_egp?: number | null
           discount_label_ar?: string
           duration_text?: string
+          training_hours?: number | null
           cover_path?: string | null
           is_published?: boolean
           track_ar?: string
@@ -1109,6 +1112,7 @@ export interface Database {
           passing_score: number
           points_reward: number
           duration_minutes: number
+          training_hours: number | null
           access_code: string
           cert_auto_issue: boolean
           template_id: string | null
@@ -1136,6 +1140,7 @@ export interface Database {
           passing_score?: number
           points_reward?: number
           duration_minutes?: number
+          training_hours?: number | null
           access_code?: string
           cert_auto_issue?: boolean
           template_id?: string | null
@@ -1163,6 +1168,7 @@ export interface Database {
           passing_score?: number
           points_reward?: number
           duration_minutes?: number
+          training_hours?: number | null
           access_code?: string
           cert_auto_issue?: boolean
           template_id?: string | null
@@ -1249,6 +1255,7 @@ export interface Database {
           template_snapshot: Record<string, unknown> | null
           print_count: number
           share_counts: Record<string, number>
+          training_hours: number | null
           issued_at: string | null
           created_at: string
         }
@@ -1273,6 +1280,7 @@ export interface Database {
           template_snapshot?: Record<string, unknown> | null
           print_count?: number
           share_counts?: Record<string, number>
+          training_hours?: number | null
           issued_at?: string | null
           created_at?: string
         }
@@ -1297,6 +1305,7 @@ export interface Database {
           template_snapshot?: Record<string, unknown> | null
           print_count?: number
           share_counts?: Record<string, number>
+          training_hours?: number | null
           issued_at?: string | null
           created_at?: string
         }

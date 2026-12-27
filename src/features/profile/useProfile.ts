@@ -39,9 +39,10 @@ export function useChangeMyAvatar(userId: string | undefined) {
 
 // ---------- Admin ----------
 
-export function useAllProfiles() {
+export function useAllProfiles(enabled = true) {
   return useQuery({
     queryKey: ['profiles', 'all'],
+    enabled,
     queryFn: async (): Promise<Profile[]> => {
       const { data, error } = await supabase
         .from('profiles')

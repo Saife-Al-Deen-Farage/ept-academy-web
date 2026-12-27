@@ -22,6 +22,7 @@ import { FloatingHub } from '@/components/FloatingHub'
 import { FooterAccreditationsBar } from '@/components/FooterAccreditationsBar'
 import { InstallAppButton } from '@/components/InstallAppButton'
 import { GoldBadge } from '@/components/ui/Badge'
+import { BrandLogo } from '@/components/ui/BrandLogo'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { useAuth } from '@/features/auth/useAuth'
 import { useAnnouncements } from '@/features/content/useContent'
@@ -315,7 +316,7 @@ export function Layout() {
       <header className="sticky top-0 z-30 border-b border-navy-100/90 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
           <Link to="/" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 shrink-0">
-            <img src="/brand/ept-academy-logo.png" alt="EPT Academy" className="h-10 w-auto sm:h-12 object-contain" />
+            <BrandLogo size="md" priority />
             <div>
               <p className="text-sm font-bold text-navy-800 sm:text-base">{site?.academy_name || 'أكاديمية EPT'}</p>
               <p className="text-[11px] text-navy-500 hidden sm:block">{site?.tagline || 'نُعلّم مهارات اليوم'}</p>
@@ -651,7 +652,7 @@ export function Layout() {
         <div className="mx-auto grid max-w-7xl gap-8 px-4 py-8 sm:grid-cols-3">
           <div className="space-y-3">
             <div className="flex items-center gap-2.5">
-              <img src="/brand/ept-academy-logo.png" alt="EPT Academy" className="h-11 w-auto sm:h-12 object-contain" />
+              <BrandLogo size="md" />
               <div>
                 <span className="block font-extrabold text-white">{site?.academy_name || 'أكاديمية EPT'}</span>
                 <span className="block text-[11px] text-gold-300" dir="ltr">

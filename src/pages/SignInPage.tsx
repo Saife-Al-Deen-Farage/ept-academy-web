@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Mail } from 'lucide-react'
 import { OAuthButtons } from '@/components/OAuthButtons'
+import { BrandLogo } from '@/components/ui/BrandLogo'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
@@ -69,11 +70,7 @@ export function SignInPage() {
     <div className="mx-auto max-w-md">
       <Card className="space-y-5">
         <div className="flex flex-col items-center gap-2 text-center">
-          <img
-            src="/brand/ept-academy-logo.png"
-            alt="EPT Academy"
-            className="h-16 w-auto sm:h-20 object-contain"
-          />
+          <BrandLogo size="lg" priority />
           <h1 className="text-xl font-bold text-navy-900">تسجيل الدخول</h1>
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">

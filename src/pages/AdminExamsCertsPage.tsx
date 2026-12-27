@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
-import { Award, BookOpen, ChevronDown, ChevronUp, Eye, EyeOff, FilePlus2, Lock, Mail, Palette, Pencil, Plus, Shuffle, Sparkles, Trash2, X } from 'lucide-react'
+import { Award, BookOpen, ChevronDown, ChevronUp, Eye, EyeOff, FilePlus2, Lock, Mail, Palette, Pencil, Plus, RotateCcw, Shuffle, Sparkles, Trash2, Unlock, X } from 'lucide-react'
 import { CertificateCard } from '@/components/CertificateCard'
 import { StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -21,6 +21,8 @@ import {
   type ParsedMcqQuestion,
 } from '@/features/exams/questionImportExport'
 import {
+  useAdminIssueManualCertificate,
+  useAdminUpdateCertificate,
   useAllExamsAdmin,
   useBulkIssueCertificates,
   useCertificatesAdmin,
@@ -39,6 +41,7 @@ import {
   useSwapQuestionOrder,
   useUpdateQuestion,
 } from '@/features/exams/useExams'
+import { useAllProfiles } from '@/features/profile/useProfile'
 import { openReceipt, publicMediaUrl } from '@/lib/storage'
 import { supabase } from '@/lib/supabase'
 import { formatEgp, fromDateTimeLocal, toDateTimeLocal } from '@/lib/utils'
@@ -50,6 +53,7 @@ export function AdminExamsCertsPage() {
   const { data: courses = [] } = useCourses(true)
   const { data: certs = [] } = useCertificatesAdmin()
   const { data: templates = [] } = useCertificateTemplates()
+  const { data: allProfiles = [] } = useAllProfiles(isAdmin)
 
   const saveExam = useSaveExam()
   const deleteExam = useDeleteExam()
@@ -62,6 +66,8 @@ export function AdminExamsCertsPage() {
   const decideCert = useDecideCertificate()
   const deleteCert = useDeleteCertificate()
   const bulkIssueCerts = useBulkIssueCertificates()
+  const issueManualCert = useAdminIssueManualCertificate()
+  const updateCert = useAdminUpdateCertificate()
   const saveTemplate = useSaveCertificateTemplate()
   const deleteTemplate = useDeleteCertificateTemplate()
 
@@ -86,6 +92,7 @@ export function AdminExamsCertsPage() {
   const [passingScore, setPassingScore] = useState('60')
   const [pointsReward, setPointsReward] = useState('30')
   const [durationMinutes, setDurationMinutes] = useState('0')
+  const [examTrainingHours, setExamTrainingHours] = useState('')
   const [accessCode, setAccessCode] = useState('')
   const [examTemplateId, setExamTemplateId] = useState('')
   const [certAutoIssue, setCertAutoIssue] = useState(true)
@@ -95,6 +102,7 @@ export function AdminExamsCertsPage() {
   const [selectedExamId, setSelectedExamId] = useState('')
   const currentExam = exams.find((ex) => ex.id === (selectedExamId || exams[0]?.id))
   const [editDurationMinutes, setEditDurationMinutes] = useState('0')
+  const [editExamTrainingHours, setEditExamTrainingHours] = useState('')
   const [editAccessCode, setEditAccessCode] = useState('')
   const [editExamTemplateId, setEditExamTemplateId] = useState('')
   const [durationSavedMsg, setDurationSavedMsg] = useState('')
@@ -102,10 +110,13 @@ export function AdminExamsCertsPage() {
 
   useEffect(() => {
     setEditDurationMinutes(String(currentExam?.duration_minutes ?? 0))
+    setEditExamTrainingHours(
+      currentExam?.training_hours && currentExam.training_hours > 0 ? String(currentExam.training_hours) : '',
+    )
     setEditAccessCode(currentExam?.access_code ?? '')
     setEditExamTemplateId(currentExam?.template_id ?? '')
     setDurationSavedMsg('')
-  }, [currentExam?.id, currentExam?.duration_minutes, currentExam?.access_code, currentExam?.template_id])
+  }, [currentExam?.id, currentExam?.duration_minutes, currentExam?.training_hours, currentExam?.access_code, currentExam?.template_id])
   const [qText, setQText] = useState('')
   const [opt0, setOpt0] = useState('')
   const [opt1, setOpt1] = useState('')
@@ -162,10 +173,32 @@ export function AdminExamsCertsPage() {
     typeof window !== 'undefined' ? localStorage.getItem('ept_cert_accent') || '#F6BC33' : '#F6BC33',
   )
   const [designSavedMsg, setDesignSavedMsg] = useState('')
+  const [unlockedFields, setUnlockedFields] = useState<Partial<Record<keyof CertificateLayoutConfig, boolean>>>({})
   const [selectedCertIds, setSelectedCertIds] = useState<string[]>([])
   const [viewStudentCert, setViewStudentCert] = useState<Certificate | null>(null)
   const [blockTargetCert, setBlockTargetCert] = useState<Certificate | null>(null)
   const [blockReasonText, setBlockReasonText] = useState('')
+
+  // Manual certificate issuance modal state
+  const [manualModalOpen, setManualModalOpen] = useState(false)
+  const [manualStudentId, setManualStudentId] = useState('')
+  const [manualHolderName, setManualHolderName] = useState('')
+  const [manualTitleAr, setManualTitleAr] = useState('')
+  const [manualTrainingHours, setManualTrainingHours] = useState('')
+  const [manualTemplateId, setManualTemplateId] = useState('')
+  const [manualProvider, setManualProvider] = useState('أكاديمية EPT')
+  const [manualRights, setManualRights] = useState('')
+  const [manualErr, setManualErr] = useState('')
+
+  // Edit existing certificate modal state
+  const [editCertTarget, setEditCertTarget] = useState<Certificate | null>(null)
+  const [editCertHolderName, setEditCertHolderName] = useState('')
+  const [editCertTitleAr, setEditCertTitleAr] = useState('')
+  const [editCertHours, setEditCertHours] = useState('')
+  const [editCertTemplateId, setEditCertTemplateId] = useState('')
+  const [editCertRefreshSnapshot, setEditCertRefreshSnapshot] = useState(false)
+  const [editCertErr, setEditCertErr] = useState('')
+
   const pendingCerts = useMemo(() => certs.filter((c) => c.status !== 'issued'), [certs])
 
   const previewBgDataUrl = useMemo(() => (tplBgFile ? URL.createObjectURL(tplBgFile) : null), [tplBgFile])
@@ -208,6 +241,7 @@ export function AdminExamsCertsPage() {
     setPassingScore('60')
     setPointsReward('30')
     setDurationMinutes('0')
+    setExamTrainingHours('')
     setAccessCode('')
     setExamTemplateId('')
     setCertAutoIssue(true)
@@ -232,6 +266,7 @@ export function AdminExamsCertsPage() {
     setPassingScore(String(exam.passing_score))
     setPointsReward(String(exam.points_reward))
     setDurationMinutes(String(exam.duration_minutes))
+    setExamTrainingHours(exam.training_hours && exam.training_hours > 0 ? String(exam.training_hours) : '')
     setAccessCode(exam.access_code ?? '')
     setExamTemplateId(exam.template_id ?? '')
     setCertAutoIssue(exam.cert_auto_issue !== false)
@@ -259,6 +294,8 @@ export function AdminExamsCertsPage() {
       passing_score: Number(passingScore) || 60,
       points_reward: Number(pointsReward) || 30,
       duration_minutes: Math.max(0, Number(durationMinutes) || 0),
+      training_hours:
+        examTrainingHours.trim() !== '' ? Math.max(0, Math.round(Number(examTrainingHours) || 0)) || null : null,
       access_code: accessCode.trim(),
       template_id: examTemplateId || null,
       cert_auto_issue: certAutoIssue,
@@ -637,6 +674,16 @@ export function AdminExamsCertsPage() {
               dir="ltr"
             />
             <Input
+              label="عدد الساعات التدريبية للشهادة (اختياري)"
+              hint="اتركه فارغاً لسحب ساعات الدورة المرتبطة تلقائياً"
+              type="number"
+              min="0"
+              placeholder="مثال: 24"
+              value={examTrainingHours}
+              onChange={(e) => setExamTrainingHours(e.target.value)}
+              dir="ltr"
+            />
+            <Input
               label="كود دخول الامتحان / كلمة السر (اختياري)"
               placeholder="مثال: UV-PASS3 — اتركه فارغاً إذا كان مفتوحاً"
               value={accessCode}
@@ -791,6 +838,16 @@ export function AdminExamsCertsPage() {
                     dir="ltr"
                   />
                   <Input
+                    label="الساعات (للشهادة)"
+                    type="number"
+                    min="0"
+                    className="w-28"
+                    placeholder="من الدورة"
+                    value={editExamTrainingHours}
+                    onChange={(e) => setEditExamTrainingHours(e.target.value)}
+                    dir="ltr"
+                  />
+                  <Input
                     label="كود الدخول (كلمة السر)"
                     className="w-36"
                     placeholder="مفتوح"
@@ -823,6 +880,10 @@ export function AdminExamsCertsPage() {
                         id: currentExam.id,
                         title_ar: currentExam.title_ar,
                         duration_minutes: Math.max(0, Number(editDurationMinutes) || 0),
+                        training_hours:
+                          editExamTrainingHours.trim() !== ''
+                            ? Math.max(0, Math.round(Number(editExamTrainingHours) || 0)) || null
+                            : null,
                         access_code: editAccessCode.trim(),
                         template_id: editExamTemplateId || null,
                       })
@@ -1605,63 +1666,6 @@ export function AdminExamsCertsPage() {
                 checked={tplIsDefault}
                 onChange={(e) => setTplIsDefault(e.target.checked)}
               />
-              <Checkbox
-                label='إظهار شارة "FREE / مجاني" على الشهادة'
-                checked={tplLayout.freeBadge.visible}
-                onChange={(e) =>
-                  setTplLayout((prev) => ({
-                    ...prev,
-                    freeBadge: { ...prev.freeBadge, visible: e.target.checked },
-                  }))
-                }
-              />
-              {tplLayout.freeBadge.visible && (
-                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-gold-300 bg-gold-50/70 px-3 py-1.5">
-                  <span className="font-bold text-navy-900">نص الشارة:</span>
-                  {['FREE', 'مجاني', 'شهادة مجانية'].map((label) => (
-                    <button
-                      key={label}
-                      type="button"
-                      onClick={() =>
-                        setTplLayout((prev) => ({
-                          ...prev,
-                          freeBadge: { ...prev.freeBadge, text: label },
-                        }))
-                      }
-                      className={`rounded-md border px-2 py-0.5 text-[11px] font-bold transition ${
-                        tplLayout.freeBadge.text === label
-                          ? 'border-navy-900 bg-navy-900 text-white'
-                          : 'border-navy-200 bg-white text-navy-800 hover:bg-navy-50'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                  <input
-                    type="text"
-                    value={tplLayout.freeBadge.text}
-                    onChange={(e) =>
-                      setTplLayout((prev) => ({
-                        ...prev,
-                        freeBadge: { ...prev.freeBadge, text: e.target.value },
-                      }))
-                    }
-                    placeholder="FREE أو مجاني"
-                    className="h-7 w-28 rounded-md border border-navy-200 bg-white px-2 text-xs font-bold text-navy-900"
-                  />
-                  <input
-                    type="color"
-                    title="لون الشارة"
-                    value={tplLayout.freeBadge.color}
-                    onChange={(e) =>
-                      setTplLayout((prev) => ({
-                        ...prev,
-                        freeBadge: { ...prev.freeBadge, color: e.target.value },
-                      }))
-                    }
-                  />
-                </div>
-              )}
               {tplExistingBgPath && (
                 <button
                   type="button"
@@ -1694,236 +1698,299 @@ export function AdminExamsCertsPage() {
               </div>
             </div>
 
-            {(tplBgFile || tplExistingBgPath) && (
-              <div className="space-y-3 rounded-xl border border-navy-100 bg-navy-50/50 p-3 text-xs">
-                <p className="font-bold text-navy-900">
-                  ضبط أماكن وأحجام العناصر المتغيرة فوق إسطمبة الشهادة:
-                </p>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {(
-                    [
-                      { key: 'holderName', label: 'اسم الطالب' },
-                      { key: 'titleAr', label: 'اسم الشهادة' },
-                      { key: 'issuedAt', label: 'التاريخ' },
-                      { key: 'certCode', label: 'كود / ID الشهادة' },
-                    ] as const
-                  ).map((field) => {
-                    const cfg = tplLayout[field.key]
-                    return (
-                      <div key={field.key} className="space-y-1.5 rounded-lg border border-navy-100 bg-white p-2.5">
-                        <div className="flex items-center justify-between">
-                          <label className="flex items-center gap-1.5 font-bold text-navy-900">
-                            <input
-                              type="checkbox"
-                              checked={cfg.visible}
-                              onChange={(e) =>
-                                setTplLayout((prev) => ({
-                                  ...prev,
-                                  [field.key]: { ...cfg, visible: e.target.checked },
-                                }))
-                              }
-                            />
-                            {field.label}
-                          </label>
-                          <input
-                            type="color"
-                            value={cfg.color}
-                            onChange={(e) =>
-                              setTplLayout((prev) => ({
-                                ...prev,
-                                [field.key]: { ...cfg, color: e.target.value },
-                              }))
-                            }
-                          />
-                        </div>
-                        <div className="grid grid-cols-3 gap-1.5 text-[11px]">
-                          <label>
-                            أفقي ({cfg.x}%)
-                            <input
-                              type="range"
-                              min="5"
-                              max="95"
-                              value={cfg.x}
-                              onChange={(e) =>
-                                setTplLayout((prev) => ({
-                                  ...prev,
-                                  [field.key]: { ...cfg, x: Number(e.target.value) },
-                                }))
-                              }
-                              className="w-full"
-                            />
-                          </label>
-                          <label>
-                            رأسي ({cfg.y}%)
-                            <input
-                              type="range"
-                              min="5"
-                              max="95"
-                              value={cfg.y}
-                              onChange={(e) =>
-                                setTplLayout((prev) => ({
-                                  ...prev,
-                                  [field.key]: { ...cfg, y: Number(e.target.value) },
-                                }))
-                              }
-                              className="w-full"
-                            />
-                          </label>
-                          <label>
-                            الحجم ({cfg.size}px)
-                            <input
-                              type="range"
-                              min="10"
-                              max="48"
-                              value={cfg.size}
-                              onChange={(e) =>
-                                setTplLayout((prev) => ({
-                                  ...prev,
-                                  [field.key]: { ...cfg, size: Number(e.target.value) },
-                                }))
-                              }
-                              className="w-full"
-                            />
-                          </label>
-                        </div>
-                      </div>
-                    )
-                  })}
-                  <div className="space-y-1.5 rounded-lg border border-navy-100 bg-white p-2.5">
-                    <label className="flex items-center gap-1.5 font-bold text-navy-900">
-                      <input
-                        type="checkbox"
-                        checked={tplLayout.qr.visible}
-                        onChange={(e) =>
-                          setTplLayout((prev) => ({
-                            ...prev,
-                            qr: { ...prev.qr, visible: e.target.checked },
-                          }))
-                        }
-                      />
-                      رمز QR للتحقق
-                    </label>
-                    <div className="grid grid-cols-3 gap-1.5 text-[11px]">
-                      <label>
-                        أفقي ({tplLayout.qr.x}%)
-                        <input
-                          type="range"
-                          min="5"
-                          max="95"
-                          value={tplLayout.qr.x}
-                          onChange={(e) =>
-                            setTplLayout((prev) => ({
-                              ...prev,
-                              qr: { ...prev.qr, x: Number(e.target.value) },
-                            }))
-                          }
-                          className="w-full"
-                        />
-                      </label>
-                      <label>
-                        رأسي ({tplLayout.qr.y}%)
-                        <input
-                          type="range"
-                          min="5"
-                          max="95"
-                          value={tplLayout.qr.y}
-                          onChange={(e) =>
-                            setTplLayout((prev) => ({
-                              ...prev,
-                              qr: { ...prev.qr, y: Number(e.target.value) },
-                            }))
-                          }
-                          className="w-full"
-                        />
-                      </label>
-                      <label>
-                        المقاس ({tplLayout.qr.size}px)
-                        <input
-                          type="range"
-                          min="48"
-                          max="140"
-                          value={tplLayout.qr.size}
-                          onChange={(e) =>
-                            setTplLayout((prev) => ({
-                              ...prev,
-                              qr: { ...prev.qr, size: Number(e.target.value) },
-                            }))
-                          }
-                          className="w-full"
-                        />
-                      </label>
-                    </div>
-                  </div>
-                  {tplLayout.freeBadge.visible && (
-                    <div className="space-y-1.5 rounded-lg border border-gold-200 bg-gold-50/40 p-2.5">
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-navy-900">مكان شارة ({tplLayout.freeBadge.text || 'FREE'})</span>
-                        <input
-                          type="color"
-                          value={tplLayout.freeBadge.color}
-                          onChange={(e) =>
-                            setTplLayout((prev) => ({
-                              ...prev,
-                              freeBadge: { ...prev.freeBadge, color: e.target.value },
-                            }))
-                          }
-                        />
-                      </div>
-                      <div className="grid grid-cols-3 gap-1.5 text-[11px]">
-                        <label>
-                          أفقي ({tplLayout.freeBadge.x}%)
-                          <input
-                            type="range"
-                            min="5"
-                            max="95"
-                            value={tplLayout.freeBadge.x}
-                            onChange={(e) =>
-                              setTplLayout((prev) => ({
-                                ...prev,
-                                freeBadge: { ...prev.freeBadge, x: Number(e.target.value) },
-                              }))
-                            }
-                            className="w-full"
-                          />
-                        </label>
-                        <label>
-                          رأسي ({tplLayout.freeBadge.y}%)
-                          <input
-                            type="range"
-                            min="5"
-                            max="95"
-                            value={tplLayout.freeBadge.y}
-                            onChange={(e) =>
-                              setTplLayout((prev) => ({
-                                ...prev,
-                                freeBadge: { ...prev.freeBadge, y: Number(e.target.value) },
-                              }))
-                            }
-                            className="w-full"
-                          />
-                        </label>
-                        <label>
-                          الحجم ({tplLayout.freeBadge.size}px)
-                          <input
-                            type="range"
-                            min="10"
-                            max="32"
-                            value={tplLayout.freeBadge.size}
-                            onChange={(e) =>
-                              setTplLayout((prev) => ({
-                                ...prev,
-                                freeBadge: { ...prev.freeBadge, size: Number(e.target.value) },
-                              }))
-                            }
-                            className="w-full"
-                          />
-                        </label>
-                      </div>
-                    </div>
-                  )}
+            <div className="space-y-3 rounded-2xl border border-navy-100 bg-navy-50/50 p-4 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-bold text-navy-900">
+                    التحكم الكامل في خانات الشهادة (إظهار/إخفاء + قفل/فتح التعديل)
+                  </p>
+                  <p className="text-[11px] text-navy-600">
+                    لكل خانة مفتاحان مستقلان: مفتاح لإظهارها أو إخفائها في الشهادة، ومفتاح لفتح أو إغلاق تعديل المسافات والحجم واللون لمنع أي تغيير غير مقصود.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setUnlockedFields({
+                        holderName: true,
+                        titleAr: true,
+                        trainingHours: true,
+                        issuedAt: true,
+                        certCode: true,
+                        qr: true,
+                        freeBadge: true,
+                      })
+                    }
+                    className="rounded-lg border border-navy-200 bg-white px-2.5 py-1 text-[11px] font-bold text-navy-800 hover:bg-navy-50"
+                  >
+                    فتح تعديل الكل
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setUnlockedFields({})}
+                    className="rounded-lg border border-navy-200 bg-white px-2.5 py-1 text-[11px] font-bold text-navy-800 hover:bg-navy-50"
+                  >
+                    قفل الكل
+                  </button>
                 </div>
               </div>
-            )}
+
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {(
+                  [
+                    { key: 'holderName', label: 'اسم الطالب', hasColor: true, minSize: 10, maxSize: 48 },
+                    { key: 'titleAr', label: 'اسم / عنوان الشهادة', hasColor: true, minSize: 10, maxSize: 44 },
+                    { key: 'trainingHours', label: 'عدد الساعات التدريبية', hasColor: true, minSize: 10, maxSize: 32 },
+                    { key: 'issuedAt', label: 'تاريخ الإصدار', hasColor: true, minSize: 10, maxSize: 32 },
+                    { key: 'certCode', label: 'كود / ID الشهادة', hasColor: true, minSize: 10, maxSize: 32 },
+                    { key: 'qr', label: 'رمز QR للتحقق', hasColor: false, minSize: 48, maxSize: 140 },
+                    { key: 'freeBadge', label: 'شارة FREE / مجاني', hasColor: true, minSize: 10, maxSize: 32 },
+                  ] as const
+                ).map((field) => {
+                  const cfg = tplLayout[field.key]
+                  const isUnlocked = Boolean(unlockedFields[field.key])
+                  const isHours = field.key === 'trainingHours'
+                  const isBadge = field.key === 'freeBadge'
+
+                  return (
+                    <div
+                      key={field.key}
+                      className={`space-y-2.5 rounded-xl border p-3 transition ${
+                        !cfg.visible
+                          ? 'border-navy-100 bg-white/60 opacity-75'
+                          : isUnlocked
+                            ? 'border-gold-400 bg-white shadow-sm ring-1 ring-gold-300/60'
+                            : 'border-navy-100 bg-white'
+                      }`}
+                    >
+                      {/* Row 1: Visibility Toggle */}
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="flex cursor-pointer items-center gap-2 font-bold text-navy-900">
+                          <input
+                            type="checkbox"
+                            className="h-4 w-4 accent-navy-800"
+                            checked={cfg.visible}
+                            onChange={(e) =>
+                              setTplLayout((prev) => ({
+                                ...prev,
+                                [field.key]: { ...prev[field.key], visible: e.target.checked },
+                              }))
+                            }
+                          />
+                          <span>{field.label}</span>
+                        </label>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            cfg.visible ? 'bg-emerald-100 text-emerald-800' : 'bg-navy-100 text-navy-600'
+                          }`}
+                        >
+                          {cfg.visible ? 'مفعّلة' : 'مخفية'}
+                        </span>
+                      </div>
+
+                      {/* Row 2: Edit Position & Size Lock Toggle */}
+                      <div className="flex items-center justify-between gap-2 border-t border-navy-100/80 pt-2">
+                        <label className="flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-navy-700">
+                          <input
+                            type="checkbox"
+                            className="h-3.5 w-3.5 accent-gold-500"
+                            checked={isUnlocked}
+                            onChange={(e) =>
+                              setUnlockedFields((prev) => ({ ...prev, [field.key]: e.target.checked }))
+                            }
+                          />
+                          {isUnlocked ? (
+                            <Unlock className="h-3.5 w-3.5 text-gold-600" />
+                          ) : (
+                            <Lock className="h-3.5 w-3.5 text-navy-400" />
+                          )}
+                          <span>تعديل الموضع والحجم</span>
+                        </label>
+
+                        {isUnlocked ? (
+                          <button
+                            type="button"
+                            title="إعادة الضبط للوضع الافتراضي"
+                            onClick={() =>
+                              setTplLayout((prev) => ({
+                                ...prev,
+                                [field.key]: { ...DEFAULT_CERT_LAYOUT[field.key], visible: cfg.visible },
+                              }))
+                            }
+                            className="inline-flex items-center gap-1 rounded-md border border-navy-200 px-1.5 py-0.5 text-[10px] font-bold text-navy-600 hover:bg-navy-50"
+                          >
+                            <RotateCcw className="h-3 w-3" />
+                            افتراضي
+                          </button>
+                        ) : (
+                          <span className="font-mono text-[10px] text-navy-500" dir="ltr">
+                            X:{cfg.x}% · Y:{cfg.y}% · {cfg.size}px
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Optional Text Controls for Training Hours */}
+                      {isHours && cfg.visible && (
+                        <div className="space-y-1.5 border-t border-navy-100/80 pt-2">
+                          <span className="block text-[10px] font-bold text-navy-600">
+                            صيغة عرض الساعات (استخدم {'{hours}'} لمكان الرقم):
+                          </span>
+                          <div className="flex flex-wrap gap-1">
+                            {[
+                              'تم استكمال {hours} ساعة تدريبية',
+                              'بواقع {hours} ساعة تدريبية',
+                              '{hours} ساعة تدريبية',
+                              '{hours} Training Hours',
+                            ].map((preset) => (
+                              <button
+                                key={preset}
+                                type="button"
+                                onClick={() =>
+                                  setTplLayout((prev) => ({
+                                    ...prev,
+                                    trainingHours: { ...prev.trainingHours, templateText: preset },
+                                  }))
+                                }
+                                className={`rounded-md border px-1.5 py-0.5 text-[10px] font-semibold transition ${
+                                  tplLayout.trainingHours.templateText === preset
+                                    ? 'border-navy-900 bg-navy-900 text-gold-300'
+                                    : 'border-navy-200 bg-white text-navy-700 hover:bg-navy-50'
+                                }`}
+                              >
+                                {preset}
+                              </button>
+                            ))}
+                          </div>
+                          <input
+                            type="text"
+                            value={tplLayout.trainingHours.templateText}
+                            onChange={(e) =>
+                              setTplLayout((prev) => ({
+                                ...prev,
+                                trainingHours: { ...prev.trainingHours, templateText: e.target.value },
+                              }))
+                            }
+                            placeholder="تم استكمال {hours} ساعة تدريبية"
+                            className="h-7 w-full rounded-md border border-navy-200 bg-white px-2 text-[11px] font-semibold text-navy-900"
+                          />
+                        </div>
+                      )}
+
+                      {/* Optional Text Controls for Free Badge */}
+                      {isBadge && cfg.visible && (
+                        <div className="space-y-1.5 border-t border-navy-100/80 pt-2">
+                          <div className="flex flex-wrap gap-1">
+                            {['FREE', 'مجاني', 'شهادة مجانية'].map((label) => (
+                              <button
+                                key={label}
+                                type="button"
+                                onClick={() =>
+                                  setTplLayout((prev) => ({
+                                    ...prev,
+                                    freeBadge: { ...prev.freeBadge, text: label },
+                                  }))
+                                }
+                                className={`rounded-md border px-2 py-0.5 text-[10px] font-bold transition ${
+                                  tplLayout.freeBadge.text === label
+                                    ? 'border-navy-900 bg-navy-900 text-white'
+                                    : 'border-navy-200 bg-white text-navy-800 hover:bg-navy-50'
+                                }`}
+                              >
+                                {label}
+                              </button>
+                            ))}
+                          </div>
+                          <input
+                            type="text"
+                            value={tplLayout.freeBadge.text}
+                            onChange={(e) =>
+                              setTplLayout((prev) => ({
+                                ...prev,
+                                freeBadge: { ...prev.freeBadge, text: e.target.value },
+                              }))
+                            }
+                            placeholder="FREE أو مجاني"
+                            className="h-7 w-full rounded-md border border-navy-200 bg-white px-2 text-[11px] font-bold text-navy-900"
+                          />
+                        </div>
+                      )}
+
+                      {/* Unlocked Position / Size / Color Controls */}
+                      {isUnlocked && (
+                        <div className="space-y-2 border-t border-gold-200 pt-2">
+                          <div className="grid grid-cols-3 gap-1.5 text-[11px]">
+                            <label>
+                              أفقي ({cfg.x}%)
+                              <input
+                                type="range"
+                                min="5"
+                                max="95"
+                                value={cfg.x}
+                                onChange={(e) =>
+                                  setTplLayout((prev) => ({
+                                    ...prev,
+                                    [field.key]: { ...prev[field.key], x: Number(e.target.value) },
+                                  }))
+                                }
+                                className="w-full"
+                              />
+                            </label>
+                            <label>
+                              رأسي ({cfg.y}%)
+                              <input
+                                type="range"
+                                min="5"
+                                max="95"
+                                value={cfg.y}
+                                onChange={(e) =>
+                                  setTplLayout((prev) => ({
+                                    ...prev,
+                                    [field.key]: { ...prev[field.key], y: Number(e.target.value) },
+                                  }))
+                                }
+                                className="w-full"
+                              />
+                            </label>
+                            <label>
+                              الحجم ({cfg.size}px)
+                              <input
+                                type="range"
+                                min={field.minSize}
+                                max={field.maxSize}
+                                value={cfg.size}
+                                onChange={(e) =>
+                                  setTplLayout((prev) => ({
+                                    ...prev,
+                                    [field.key]: { ...prev[field.key], size: Number(e.target.value) },
+                                  }))
+                                }
+                                className="w-full"
+                              />
+                            </label>
+                          </div>
+                          {field.hasColor && 'color' in cfg && (
+                            <label className="flex items-center justify-between rounded-lg bg-navy-50/70 px-2.5 py-1.5 text-[11px] font-semibold text-navy-800">
+                              <span>لون النص</span>
+                              <input
+                                type="color"
+                                value={cfg.color}
+                                onChange={(e) =>
+                                  setTplLayout((prev) => ({
+                                    ...prev,
+                                    [field.key]: { ...prev[field.key], color: e.target.value },
+                                  }))
+                                }
+                              />
+                            </label>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
 
             {designSavedMsg && (
               <p className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">{designSavedMsg}</p>
@@ -1959,6 +2026,7 @@ export function AdminExamsCertsPage() {
                 template_snapshot: null,
                 print_count: 0,
                 share_counts: {},
+                training_hours: 24,
                 issued_at: new Date().toISOString(),
                 created_at: new Date().toISOString(),
               }}
@@ -1974,11 +2042,30 @@ export function AdminExamsCertsPage() {
             <div>
               <h2 className="text-xl font-bold text-navy-900">مراجعة وإصدار الشهادات</h2>
               <p className="text-xs text-navy-500">
-                الشهادات المجانية للأكاديمية تصدر تلقائياً فور نجاح الطالب، بينما الشهادات المدفوعة أو الخارجية تظهر هنا للاعتماد.
+                الشهادات المجانية للأكاديمية تصدر تلقائياً فور نجاح الطالب، كما يمكنك إصدار شهادة فردية يدوياً أو تعديل عدد ساعات أي شهادة.
               </p>
             </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant="gold"
+                onClick={() => {
+                  setManualStudentId(allProfiles[0]?.id ?? '')
+                  setManualHolderName(allProfiles[0]?.full_name ?? '')
+                  setManualTitleAr('')
+                  setManualTrainingHours('')
+                  setManualTemplateId(editingTemplateId || '')
+                  setManualProvider('أكاديمية EPT')
+                  setManualRights('')
+                  setManualErr('')
+                  setManualModalOpen(true)
+                }}
+              >
+                <Plus className="h-4 w-4" />
+                إصدار شهادة فردية يدوياً
+              </Button>
             {pendingCerts.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2">
+              <>
                 <Button
                   size="sm"
                   variant="outline"
@@ -2025,8 +2112,9 @@ export function AdminExamsCertsPage() {
                 >
                   اعتماد جميع المعلقة ({pendingCerts.length})
                 </Button>
-              </div>
+              </>
             )}
+            </div>
           </div>
 
           <Table<Certificate>
@@ -2053,6 +2141,16 @@ export function AdminExamsCertsPage() {
               },
               { key: 'holder', header: 'الطالب', render: (c) => c.holder_name },
               { key: 'title', header: 'الشهادة', render: (c) => c.title_ar },
+              {
+                key: 'hours',
+                header: 'الساعات',
+                render: (c) =>
+                  c.training_hours && c.training_hours > 0 ? (
+                    <span className="whitespace-nowrap font-semibold text-navy-900">{c.training_hours} ساعة</span>
+                  ) : (
+                    '—'
+                  ),
+              },
               { key: 'code', header: 'الكود', render: (c) => <span dir="ltr">{c.cert_code}</span> },
               { key: 'fee', header: 'الرسوم', render: (c) => (c.fee_egp > 0 ? formatEgp(c.fee_egp) : 'مجانية') },
               {
@@ -2132,6 +2230,22 @@ export function AdminExamsCertsPage() {
                     >
                       <Eye className="h-3.5 w-3.5" />
                       عرض الشهادة
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setEditCertTarget(c)
+                        setEditCertHolderName(c.holder_name)
+                        setEditCertTitleAr(c.title_ar)
+                        setEditCertHours(c.training_hours && c.training_hours > 0 ? String(c.training_hours) : '')
+                        setEditCertTemplateId(c.template_id ?? '')
+                        setEditCertRefreshSnapshot(false)
+                        setEditCertErr('')
+                      }}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      تعديل
                     </Button>
                     {c.status !== 'issued' ? (
                       <Button
@@ -2305,6 +2419,240 @@ export function AdminExamsCertsPage() {
               </Button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Manual Certificate Issuance Modal */}
+      {manualModalOpen && (
+        <div
+          onClick={() => setManualModalOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/65 p-4 backdrop-blur-sm"
+        >
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={async (e) => {
+              e.preventDefault()
+              if (!manualStudentId) {
+                setManualErr('يرجى اختيار الطالب أولاً.')
+                return
+              }
+              if (!manualHolderName.trim() || !manualTitleAr.trim()) {
+                setManualErr('يرجى إدخال اسم الطالب وعنوان الشهادة.')
+                return
+              }
+              setManualErr('')
+              try {
+                await issueManualCert.mutateAsync({
+                  studentId: manualStudentId,
+                  holderName: manualHolderName.trim(),
+                  titleAr: manualTitleAr.trim(),
+                  providerName: manualProvider.trim() || 'أكاديمية EPT',
+                  trainingHours:
+                    manualTrainingHours.trim() !== ''
+                      ? Math.max(0, Math.round(Number(manualTrainingHours) || 0)) || null
+                      : null,
+                  templateId: manualTemplateId || null,
+                  bgColor,
+                  accentColor,
+                  rightsText: manualRights.trim() || undefined,
+                })
+                setManualModalOpen(false)
+              } catch (err) {
+                setManualErr(err instanceof Error ? err.message : 'تعذر إصدار الشهادة يدوياً')
+              }
+            }}
+            className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-navy-100 pb-3">
+              <h3 className="flex items-center gap-2 text-base font-bold text-navy-900">
+                <Award className="h-5 w-5 text-gold-600" />
+                إصدار شهادة فردية يدوياً
+              </h3>
+              <button
+                type="button"
+                onClick={() => setManualModalOpen(false)}
+                className="rounded-lg p-1 text-navy-500 hover:bg-navy-50"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <Select
+              label="اختر الطالب *"
+              required
+              placeholder="اختر طالباً من القائمة"
+              value={manualStudentId}
+              onChange={(e) => {
+                const id = e.target.value
+                setManualStudentId(id)
+                const found = allProfiles.find((p) => p.id === id)
+                if (found) setManualHolderName(found.full_name)
+              }}
+              options={allProfiles.map((p) => ({
+                value: p.id,
+                label: `${p.full_name}${p.phone ? ` — ${p.phone}` : ''}`,
+              }))}
+            />
+            <Input
+              label="الاسم الذي سيظهر على الشهادة *"
+              required
+              value={manualHolderName}
+              onChange={(e) => setManualHolderName(e.target.value)}
+            />
+            <Input
+              label="عنوان الشهادة *"
+              required
+              placeholder="مثال: شهادة إتمام دورة البرمجة بلغة Python"
+              value={manualTitleAr}
+              onChange={(e) => setManualTitleAr(e.target.value)}
+            />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Input
+                label="عدد الساعات التدريبية (اختياري)"
+                hint="اتركه فارغاً لإخفاء الساعات"
+                type="number"
+                min="0"
+                placeholder="مثال: 24"
+                value={manualTrainingHours}
+                onChange={(e) => setManualTrainingHours(e.target.value)}
+                dir="ltr"
+              />
+              <Input
+                label="الجهة المانحة"
+                value={manualProvider}
+                onChange={(e) => setManualProvider(e.target.value)}
+              />
+            </div>
+            {templates.length > 0 && (
+              <Select
+                label="قالب تصميم الشهادة (اختياري)"
+                placeholder="التصميم الافتراضي"
+                value={manualTemplateId}
+                onChange={(e) => setManualTemplateId(e.target.value)}
+                options={templates.map((t) => ({
+                  value: t.id,
+                  label: `${t.name_ar}${t.is_default ? ' (الافتراضي)' : ''}`,
+                }))}
+              />
+            )}
+            <Textarea
+              label="نص الحقوق أسفل الشهادة (اختياري)"
+              rows={2}
+              value={manualRights}
+              onChange={(e) => setManualRights(e.target.value)}
+            />
+            {manualErr && <p className="text-xs font-bold text-rose-600">{manualErr}</p>}
+            <div className="flex justify-end gap-2">
+              <Button type="button" size="sm" variant="outline" onClick={() => setManualModalOpen(false)}>
+                إلغاء
+              </Button>
+              <Button type="submit" size="sm" variant="gold" loading={issueManualCert.isPending}>
+                إصدار الشهادة فوراً
+              </Button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Edit Existing Certificate Modal */}
+      {editCertTarget && (
+        <div
+          onClick={() => setEditCertTarget(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/65 p-4 backdrop-blur-sm"
+        >
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={async (e) => {
+              e.preventDefault()
+              if (!editCertHolderName.trim() || !editCertTitleAr.trim()) {
+                setEditCertErr('يرجى إدخال اسم الطالب وعنوان الشهادة.')
+                return
+              }
+              setEditCertErr('')
+              try {
+                await updateCert.mutateAsync({
+                  id: editCertTarget.id,
+                  holderName: editCertHolderName.trim(),
+                  titleAr: editCertTitleAr.trim(),
+                  trainingHours:
+                    editCertHours.trim() !== ''
+                      ? Math.max(0, Math.round(Number(editCertHours) || 0)) || null
+                      : null,
+                  templateId: editCertTemplateId || null,
+                  refreshSnapshot: editCertRefreshSnapshot || editCertTemplateId !== (editCertTarget.template_id ?? ''),
+                })
+                setEditCertTarget(null)
+              } catch (err) {
+                setEditCertErr(err instanceof Error ? err.message : 'تعذر حفظ تعديلات الشهادة')
+              }
+            }}
+            className="w-full max-w-lg space-y-4 rounded-2xl bg-white p-5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-navy-100 pb-3">
+              <h3 className="flex items-center gap-2 text-base font-bold text-navy-900">
+                <Pencil className="h-4 w-4 text-gold-600" />
+                تعديل الشهادة ({editCertTarget.cert_code})
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditCertTarget(null)}
+                className="rounded-lg p-1 text-navy-500 hover:bg-navy-50"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <Input
+              label="اسم الطالب على الشهادة *"
+              required
+              value={editCertHolderName}
+              onChange={(e) => setEditCertHolderName(e.target.value)}
+            />
+            <Input
+              label="عنوان الشهادة *"
+              required
+              value={editCertTitleAr}
+              onChange={(e) => setEditCertTitleAr(e.target.value)}
+            />
+            <Input
+              label="عدد الساعات التدريبية (اتركه فارغاً لإخفاء الساعات)"
+              type="number"
+              min="0"
+              placeholder="مثال: 24"
+              value={editCertHours}
+              onChange={(e) => setEditCertHours(e.target.value)}
+              dir="ltr"
+            />
+            {templates.length > 0 && (
+              <>
+                <Select
+                  label="قالب التصميم"
+                  placeholder="الاحتفاظ بالتصميم الحالي"
+                  value={editCertTemplateId}
+                  onChange={(e) => setEditCertTemplateId(e.target.value)}
+                  options={templates.map((t) => ({
+                    value: t.id,
+                    label: `${t.name_ar}${t.is_default ? ' (الافتراضي)' : ''}`,
+                  }))}
+                />
+                {editCertTemplateId && (
+                  <Checkbox
+                    label="تحديث لقطة التصميم المحفوظة (Snapshot) بأحدث تعديلات القالب"
+                    checked={editCertRefreshSnapshot}
+                    onChange={(e) => setEditCertRefreshSnapshot(e.target.checked)}
+                  />
+                )}
+              </>
+            )}
+            {editCertErr && <p className="text-xs font-bold text-rose-600">{editCertErr}</p>}
+            <div className="flex justify-end gap-2">
+              <Button type="button" size="sm" variant="outline" onClick={() => setEditCertTarget(null)}>
+                إلغاء
+              </Button>
+              <Button type="submit" size="sm" variant="gold" loading={updateCert.isPending}>
+                حفظ التعديلات
+              </Button>
+            </div>
+          </form>
         </div>
       )}
 

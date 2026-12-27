@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import { uploadPublicMedia, uploadReceipt } from '@/lib/storage'
-import type { Certificate, CertificateStatus, CertificateTemplate, Exam, ExamAttempt, ExamQuestion, PaymentMethod, TableInsert } from '@/types/db'
+import type { Certificate, CertificateStatus, CertificateTemplate, Exam, ExamAttempt, ExamQuestion, PaymentMethod, TableInsert, TableUpdate } from '@/types/db'
 import type { CertificateLayoutConfig } from './certificateTemplates'
 
 export function usePublishedExams(enabled: boolean) {
@@ -276,6 +276,22 @@ export function useRequestCertificate() {
           }
         : null
 
+      // Resolve training hours: exam.training_hours first, then linked course.training_hours
+      let resolvedHours: number | null =
+        params.exam.training_hours && params.exam.training_hours > 0
+          ? Math.round(params.exam.training_hours)
+          : null
+      if (resolvedHours === null && params.exam.course_id) {
+        const { data: courseRow } = await supabase
+          .from('courses')
+          .select('training_hours')
+          .eq('id', params.exam.course_id)
+          .maybeSingle()
+        if (courseRow?.training_hours && courseRow.training_hours > 0) {
+          resolvedHours = Math.round(courseRow.training_hours)
+        }
+      }
+
       const { error } = await supabase.from('certificates').insert({
         student_id: params.studentId,
         exam_id: params.exam.id,
@@ -291,6 +307,7 @@ export function useRequestCertificate() {
         template_accent_color: matchedTpl?.accent_color || savedAccent,
         template_id: matchedTpl?.id ?? params.exam.template_id ?? null,
         template_snapshot: templateSnapshot,
+        training_hours: resolvedHours,
         rights_text: params.exam.certificate_rights_ar,
       })
       if (error) throw error
@@ -623,6 +640,120 @@ export function useBulkIssueCertificates() {
         .in('id', params.ids)
       if (error) throw error
       return params.ids.length
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['certificates'] }),
+  })
+}
+
+export function useAdminIssueManualCertificate() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (params: {
+      studentId: string
+      holderName: string
+      titleAr: string
+      providerName?: string
+      trainingHours?: number | null
+      templateId?: string | null
+      bgColor?: string
+      accentColor?: string
+      rightsText?: string
+      examId?: string | null
+    }) => {
+      let matchedTpl: CertificateTemplate | null = null
+      if (params.templateId) {
+        const { data } = await supabase
+          .from('certificate_templates')
+          .select('*')
+          .eq('id', params.templateId)
+          .limit(1)
+          .maybeSingle()
+        matchedTpl = data
+      } else {
+        const { data } = await supabase
+          .from('certificate_templates')
+          .select('*')
+          .eq('is_default', true)
+          .limit(1)
+          .maybeSingle()
+        matchedTpl = data
+      }
+
+      const templateSnapshot = matchedTpl
+        ? {
+            bg_image_path: matchedTpl.bg_image_path,
+            bg_color: matchedTpl.bg_color,
+            accent_color: matchedTpl.accent_color,
+            layout: matchedTpl.layout,
+          }
+        : null
+
+      const { error } = await supabase.from('certificates').insert({
+        student_id: params.studentId,
+        exam_id: params.examId ?? null,
+        title_ar: params.titleAr.trim(),
+        holder_name: params.holderName.trim(),
+        provider_name: params.providerName?.trim() || 'أكاديمية EPT',
+        fee_egp: 0,
+        fee_paid: true,
+        status: 'issued',
+        issued_at: new Date().toISOString(),
+        training_hours:
+          params.trainingHours && params.trainingHours > 0 ? Math.round(params.trainingHours) : null,
+        rights_text:
+          params.rightsText?.trim() ||
+          'هذه الشهادة صادرة وموثقة من أكاديمية EPT ويمكن التحقق منها عبر رمز QR.',
+        template_id: matchedTpl?.id ?? params.templateId ?? null,
+        template_bg_color: matchedTpl?.bg_color || params.bgColor || '#0B2C71',
+        template_accent_color: matchedTpl?.accent_color || params.accentColor || '#F6BC33',
+        template_snapshot: templateSnapshot,
+      })
+      if (error) throw error
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['certificates'] }),
+  })
+}
+
+export function useAdminUpdateCertificate() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (params: {
+      id: string
+      holderName?: string
+      titleAr?: string
+      trainingHours?: number | null
+      templateId?: string | null
+      refreshSnapshot?: boolean
+    }) => {
+      const updatePayload: TableUpdate<'certificates'> = {}
+      if (params.holderName !== undefined) updatePayload.holder_name = params.holderName.trim()
+      if (params.titleAr !== undefined) updatePayload.title_ar = params.titleAr.trim()
+      if (params.trainingHours !== undefined) {
+        updatePayload.training_hours =
+          params.trainingHours && params.trainingHours > 0 ? Math.round(params.trainingHours) : null
+      }
+      if (params.templateId !== undefined) {
+        updatePayload.template_id = params.templateId || null
+      }
+      if (params.refreshSnapshot && params.templateId) {
+        const { data: tplRow } = await supabase
+          .from('certificate_templates')
+          .select('bg_image_path, bg_color, accent_color, layout')
+          .eq('id', params.templateId)
+          .limit(1)
+          .maybeSingle()
+        if (tplRow) {
+          updatePayload.template_snapshot = tplRow as Record<string, unknown>
+          updatePayload.template_bg_color = tplRow.bg_color
+          updatePayload.template_accent_color = tplRow.accent_color
+        }
+      }
+
+      const { error } = await supabase
+        .from('certificates')
+        .update(updatePayload)
+        .eq('id', params.id)
+      if (error) throw error
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['certificates'] }),
   })
