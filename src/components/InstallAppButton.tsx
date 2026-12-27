@@ -12,6 +12,20 @@ import type { AppInstallClaim } from '@/types/db'
 
 const APK_DOWNLOAD_URL = '/downloads/ept-academy.apk'
 
+function deriveTestingOptInUrl(playUrl?: string): string | null {
+  const raw = (playUrl ?? '').trim()
+  if (!raw) return null
+  if (raw.includes('/apps/testing/')) return raw
+  try {
+    const parsed = new URL(raw)
+    const pkgId = parsed.searchParams.get('id')?.trim()
+    if (pkgId) return `https://play.google.com/apps/testing/${encodeURIComponent(pkgId)}`
+  } catch {
+    // ignore malformed URL
+  }
+  return null
+}
+
 export function InstallAppButton({
   variant = 'gold',
   size = 'sm',
@@ -73,6 +87,8 @@ export function InstallAppButton({
       setInstalled(true)
     }
   }, [])
+
+  const testingOptInUrl = deriveTestingOptInUrl(site?.google_play_url)
 
   function triggerApkDownload() {
     const a = document.createElement('a')
@@ -141,16 +157,31 @@ export function InstallAppButton({
                 تضاف لرصيدك وتضاعف فرصتك في الفوز في السحب على حساب <strong>Cloud AI</strong>.
               </p>
 
-              <div className="flex flex-wrap gap-2">
+              <p className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] font-bold text-amber-900">
+                تنبيه: لو مثبّت الـ APK من الموقع امسحه الأول، واستخدم نفس إيميل Gmail في الخطوات التلاتة.
+              </p>
+
+              <div className="flex flex-col gap-2">
                 {site?.google_group_url && (
                   <a
                     href={site.google_group_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-navy-900 px-3 py-2 text-xs font-bold text-white hover:bg-navy-800"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-navy-900 px-3 py-2 text-xs font-bold text-white hover:bg-navy-800"
                   >
                     <Users className="h-3.5 w-3.5 text-gold-400" />
-                    1. انضم لمجموعة المختبرين (Google Group)
+                    1. انضم لجروب المختبرين (Google Group)
+                  </a>
+                )}
+                {testingOptInUrl && (
+                  <a
+                    href={testingOptInUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-indigo-500"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    2. فعّل حسابك كمختبِر (اضغط Become a tester)
                   </a>
                 )}
                 {site?.google_play_url ? (
@@ -158,10 +189,10 @@ export function InstallAppButton({
                     href={site.google_play_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-500"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-500"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
-                    2. فتح متجر Google Play وتحميل التطبيق
+                    {testingOptInUrl ? '3. حمّل التطبيق من Google Play' : '2. فتح متجر Google Play وتحميل التطبيق'}
                   </a>
                 ) : (
                   <span className="inline-flex items-center rounded-xl border border-navy-200 bg-white px-3 py-2 text-[11px] font-semibold text-navy-600">
@@ -188,7 +219,7 @@ export function InstallAppButton({
                       </p>
                     )}
                     <FileInput
-                      label="3. ارفع لقطة شاشة تثبت تثبيت التطبيق من Google Play"
+                      label="4. ارفع لقطة شاشة تثبت تثبيت التطبيق من Google Play"
                       accept="image/*"
                       file={proofFile}
                       onChange={setProofFile}
