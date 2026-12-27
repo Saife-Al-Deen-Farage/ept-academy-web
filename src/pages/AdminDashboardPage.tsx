@@ -609,6 +609,7 @@ export function AdminDashboardPage() {
     { to: '/admin/enrollments', label: 'طلبات التسجيل', count: counts?.enrollments ?? 0, icon: GraduationCap },
     { to: '/admin/exams', label: 'الشهادات والامتحانات', count: pendingCertReviews, icon: Award },
     { to: '/admin/courses', label: 'الدورات', count: 0, icon: BookOpen },
+    { to: '/admin/promo', label: 'أكواد الخصم والمسوّقين', count: 0, icon: Tag },
   ]
 
   const sectionGroups = [
@@ -635,7 +636,7 @@ export function AdminDashboardPage() {
       title: 'التسويق والإعدادات العامة',
       items: [
         { to: '/admin/content', label: 'الإعلانات ولوحة الشرف', desc: 'العروض، الشريط العلوي، الشركاء، التكريم', count: 0, icon: Megaphone },
-        { to: '/admin/promo', label: 'الأكواد والإشعارات', desc: 'أكواد الخصم ورسائل التنبيه للطلاب', count: 0, icon: Tag },
+        { to: '/admin/promo', label: 'أكواد الخصم والمسوّقين والإشعارات', desc: 'أكواد الخصم ورسائل التنبيه للطلاب', count: 0, icon: Tag },
         { to: '/admin/settings', label: 'الإعدادات والمستخدمين', desc: 'بيانات التحويل، الثيم، وصلاحيات الفريق', count: missingBank ? 1 : 0, icon: Settings },
         { to: '/admin/inbox#export-emails', label: 'تصدير الإيميلات (Google Play)', desc: 'استخراج قائمة إيميلات المختبرين والطلاب', count: 0, icon: Download },
       ],

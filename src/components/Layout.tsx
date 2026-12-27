@@ -479,6 +479,7 @@ export function Layout() {
                       {isAdmin && (
                         <>
                           <NavItem to="/admin" label="لوحة تحكم الأدمن" onClick={() => setMenuOpen(false)} />
+                          <NavItem to="/admin/promo" label="أكواد الخصم والمسوّقين" onClick={() => setMenuOpen(false)} />
                           <NavItem
                             to="/admin/inbox"
                             label={unreadInboxCount > 0 ? `رسائل الطلاب (${inboxBadgeText} جديد)` : 'رسائل الطلاب (الإنبوكس)'}
