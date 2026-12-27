@@ -22,8 +22,10 @@ import type { AiFollowup } from '@/types/db'
 interface ChatMsg {
   role: 'bot' | 'user'
   text: string
+  suggestions?: string[]
   links?: Array<{ label: string; to: string }>
   escalated?: boolean
+  debugNote?: string
 }
 
 interface PendingAction {
@@ -63,6 +65,7 @@ export function AcademyAssistant({ controlledOpen, onOpenChange, hideTrigger = f
   const [feedbackSent, setFeedbackSent] = useState(false)
   const sessionIdRef = useRef<string>('')
   const memoryLoadedRef = useRef<string>('')
+  const messagesEndRef = useRef<HTMLDivElement | null>(null)
   const [seenNoticeIds, setSeenNoticeIds] = useState<string[]>(() => {
     if (typeof window === 'undefined') return []
     try {
@@ -158,6 +161,20 @@ export function AcademyAssistant({ controlledOpen, onOpenChange, hideTrigger = f
 
   // Check if student has a pending feedback request & load recent AI chat memory on open
   useEffect(() => {
+    if (open && !user?.id && activeMode === 'personal' && messages.length === 0) {
+      setMessages([
+        {
+          role: 'bot',
+          text: 'أهلاً بيك في أكاديمية EPT! 🌟 أنا هنا أساعدك تختار أنسب كورس أو عرض ليك وأجاوب على أي سؤال.\nقولي بس: إنت طالب مدرسة، جامعة، ولا بتدور على مهارة للشغل أونلاين؟',
+          suggestions: [
+            'إيه الدورات المتاحة وأسعارها؟',
+            'احكيلي عن عرض الـ 350 ج.م',
+            'رشّح لي أنسب مسار ليا',
+          ],
+        },
+      ])
+      return
+    }
     if (!open || !user?.id || activeMode !== 'personal') return
     supabase
       .from('ai_followups')
@@ -180,36 +197,75 @@ export function AcademyAssistant({ controlledOpen, onOpenChange, hideTrigger = f
       .order('created_at', { ascending: false })
       .limit(4)
       .then(({ data }) => {
-        if (!data || data.length === 0) return
+        if (!data || data.length === 0) {
+          setMessages((prev) =>
+            prev.length === 0
+              ? [
+                  {
+                    role: 'bot',
+                    text: `أهلاً يا ${firstName}! 👋 منوّر أكاديمية EPT. تحب نكمّل سوا ونشوف أنسب دورة أو عرض ليك، ولا حابب أراجعلك حالة دوراتك ونقاطك؟`,
+                    suggestions: [
+                      'إيه الدورات المتاحة وأسعارها؟',
+                      'احكيلي عن عرض الـ 350 ج.م',
+                      'تذكير بوضعي الحالي',
+                    ],
+                  },
+                ]
+              : prev,
+          )
+          return
+        }
         const restored: ChatMsg[] = []
         for (const row of [...data].reverse()) {
           restored.push({ role: 'user', text: row.user_message })
           restored.push({ role: 'bot', text: row.assistant_reply })
         }
+        restored.push({
+          role: 'bot',
+          text: `أهلاً برجوعك يا ${firstName}! 😊 فاكر محادثتنا اللي فاتت — تحب نكمّل من مكان ما وقفنا ولا تسألني عن حاجة جديدة؟`,
+          suggestions: [
+            'رشّح لي أنسب دورة ليا',
+            'احكيلي عن عرض الـ 350 ج.م',
+            'تذكير بوضعي الحالي',
+          ],
+        })
         setMessages((prev) => (prev.length === 0 ? restored : prev))
       })
-  }, [open, user?.id, activeMode, messages.length])
+  }, [open, user?.id, activeMode, messages.length, firstName])
 
-  function runLocalPersonalFallback(raw: string) {
+  useEffect(() => {
+    if (open) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+    }
+  }, [open, messages.length, aiThinking])
+
+  function runLocalPersonalFallback(raw: string, fallbackReason?: string) {
     const q = raw.trim().toLowerCase()
+    const debugNote = isAdmin && fallbackReason ? `تنبيه للأدمن: رد احتياطي محلي (${fallbackReason})` : undefined
+    const specialCourse =
+      courses.find((c) => c.id === '98e31344-753e-46bc-a902-b1b31d0aad31') ??
+      courses.find((c) => c.require_invite_code || c.title_ar.includes('الإجازة'))
 
-    if (q.includes('تذكير') || q.includes('علي') || q.includes('وضعي') || q.includes('ملخص')) {
+    if (q.includes('تذكير') || q.includes('وضعي') || q.includes('نقاطي') || q.includes('عليّ') || q.includes('عليا')) {
       if (!user) {
         pushReply({
           role: 'bot',
-          text: 'أهلاً بك يا بطل! سجّل دخولك أو أنشئ حساباً جديداً لأتابع معك دوراتك ونقاطك وأقساطك أولاً بأول.',
-          links: [{ label: 'حساب جديد', to: '/signup' }, { label: 'تسجيل الدخول', to: '/signin' }],
+          text: 'علشان أتابع معاك دوراتك ونقاطك وحالة إيصالاتك أول بأول، سجّل حساب مجاني في ثواني وهفتكر كل حاجة عنك دايماً! 😊',
+          suggestions: ['إيه الدورات المتاحة وأسعارها؟', 'احكيلي عن عرض الـ 350 ج.م'],
+          links: [{ label: 'إنشاء حساب مجاني', to: '/signup' }],
+          debugNote,
         })
         return
       }
       if (isInstructor) {
         pushReply({
           role: 'bot',
-          text: `أهلاً بك يا أستاذ ${firstName}! 👋\n• لديك حالياً ${myRoomsCount} غرفة محاضرات.\n• يمكنك إضافة اختبارات وأسئلة جديدة أو مراجعة كشوف الحضور من صفحة الغرف.`,
+          text: `أهلاً بيك يا أستاذ ${firstName}! 👋 عندك حالياً ${myRoomsCount} غرفة محاضرات. تحب أفتح لك الغرف ولا الامتحانات؟`,
           links: [
             { label: 'غرف المحاضرات', to: '/rooms' },
             { label: 'الامتحانات والأسئلة', to: '/admin/exams' },
           ],
+          debugNote,
         })
         return
       }
@@ -218,100 +274,215 @@ export function AcademyAssistant({ controlledOpen, onOpenChange, hideTrigger = f
         tips.push(`• تذكير مهم: عليك القسط رقم ${dueInstallment.number} من المنحة الشاملة (${formatEgp(dueInstallment.amount)}).`)
       }
       if (myPendingPaymentsCount > 0) {
-        tips.push(`• لديك ${myPendingPaymentsCount} إيصال دفع قيد المراجعة حالياً.`)
+        tips.push(`• عندك ${myPendingPaymentsCount} إيصال دفع قيد المراجعة من الإدارة حالياً.`)
       }
       if (myNotices.length > 0) {
-        tips.push(`• أحدث إشعار لك: "${myNotices[0].title_ar}".`)
+        tips.push(`• أحدث إشعار ليك: "${myNotices[0].title_ar}".`)
       }
       if (myEnrollments.length === 0 && !openScholarship) {
-        tips.push('• لم تسجل في أي دورة بعد — جرب تصفح الدورات أو المنحة الشاملة!')
+        tips.push('• لسه ما سجّلتش في أي دورة — قولي إنت بتدرس إيه أو حابب تتعلم إيه وأنا أرشحلك أنسب بداية فوراً!')
       }
       pushReply({
         role: 'bot',
         text: tips.join('\n'),
+        suggestions: ['رشّح لي أنسب مسار ليا', 'احكيلي عن عرض الـ 350 ج.م', 'إزاي الشهادات المعتمدة؟'],
         links: [
           ...(dueInstallment ? [{ label: 'دفع القسط الآن', to: '/student/scholarship' }] : []),
-          { label: 'دوراتي وإشعاراتي', to: '/student/courses' },
-          { label: 'الشهادات والدوري', to: '/leaderboard' },
+          { label: 'صفحة دوراتي', to: '/student/courses' },
         ],
+        debugNote,
       })
       return
     }
 
-    if (q.includes('إنجليزي') || q.includes('انجليزي') || q.includes('english')) {
+    if (/مش فاهم|مستوعب|غب|مش شغال|انسان|بشري|اكلم الادمن|أكلم الأدمن|مشكلة|تواصل/.test(q)) {
+      pushReply({
+        role: 'bot',
+        text: `حقك عليّ يا ${firstName}! 🙏 خليني أوضحلك ببساطة أو أوصّلك بالأدمن مباشرة.\nقولي بالظبط إنت بتسأل عن أنهي نقطة: اختيار كورس؟ عرض الـ 350 ج.م؟ ولا مشكلة في دفع/شهادة؟`,
+        suggestions: [
+          'إيه الدورات المتاحة وأسعارها؟',
+          'احكيلي عن عرض الـ 350 ج.م',
+          'عايز أتواصل مع الأدمن',
+        ],
+        debugNote,
+      })
+      if (/ادمن|أدمن|تواصل|مشكلة|بشري/.test(q) && !user) {
+        setGuestEscalationText(raw)
+      }
+      return
+    }
+
+    if (/350|500|عرض|إجازة|اجازة|ديبوزيت|200|150|معسكر|هدايا/.test(q)) {
+      pushReply({
+        role: 'bot',
+        text: `بص يا ${firstName}، ده أقوى عرض حالياً في الأكاديمية! 🔥\n**${specialCourse?.title_ar || 'عرض التصميم والذكاء الاصطناعي والبيزنس'}**:\n• السعر الأساسي 500 ج.م — وبكود الدعوة من ليدر الدفعة بتاخده بـ **350 ج.م بس**.\n• تقدر تحجز مقعدك فوراً بـ **ديبوزيت 200 ج.م** وتكمّل الـ 150 ج.م قبل الامتحان والشهادة.\n• الهدايا الحصرية للحدث: تفعيل **Canva Pro** + اشتراك **ChatGPT** لمدة شهر + سحب **Cloud AI** لـ 3 فائزين + شهادة **Design, AI & Digital Business** معتمدة بـ QR Code وLinkedIn (رسوم الشهادة 0 ج.م!).\nتحب تعرف إزاي تحجز أو محتاج كود الدعوة؟`,
+        suggestions: [
+          'إزاي أجيب كود الدعوة من الليدر؟',
+          'إزاي أدفع الديبوزيت 200 ج.م؟',
+          'هل الشهادة معتمدة على LinkedIn؟',
+        ],
+        links: specialCourse ? [{ label: 'فتح صفحة العرض', to: `/courses/${specialCourse.id}` }] : undefined,
+        debugNote,
+      })
+      return
+    }
+
+    if (/كود|دعوة|ليدر|خصم/.test(q)) {
+      pushReply({
+        role: 'bot',
+        text: `كود الدعوة بيكون مع ليدر الدفعة أو شريكنا في جامعتك/كليتك، وهو اللي بيفعّلك الاشتراك في الحدث الخاص ويطبّق لك خصم الـ 150 ج.م تلقائياً (فيبقى السعر 350 بدل 500 ج.م)! 🔑\nلو مش معاك كود حالياً، قولي وإحنا نحوّل طلبك للأدمن يساعدك أو تتواصل واتساب.`,
+        suggestions: ['احكيلي عن عرض الـ 350 ج.م', 'عايز أتواصل مع الأدمن', 'إيه الدورات اللي مش محتاجة كود؟'],
+        debugNote,
+      })
+      return
+    }
+
+    if (/رشح|محتار|أبدأ|ابدا|انسب|أنسب|غالي|متردد|هستفيد|فائدة|مفيش فلوس|فكر/.test(q)) {
+      pushReply({
+        role: 'bot',
+        text: `سؤال ذكي جداً يا ${firstName} وطبيعي تفكر كويس قبل ما تشترك! 💡\nعلشان أرشحلك أحسن حاجة من غير ما تدفع جنيه زيادة عن احتياجك، قولي إنت مين في دول:\n• **طالب جامعة / خريج** عايز مهارة عملية للشغل أونلاين ودخل إضافي.\n• **طالب ثانوي (بكالوريا)** بتدرس منهج البرمجة **QUREO**.\n• **ولي أمر** بتدور على تأسيس قوي لابنك في البرمجة والكمبيوتر والإنجليزي.\nكمان عندنا ميزة الحجز بديبوزيت 200 ج.م وأقساط في المنحة الشاملة علشان البداية تكون سهلة عليك!`,
+        suggestions: [
+          'أنا طالب جامعة وحابب أشتغل أونلاين',
+          'أنا طالب ثانوي (بكالوريا QUREO)',
+          'أبحث عن دبلومة للأطفال',
+        ],
+        debugNote,
+      })
+      return
+    }
+
+    if (/جامعة|جامعه|شغل|فري لانس|freelanc|دخل|تصميم|ذكاء|ai|بيزنس|canva|فوتوشوب/.test(q)) {
+      pushReply({
+        role: 'bot',
+        text: `اختيار ممتاز يا ${firstName}! 🚀 في سوق العمل دلوقتي الشغل الحقيقي بيحتاج 3 مهارات مع بعض: **تصميم احترافي (Canva Pro) + ذكاء اصطناعي (ChatGPT & Prompts) + بيزنس وتسويق منتجات رقمية**.\nالمسار ده بيخليك تبني Portfolio حقيقي وتشتغل على خمسات وكفيل ومستقل وFreelancer.\nتحب تبدأ بـ **العرض المكثف (350 ج.م بكود الدعوة)** ولا تحب تشوف الورش الفردية الطويلة (6 أسابيع)؟`,
+        suggestions: ['احكيلي عن عرض الـ 350 ج.م', 'إيه الدورات المتاحة وأسعارها؟', 'هل الشهادة معتمدة على LinkedIn؟'],
+        debugNote,
+      })
+      return
+    }
+
+    if (/أطفال|اطفال|ابني|بنتي|مدرسة|إعدادي|اعدادي|ابتدائي|سكراتش|scratch|icdl/.test(q)) {
+      const kids = courses.filter((c) => /أطفال|ناشئين|icdl|scratch|روبوت/i.test(c.title_ar))
+      pushReply({
+        role: 'bot',
+        text: `عندنا مسارات عملية ممتعة جداً للأطفال والناشئين تبدأ من الصفر وتبني تفكير برمجي حقيقي: 🌟\n${kids.slice(0, 4).map((c) => `• ${c.title_ar} — ${formatEgp(c.price_egp)}`).join('\n')}\nبالإضافة لـ **المنحة الشاملة** اللي بتجمع الكمبيوتر والبرمجة والتصميم والذكاء الاصطناعي والروبوتات بنظام أقساط مريح!\nابنك/بنتك في سن كام تقريباً علشان أقولك الأنسب؟`,
+        suggestions: ['عايز تفاصيل المنحة الشاملة والأقساط', 'إزاي الشهادات المعتمدة؟', 'إيه طريقة الدفع؟'],
+        links: [{ label: 'دبلومة الأطفال', to: '/kids-coding' }],
+        debugNote,
+      })
+      return
+    }
+
+    if (/شهادة|شهادات|معتمد|معتمدة|لينكد|linkedin|qr|امتحان/.test(q)) {
+      pushReply({
+        role: 'bot',
+        text: `شهادات أكاديمية EPT مصممة عشان تضيف قيمة حقيقية للـ CV بتاعك! 🎓\n• كل شهادة عليها **كود تحقق ID فريد + رمز QR Code** يفتح صفحة التحقق الرسمية فوراً.\n• فيها **عدد الساعات التدريبية** وزرار **إضافة مباشرة على LinkedIn**.\n• وكمان عندنا مسارات تحضير لشهادات عالمية من **Google و Microsoft و Amazon**!\nتحب أشرحلك إمتى الشهادة بتفتح في عرض الـ 350 ج.م أو الدورات التانية؟`,
+        suggestions: ['احكيلي عن عرض الـ 350 ج.م', 'إيه الدورات المتاحة وأسعارها؟', 'إزاي أدفع وأحجز؟'],
+        links: [{ label: 'صفحة الشهادات والامتحانات', to: '/certificates' }],
+        debugNote,
+      })
+      return
+    }
+
+    if (/إنجليزي|انجليزي|english|محادثة|صوتيات/.test(q)) {
       const eng = courses.filter((c) => c.departments?.slug === 'english' || c.departments?.name_ar?.includes('إنجليز'))
       pushReply({
         role: 'bot',
-        text: `لدينا ${eng.length} دورات في قسم EPT الإنجليزية:\n` + eng.map((c) => `• ${c.title_ar} (${formatEgp(c.price_egp)})`).join('\n'),
-        links: [{ label: 'تصفح دورات الإنجليزي', to: '/courses?dept=english' }],
+        text: `أهلاً بيك يا ${firstName}! عندك ${eng.length} دورات متميزة في قسم اللغة الإنجليزية:\n${eng.map((c) => `• ${c.title_ar} — ${formatEgp(c.price_egp)}`).join('\n')}\nبتفكر في تأسيس من الصفر، ولا محادثة وطلاقة للشغل، ولا للأطفال؟`,
+        suggestions: ['رشّح لي أنسب مسار ليا', 'إيه طريقة الدفع؟', 'هل الشهادة معتمدة على LinkedIn؟'],
+        links: [{ label: 'عرض دورات الإنجليزي', to: '/courses?dept=english' }],
+        debugNote,
       })
       return
     }
 
-    if (q.includes('برمجة') || q.includes('بكالوريا') || q.includes('كيريو') || q.includes('qureo') || q.includes('تكنولوجيا') || q.includes('روبوت')) {
+    if (/برمجة|بكالوريا|كيريو|qureo|تكنولوجيا|روبوت|اردوينو|أردوينو|ويب/.test(q)) {
       const tech = courses.filter((c) => c.departments?.slug === 'technology' || c.departments?.name_ar?.includes('تكنولوجيا'))
       pushReply({
         role: 'bot',
-        text: `لدينا ${tech.length} دورات في قسم التكنولوجيا (بما فيها منهج QUREO للبكالوريا):\n` + tech.slice(0, 5).map((c) => `• ${c.title_ar}`).join('\n'),
-        links: [{ label: 'عرض دورات التكنولوجيا', to: '/courses?dept=technology' }],
+        text: `قسم التكنولوجيا عنده ${tech.length} مسارات عملية قوية (بما فيها منهج **QUREO** للبكالوريا):\n${tech.slice(0, 6).map((c) => `• ${c.title_ar} — ${formatEgp(c.price_egp)}`).join('\n')}\nإنت مهتم بالبكالوريا QUREO، ولا التصميم والذكاء الاصطناعي، ولا البرمجة والأردوينو؟`,
+        suggestions: ['احكيلي عن عرض الـ 350 ج.م', 'إيه طريقة الدفع؟', 'عايز تفاصيل المنحة الشاملة'],
+        links: [{ label: 'عرض كل دورات التكنولوجيا', to: '/courses?dept=technology' }],
+        debugNote,
       })
       return
     }
 
-    if (q.includes('منح') || q.includes('شامل') || q.includes('قسط') || q.includes('أقساط')) {
+    if (/منح|شامل|قسط|أقساط|اقساط|دبلوم/.test(q)) {
       pushReply({
         role: 'bot',
         text: scholarship
-          ? `${scholarship.title_ar}: ${scholarship.summary_ar || scholarship.tagline_ar}\nالسعر: ${formatEgp(scholarship.total_price_egp)} على ${scholarship.installment_options.join(' أو ')} أقساط.`
-          : 'يمكنك مراجعة تفاصيل المنحة الشاملة من صفحة المنحة.',
+          ? `**${scholarship.title_ar}** بتجمعلك كل مهارات التكنولوجيا في برنامج واحد متكامل! 👑\n• ${scholarship.summary_ar || scholarship.tagline_ar}\n• المصاريف: **${formatEgp(scholarship.total_price_egp)}** متقسمة على **${scholarship.installment_options.join(' أو ')} أقساط** + عضوية ذهبية وشهادة لكل مرحلة.\nتحب أقولك تفاصيل الأوراق المطلوبة أو طريقة الحجز؟`
+          : 'المنحة الشاملة بتجمع الكمبيوتر والبرمجة والتصميم والذكاء الاصطناعي والروبوتات بأقساط مريحة — تحب تشوف صفحتها؟',
+        suggestions: ['إيه طريقة الدفع؟', 'هل الشهادة معتمدة على LinkedIn؟', 'إيه الدورات المتاحة وأسعارها؟'],
         links: [{ label: 'صفحة المنحة الشاملة', to: '/scholarship' }],
+        debugNote,
       })
       return
     }
 
-    if (q.includes('دفع') || q.includes('تحويل') || q.includes('فودافون') || q.includes('انستا') || q.includes('حساب')) {
+    if (/دفع|تحويل|فودافون|انستا|حساب|إيصال|ايصال|حجز/.test(q)) {
       pushReply({
         role: 'bot',
-        text: `طرق التحويل المعتمدة:\n• فودافون كاش: ${bank?.vodafone_cash || 'راجع صفحة الدفع'}\n• إنستاباي: ${bank?.instapay || 'راجع صفحة الدفع'}\nبعد التحويل ارفع صورة الإيصال ليتم التفعيل.`,
-        links: [{ label: 'إرسال إيصال دفع', to: '/student/pay' }],
+        text: `الدفع سهل وسريع جداً في دقيقة واحدة! 💳\n• **فودافون كاش:** ${bank?.vodafone_cash || '01003164911'}\n• **إنستاباي:** ${bank?.instapay || 'راجع صفحة الدفع'}\nبعد التحويل بتبعت صورة الإيصال، وبتتراجع من الإدارة ويتفعل الكورس أو الديبوزيت (200 ج.م) في حسابك فوراً!\nمحتاج رابط الدفع دلوقتي ولا لسه عندك سؤال قبل ما تحجز؟`,
+        suggestions: ['احكيلي عن عرض الـ 350 ج.م', 'إزاي أجيب كود الدعوة من الليدر؟', 'هل الشهادة معتمدة على LinkedIn؟'],
+        links: [{ label: 'إرسال إيصال الدفع', to: '/student/pay' }],
+        debugNote,
       })
       return
     }
 
-    if (q.includes('عنوان') || q.includes('مكان') || q.includes('رقم') || q.includes('تليفون') || q.includes('فين')) {
+    if (/عنوان|مكان|رقم|تليفون|فين|سوهاج|جهينة/.test(q)) {
       pushReply({
         role: 'bot',
-        text: `عنوان الأكاديمية: ${site?.address || 'سوهاج – جهينة'}\nالهاتف: ${site?.phone || '—'}`,
-        links: [{ label: 'المنحة الشاملة', to: '/scholarship' }, { label: 'الدورات', to: '/courses' }],
+        text: `نورّتنا في أي وقت! 📍\n• **العنوان:** ${site?.address || 'سوهاج – جهينة'}\n• **الهاتف:** ${site?.phone || '01203246226'}\n• **واتساب الدعم:** ${site?.whatsapp_support || '01003164911'}\nونشاطنا كمان **أونلاين بالكامل** من أي مكان في مصر! تحب نختارلك أنسب كورس أونلاين؟`,
+        suggestions: ['إيه الدورات المتاحة وأسعارها؟', 'احكيلي عن عرض الـ 350 ج.م', 'إيه طريقة الدفع؟'],
+        debugNote,
       })
       return
     }
 
-    if (q.includes('كانفا') || q.includes('منتج') || q.includes('اشتراك')) {
+    if (/منتج|ملخص|ملزمة|ملازم|اشتراك/.test(q)) {
       pushReply({
         role: 'bot',
-        text: `المنتجات الرقمية المتاحة (${products.length}):\n` + (products.slice(0, 4).map((p) => `• ${p.title_ar} (${formatEgp(p.price_egp)})`).join('\n') || 'تصفح صفحة المنتجات.'),
-        links: [{ label: 'المنتجات الرقمية', to: '/products' }],
+        text: `عندنا ${products.length} منتج رقمي جاهز للتسليم الفوري:\n${products.slice(0, 5).map((p) => `• ${p.title_ar} — ${formatEgp(p.price_egp)}`).join('\n') || 'تصفح صفحة المنتجات.'}\nتحب أساعدك تختار منتج أو كورس يناسب هدفك؟`,
+        suggestions: ['إيه الدورات المتاحة وأسعارها؟', 'إيه طريقة الدفع؟'],
+        links: [{ label: 'صفحة المنتجات', to: '/products' }],
+        debugNote,
+      })
+      return
+    }
+
+    if (/دورة|دورات|كورس|كورسات|متاح|عندكم|اي|ايه|بكام|أسعار|اسعار|سعر/.test(q)) {
+      const top = courses.slice(0, 7)
+      pushReply({
+        role: 'bot',
+        text: `أهلاً يا ${firstName}! دي أهم الدورات والبرامج المتاحة عندنا حالياً (${courses.length} دورة): 📚\n${top.map((c) => `• ${c.title_ar} — **${formatEgp(c.price_egp)}**${c.require_invite_code ? ' (350 ج بكود الليدر!)' : ''}`).join('\n')}\nقولي بس إنت بتدرس إيه أو هدفك إيه (شغل أونلاين / بكالوريا / إنجليزي / أطفال) وأنا أرشحلك الأنسب لك بالظبط!`,
+        suggestions: [
+          'احكيلي عن عرض الـ 350 ج.م',
+          'أنا طالب جامعة وحابب أشتغل أونلاين',
+          'عايز تفاصيل المنحة الشاملة والأقساط',
+        ],
+        debugNote,
       })
       return
     }
 
     pushReply({
       role: 'bot',
-      text: user
-        ? `أهلاً يا ${firstName}! أنا هنا أساعدك في أي وقت. اسألني عن وضعك الحالي ("تذكير بوضعي")، أو عن الدورات والمنحة والدفع.`
-        : 'أهلاً بك في أكاديمية EPT! أساعدك في اختيار الكورس المناسب (إنجليزي، برمجة، QUREO بكالوريا)، أو المنحة الشاملة، أو طريقة الدفع.',
-      links: [
-        { label: 'الدورات', to: '/courses' },
-        { label: 'المنحة الشاملة', to: '/scholarship' },
-        { label: 'المنتجات', to: '/products' },
+      text: `منوّرنا يا ${firstName}! 😊 أنا مستشارك في أكاديمية EPT — بدل ما تلف كتير في الموقع، اسألني مباشرة هنا وهساعدك تختار صح.\nتحب أبدأ معاك بإيه دلوقتي؟`,
+      suggestions: [
+        'إيه الدورات المتاحة وأسعارها؟',
+        'احكيلي عن عرض الـ 350 ج.م',
+        'رشّح لي أنسب مسار ليا',
       ],
+      debugNote,
     })
   }
 
   async function handlePersonalPrompt(raw: string) {
     const trimmed = raw.trim()
-    if (!trimmed) return
+    if (!trimmed || aiThinking) return
     const historySnapshot = messages.slice(-8).map((m) => ({ role: m.role, text: m.text }))
     setMessages((prev) => [...prev, { role: 'user', text: trimmed }])
     setAiThinking(true)
@@ -335,17 +506,18 @@ export function AcademyAssistant({ controlledOpen, onOpenChange, hideTrigger = f
         }),
       })
       if (!resp.ok) {
-        runLocalPersonalFallback(trimmed)
+        runLocalPersonalFallback(trimmed, `HTTP_${resp.status}`)
         return
       }
       const data = await resp.json().catch(() => null)
       if (!data || data.fallback || !data.reply) {
-        runLocalPersonalFallback(trimmed)
+        runLocalPersonalFallback(trimmed, data?.fallbackReason || 'API_FALLBACK')
         return
       }
       pushReply({
         role: 'bot',
         text: String(data.reply),
+        suggestions: Array.isArray(data.suggestions) && data.suggestions.length > 0 ? data.suggestions : undefined,
         links: Array.isArray(data.links) && data.links.length > 0 ? data.links : undefined,
         escalated: Boolean(data.escalate),
       })
@@ -353,7 +525,7 @@ export function AcademyAssistant({ controlledOpen, onOpenChange, hideTrigger = f
         setGuestEscalationText(trimmed)
       }
     } catch {
-      runLocalPersonalFallback(trimmed)
+      runLocalPersonalFallback(trimmed, 'NETWORK_ERROR')
     } finally {
       setAiThinking(false)
     }
@@ -719,19 +891,37 @@ export function AcademyAssistant({ controlledOpen, onOpenChange, hideTrigger = f
                     تم تحويل سؤالك للأدمن تلقائياً — أول ما يرد هيوصلك إشعار فوري في رسائل الدعم ✓
                   </p>
                 )}
-                {m.links && (
+                {m.suggestions && m.suggestions.length > 0 && (
+                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    {m.suggestions.map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        disabled={aiThinking}
+                        onClick={() => void handlePersonalPrompt(s)}
+                        className="rounded-full border border-navy-200 bg-white px-2.5 py-1 text-[11px] font-bold text-navy-800 transition hover:border-gold-400 hover:bg-gold-50 disabled:opacity-50"
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {m.links && m.links.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {m.links.map((l) => (
                       <Link
                         key={l.to}
                         to={l.to}
                         onClick={() => setOpen(false)}
-                        className="rounded-lg bg-gold-400 px-2 py-1 text-[11px] font-bold text-navy-950 hover:bg-gold-300"
+                        className="rounded-lg bg-gold-400 px-2.5 py-1 text-[11px] font-bold text-navy-950 hover:bg-gold-300"
                       >
-                        {l.label}
+                        {l.label} ↗
                       </Link>
                     ))}
                   </div>
+                )}
+                {m.debugNote && (
+                  <p className="mt-2 text-[10px] font-semibold text-amber-700 opacity-85">{m.debugNote}</p>
                 )}
               </div>
             ))}
@@ -807,6 +997,7 @@ export function AcademyAssistant({ controlledOpen, onOpenChange, hideTrigger = f
                 </div>
               </div>
             )}
+            <div ref={messagesEndRef} />
           </div>
 
           <form onSubmit={onSubmit} className="flex gap-2 border-t border-navy-100 p-3">

@@ -121,11 +121,14 @@ export async function runAdminPlatformHealthAudit(): Promise<PlatformHealthRepor
     }
 
     // 5. Double-fee risk on paid course-completed-only academy exams
+    // Only warn when certificate fee is large relative to course price (>=35%) or equals a remaining balance after 200 deposit.
     if (ex.is_published && ex.exam_kind === 'academy' && ex.access_mode === 'course_completed_only' && ex.course_id) {
       const linkedCourse = courseMap.get(ex.course_id)
       const cPrice = Number(linkedCourse?.price_egp) || 0
       const certFee = Number(ex.certificate_fee_egp) || 0
-      if (cPrice > 0 && certFee > 0) {
+      const isLargeFee = cPrice > 0 && certFee >= Math.round(cPrice * 0.35)
+      const equalsDepositRemainder = cPrice > 200 && certFee === cPrice - 200
+      if (isLargeFee || equalsDepositRemainder) {
         findings.push({
           severity: 'warning',
           title: `احتمال دفع مزدوج (دورة + شهادة): ${ex.title_ar}`,

@@ -44,7 +44,11 @@ async function generateHumanMessage(apiKey, params) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.8, maxOutputTokens: 220 },
+          generationConfig: {
+            temperature: 0.8,
+            maxOutputTokens: 300,
+            thinkingConfig: { thinkingBudget: 0 },
+          },
         }),
       },
     )

@@ -39,7 +39,41 @@ export default async function handler(req, res) {
   const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {})
 
   if (body.action === 'status') {
-    return res.status(200).json({ geminiConfigured })
+    if (!geminiConfigured) {
+      return res.status(200).json({ geminiConfigured: false, geminiWorking: false, diagnosticError: 'MISSING_API_KEY' })
+    }
+    try {
+      const testResp = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: 'ok' }] }],
+            generationConfig: {
+              temperature: 0,
+              maxOutputTokens: 10,
+              thinkingConfig: { thinkingBudget: 0 },
+            },
+          }),
+        },
+      )
+      if (!testResp.ok) {
+        const errJson = await testResp.json().catch(() => ({}))
+        return res.status(200).json({
+          geminiConfigured: true,
+          geminiWorking: false,
+          diagnosticError: `HTTP ${testResp.status}: ${String(errJson?.error?.message || '').slice(0, 120)}`,
+        })
+      }
+      return res.status(200).json({ geminiConfigured: true, geminiWorking: true })
+    } catch (e) {
+      return res.status(200).json({
+        geminiConfigured: true,
+        geminiWorking: false,
+        diagnosticError: String(e?.message || e).slice(0, 120),
+      })
+    }
   }
 
   const range = body.range === '24h' || body.range === '30d' ? body.range : '7d'
@@ -128,7 +162,11 @@ ${feedbackText || 'لا يوجد فيدباك في هذه الفترة.'}`
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.5, maxOutputTokens: 1100 },
+          generationConfig: {
+            temperature: 0.5,
+            maxOutputTokens: 1200,
+            thinkingConfig: { thinkingBudget: 0 },
+          },
         }),
       },
     )

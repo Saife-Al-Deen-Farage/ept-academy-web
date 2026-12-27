@@ -34,7 +34,8 @@ export function AdminAiCrmSection({ onOpenStudentChat }: AdminAiCrmSectionProps)
   const { data: profiles = [] } = useAllProfiles(isAdmin)
   const { data: courses = [] } = useCourses(true)
 
-  const [geminiStatus, setGeminiStatus] = useState<'checking' | 'active' | 'missing'>('checking')
+  const [geminiStatus, setGeminiStatus] = useState<'checking' | 'active' | 'error' | 'missing'>('checking')
+  const [geminiDiag, setGeminiDiag] = useState('')
   const [digestRange, setDigestRange] = useState<'24h' | '7d' | '30d'>('7d')
   const [digestText, setDigestText] = useState('')
   const [digestLoading, setDigestLoading] = useState(false)
@@ -134,7 +135,17 @@ export function AdminAiCrmSection({ onOpenStudentChat }: AdminAiCrmSectionProps)
         return resp.json().catch(() => ({ geminiConfigured: false }))
       })
       .then((json) => {
-        if (!cancelled) setGeminiStatus(json?.geminiConfigured ? 'active' : 'missing')
+        if (cancelled) return
+        if (!json?.geminiConfigured) {
+          setGeminiStatus('missing')
+          setGeminiDiag('')
+        } else if (json?.geminiWorking === false) {
+          setGeminiStatus('error')
+          setGeminiDiag(String(json?.diagnosticError || 'فشل الاتصال بنموذج Gemini'))
+        } else {
+          setGeminiStatus('active')
+          setGeminiDiag('')
+        }
       })
       .catch(() => {
         if (!cancelled) setGeminiStatus('missing')
@@ -352,15 +363,20 @@ export function AdminAiCrmSection({ onOpenStudentChat }: AdminAiCrmSectionProps)
               {geminiStatus === 'active' ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-1 font-bold text-emerald-800">
                   <CheckCircle2 className="h-3.5 w-3.5" />
-                  Gemini AI مفعّل على السيرفر ✓
+                  Gemini AI مفعّل وشغّال لايف ✓
+                </span>
+              ) : geminiStatus === 'error' ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-100 px-2.5 py-1 font-bold text-rose-800">
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                  المفتاح موجود لكن فيه خطأ: {geminiDiag}
                 </span>
               ) : geminiStatus === 'missing' ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 font-bold text-amber-900">
                   <AlertTriangle className="h-3.5 w-3.5" />
-                  مفتاح GEMINI_API_KEY غير مضاف بعد في Vercel — يعمل بالوضع الاحتياطي
+                  مفتاح GEMINI_API_KEY غير مضاف بعد في Vercel — يعمل بالوضع التفاعلي المحلي
                 </span>
               ) : (
-                <span className="text-navy-500">جاري فحص حالة مفتاح Gemini API...</span>
+                <span className="text-navy-500">جاري فحص حالة مفتاح Gemini API لايف...</span>
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
