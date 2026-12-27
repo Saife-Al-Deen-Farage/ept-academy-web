@@ -71,8 +71,8 @@ export function AdminExamsCertsPage() {
   const saveTemplate = useSaveCertificateTemplate()
   const deleteTemplate = useDeleteCertificateTemplate()
 
-  // Active tab/section switcher
-  const [activeSection, setActiveSection] = useState<'exam' | 'questions' | 'designer' | 'certs'>('exam')
+  // Active tab/section switcher (all collapsed by default until clicked)
+  const [activeSection, setActiveSection] = useState<'exam' | 'questions' | 'designer' | 'certs' | null>(null)
 
   // Exam form
   const [editingExamId, setEditingExamId] = useState<string | null>(null)
@@ -554,7 +554,7 @@ export function AdminExamsCertsPage() {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <button
           type="button"
-          onClick={() => setActiveSection('exam')}
+          onClick={() => setActiveSection((prev) => (prev === 'exam' ? null : 'exam'))}
           className={`flex items-start gap-3 rounded-2xl border p-4 text-right transition-all ${
             activeSection === 'exam'
               ? 'border-gold-400 bg-gold-50/70 shadow-sm ring-2 ring-gold-300'
@@ -574,7 +574,7 @@ export function AdminExamsCertsPage() {
 
         <button
           type="button"
-          onClick={() => setActiveSection('questions')}
+          onClick={() => setActiveSection((prev) => (prev === 'questions' ? null : 'questions'))}
           className={`flex items-start gap-3 rounded-2xl border p-4 text-right transition-all ${
             activeSection === 'questions'
               ? 'border-gold-400 bg-gold-50/70 shadow-sm ring-2 ring-gold-300'
@@ -593,7 +593,7 @@ export function AdminExamsCertsPage() {
         {isAdmin && (
           <button
             type="button"
-            onClick={() => setActiveSection('designer')}
+            onClick={() => setActiveSection((prev) => (prev === 'designer' ? null : 'designer'))}
             className={`flex items-start gap-3 rounded-2xl border p-4 text-right transition-all ${
               activeSection === 'designer'
                 ? 'border-gold-400 bg-gold-50/70 shadow-sm ring-2 ring-gold-300'
@@ -613,22 +613,25 @@ export function AdminExamsCertsPage() {
         {isAdmin && (
           <button
             type="button"
-            onClick={() => setActiveSection('certs')}
+            onClick={() => setActiveSection((prev) => (prev === 'certs' ? null : 'certs'))}
             className={`flex items-start gap-3 rounded-2xl border p-4 text-right transition-all ${
               activeSection === 'certs'
                 ? 'border-gold-400 bg-gold-50/70 shadow-sm ring-2 ring-gold-300'
-                : 'border-navy-100 bg-white hover:border-navy-200 hover:bg-navy-50/40'
+                : pendingCerts.length > 0
+                  ? 'border-2 border-rose-400 bg-rose-50/50 shadow-sm hover:bg-rose-50'
+                  : 'border-navy-100 bg-white hover:border-navy-200 hover:bg-navy-50/40'
             }`}
           >
-            <div className="rounded-xl bg-navy-900 p-2 text-gold-400">
+            <div className={`rounded-xl p-2 ${pendingCerts.length > 0 ? 'bg-rose-600 text-white' : 'bg-navy-900 text-gold-400'}`}>
               <Award className="h-5 w-5" />
             </div>
             <div className="space-y-0.5">
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <p className="text-sm font-bold text-navy-950">مراجعة وإصدار الشهادات</p>
                 {pendingCerts.length > 0 && (
-                  <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                    {pendingCerts.length}
+                  <span className="inline-flex items-center gap-1 rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                    <span className="h-1.5 w-1.5 rounded-full bg-white animate-ping" />
+                    {pendingCerts.length} بانتظار قرارك
                   </span>
                 )}
               </div>

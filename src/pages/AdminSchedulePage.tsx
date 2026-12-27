@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { AlertTriangle } from 'lucide-react'
+import { AlertTriangle, Calendar } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { CollapsibleSection } from '@/components/ui/CollapsibleSection'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -132,6 +132,13 @@ export function AdminSchedulePage() {
         </form>
       </CollapsibleSection>
 
+      <CollapsibleSection
+        title="جدول المواعيد الحالي"
+        subtitle="عرض أو حذف مواعيد المحاضرات المسجلة"
+        badge={`${schedules.length} موعد`}
+        icon={<Calendar className="h-5 w-5" />}
+        defaultOpen={false}
+      >
       {schedules.length === 0 ? (
         <EmptyState title="لا توجد مواعيد في الجدول بعد" />
       ) : (
@@ -172,6 +179,7 @@ export function AdminSchedulePage() {
           ]}
         />
       )}
+      </CollapsibleSection>
     </div>
   )
 }

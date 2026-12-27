@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { MessageSquare } from 'lucide-react'
+import { MessageSquare, Package, ShoppingBag } from 'lucide-react'
 import { TargetAudienceFields } from '@/components/TargetAudienceFields'
 import { StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -28,6 +28,8 @@ export function AdminProductsPage() {
   const [formOpen, setFormOpen] = useState(false)
   const [orderFilter, setOrderFilter] = useState<PaymentStatus | 'all'>('pending')
   const { data: orders = [], isLoading: loadingOrders } = useProductOrdersAdmin(orderFilter)
+  const { data: pendingOrdersAll = [] } = useProductOrdersAdmin('pending', true)
+  const pendingOrdersCount = pendingOrdersAll.length
   const saveProduct = useSaveProduct()
   const decideOrder = useDecideProductOrder()
   const markFulfilled = useMarkOrderFulfilled()
@@ -211,6 +213,13 @@ export function AdminProductsPage() {
       </CollapsibleSection>
 
       {products.length > 0 && (
+        <CollapsibleSection
+          title="المنتجات الرقمية المضافة"
+          subtitle="عرض أو تعديل المنتجات الرقمية والأسعار وحالة النشر"
+          badge={`${products.length} منتج`}
+          icon={<Package className="h-5 w-5" />}
+          defaultOpen={false}
+        >
         <Table<Product>
           data={products}
           getRowKey={(r) => r.id}
@@ -231,11 +240,19 @@ export function AdminProductsPage() {
             },
           ]}
         />
+        </CollapsibleSection>
       )}
 
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-bold text-navy-900">طلبات الشراء بالإيميل</h2>
+      <CollapsibleSection
+        title="طلبات الشراء بالإيميل"
+        subtitle="مراجعة إيصالات الشراء وتفعيل الطلبات وإرسال بيانات الحساب للعملاء"
+        urgentCount={pendingOrdersCount}
+        badge={`${orders.length} طلب`}
+        icon={<ShoppingBag className="h-5 w-5" />}
+        defaultOpen={false}
+      >
+        <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-end gap-3">
           <Select
             value={orderFilter}
             onChange={(e) => setOrderFilter(e.target.value as PaymentStatus | 'all')}
@@ -398,7 +415,8 @@ export function AdminProductsPage() {
             ]}
           />
         )}
-      </section>
+        </div>
+      </CollapsibleSection>
 
       {deliverOrder && (
         <div

@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Award, Send, Users } from 'lucide-react'
+import { Award, Send, Ticket, UserPlus, Users, Video } from 'lucide-react'
 import { StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
+import { CollapsibleSection } from '@/components/ui/CollapsibleSection'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Input, Select, Textarea } from '@/components/ui/Input'
 import { Table } from '@/components/ui/Table'
@@ -62,12 +63,30 @@ export function AdminCommunityPage() {
     setCertTemplateId(room.certificate_template_id || '')
   }
 
-  return (
-    <div className="space-y-10">
-      <h1 className="text-2xl font-bold text-navy-900">طلبات المدربين وتسعير الغرف</h1>
+  const pendingAppsCount = apps.filter((a) => a.status === 'pending').length
+  const pendingRoomsCount = rooms.filter(
+    (r) =>
+      r.price_status === 'pending' ||
+      (!r.is_active && r.price_status !== 'rejected') ||
+      (r.has_certificate && !r.certificate_approved)
+  ).length
+  const pendingTicketsCount = tickets.filter((t) => t.status === 'pending').length
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-bold text-navy-900">طلبات الانضمام كمدرب</h2>
+  return (
+    <div className="space-y-4">
+      <div className="space-y-1">
+        <h1 className="text-2xl font-bold text-navy-900">طلبات المدربين وتسعير الغرف</h1>
+        <p className="text-xs text-navy-500">اضغط على أي قسم لفتحه — الأقسام التي بها طلبات أو تذاكر معلقة يظهر عليها تنبيه أحمر.</p>
+      </div>
+
+      <CollapsibleSection
+        title="طلبات الانضمام كمدرب"
+        subtitle="قبول أو رفض طلبات المدربين الجدد"
+        urgentCount={pendingAppsCount}
+        badge={`${apps.length} طلب`}
+        icon={<UserPlus className="h-5 w-5" />}
+        defaultOpen={false}
+      >
         {apps.length === 0 ? (
           <EmptyState title="لا توجد طلبات مدربين" />
         ) : (
@@ -104,10 +123,16 @@ export function AdminCommunityPage() {
             ]}
           />
         )}
-      </section>
+      </CollapsibleSection>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-bold text-navy-900">اعتماد وإدارة جميع غرف المحاضرات</h2>
+      <CollapsibleSection
+        title="اعتماد وإدارة جميع غرف المحاضرات"
+        subtitle="التحكم في الأسعار، الفتح والإغلاق، الأعضاء، وتصميم شهادات الغرف"
+        urgentCount={pendingRoomsCount}
+        badge={`${rooms.length} غرفة`}
+        icon={<Video className="h-5 w-5" />}
+        defaultOpen={false}
+      >
         {rooms.length === 0 ? (
           <EmptyState title="لا توجد غرف محاضرات حالياً" />
         ) : (
@@ -301,16 +326,21 @@ export function AdminCommunityPage() {
             ]}
           />
         )}
-      </section>
+      </CollapsibleSection>
 
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-xl font-bold text-navy-900">تذاكر ومدفوعات الغرف + تسوية أرباح المنصة والمدربين</h2>
+      <CollapsibleSection
+        title="تذاكر ومدفوعات الغرف + تسوية أرباح المنصة والمدربين"
+        subtitle="مراجعة إيصالات التذاكر وحساب عمولة الأكاديمية وصافي مستحق المدرب تلقائياً"
+        urgentCount={pendingTicketsCount}
+        badge={`${tickets.length} تذكرة`}
+        icon={<Ticket className="h-5 w-5" />}
+        defaultOpen={false}
+      >
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-navy-500">
               كل مدفوعات الغرف بتمر عبر حسابات الأكاديمية، والنظام بيحسب تلقائياً عمولتك (%) وصافي مستحق المدرب.
             </p>
-          </div>
           {(() => {
             const approvedTickets = tickets.filter((t) => t.status === 'approved')
             const totalSales = approvedTickets.reduce((s, t) => s + Number(t.amount_egp || 0), 0)
@@ -405,7 +435,8 @@ export function AdminCommunityPage() {
             ]}
           />
         )}
-      </section>
+        </div>
+      </CollapsibleSection>
 
       {certModalRoom && (
         <div

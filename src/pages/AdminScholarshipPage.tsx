@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { BookOpen, Crown, Sparkles, Users } from 'lucide-react'
 import { GoldBadge, StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
+import { CollapsibleSection } from '@/components/ui/CollapsibleSection'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Checkbox, FileInput, Input, Select, Textarea } from '@/components/ui/Input'
 import { Table } from '@/components/ui/Table'
@@ -61,6 +62,7 @@ export function AdminScholarshipPage() {
 
   // Item form (create or edit)
   const [editingItemId, setEditingItemId] = useState<string | undefined>()
+  const [itemsSectionOpen, setItemsSectionOpen] = useState(false)
   const [itemKind, setItemKind] = useState<ScholarshipItemKind>('subject')
   const [itemName, setItemName] = useState('')
   const [itemDesc, setItemDesc] = useState('')
@@ -160,13 +162,24 @@ export function AdminScholarshipPage() {
 
   if (isLoading) return <p className="text-sm text-navy-500">جاري تحميل بيانات المنحة...</p>
 
-  return (
-    <div className="space-y-8">
-      <h1 className="text-2xl font-bold text-navy-900">إدارة المنحة الشاملة</h1>
+  const pendingScholarshipCount = enrollments.filter((e) => e.status === 'pending').length
+  const pendingVipCount = vipSubs.filter((s) => s.status === 'pending').length
 
-      <Card>
+  return (
+    <div className="space-y-4">
+      <div className="space-y-1">
+        <h1 className="text-2xl font-bold text-navy-900">إدارة المنحة الشاملة</h1>
+        <p className="text-xs text-navy-500">اضغط على أي قسم لفتحه — الأقسام التي بها طلبات تنتظر قرارك يظهر عليها تنبيه أحمر.</p>
+      </div>
+
+      <CollapsibleSection
+        title="خطة المنحة وتفاصيلها"
+        subtitle="تعديل عنوان المنحة، المصاريف، الأقساط، الأوراق المطلوبة والمميزات"
+        badge={program?.is_published ? 'منشورة' : 'مسودة'}
+        icon={<Crown className="h-5 w-5" />}
+        defaultOpen={false}
+      >
         <form onSubmit={handleSaveProgram} className="space-y-4">
-          <h2 className="text-lg font-bold text-navy-900">خطة المنحة وتفاصيلها</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <Input label="عنوان المنحة" required value={titleAr} onChange={(e) => setTitleAr(e.target.value)} />
             <Input label="سطر تعريفي مختصر" value={taglineAr} onChange={(e) => setTaglineAr(e.target.value)} />
@@ -197,11 +210,21 @@ export function AdminScholarshipPage() {
           {errorMsg && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{errorMsg}</p>}
           <Button type="submit" loading={saveProgram.isPending}>حفظ الخطة</Button>
         </form>
-      </Card>
+      </CollapsibleSection>
 
       {program && (
-        <Card className="space-y-5">
-          <h2 className="text-lg font-bold text-navy-900">المواد والمهارات داخل المنحة</h2>
+        <CollapsibleSection
+          title="المواد والمهارات داخل المنحة"
+          subtitle="إضافة أو تعديل أو حذف المواد والمهارات وصورها"
+          badge={`${program.scholarship_items.length} بند`}
+          icon={<BookOpen className="h-5 w-5" />}
+          open={itemsSectionOpen || Boolean(editingItemId)}
+          onToggle={(next) => {
+            setItemsSectionOpen(next)
+            if (!next && editingItemId) resetItemForm()
+          }}
+        >
+          <div className="space-y-5">
           <form onSubmit={handleAddItem} className="grid gap-4 rounded-xl bg-navy-50/60 p-4 sm:grid-cols-2">
             <Select
               label="النوع"
@@ -259,11 +282,18 @@ export function AdminScholarshipPage() {
               )
             })}
           </div>
-        </Card>
+          </div>
+        </CollapsibleSection>
       )}
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-bold text-navy-900">طلبات الالتحاق بالمنحة</h2>
+      <CollapsibleSection
+        title="طلبات الالتحاق بالمنحة"
+        subtitle="مراجعة طلبات الطلاب ومنح العضوية الذهبية أو الرفض"
+        urgentCount={pendingScholarshipCount}
+        badge={`${enrollments.length} إجمالي`}
+        icon={<Users className="h-5 w-5" />}
+        defaultOpen={false}
+      >
         {enrollments.length === 0 ? (
           <EmptyState title="لا توجد طلبات حالياً" />
         ) : (
@@ -351,12 +381,18 @@ export function AdminScholarshipPage() {
             ]}
           />
         )}
-      </section>
+      </CollapsibleSection>
 
       {/* Monthly VIP Subscription Plans Management */}
-      <section className="space-y-4">
-        <h2 className="text-xl font-bold text-navy-900">باقات الاشتراك الشهري VIP ومشتركيها</h2>
-        <Card className="space-y-4">
+      <CollapsibleSection
+        title="باقات الاشتراك الشهري VIP ومشتركيها"
+        subtitle="إدارة باقات VIP الشهرية ومراجعة إيصالات المشتركين"
+        urgentCount={pendingVipCount}
+        badge={`${vipPlans.length} باقة • ${vipSubs.length} مشترك`}
+        icon={<Sparkles className="h-5 w-5" />}
+        defaultOpen={false}
+      >
+        <div className="space-y-4">
           <form
             onSubmit={async (e) => {
               e.preventDefault()
@@ -450,8 +486,8 @@ export function AdminScholarshipPage() {
               ]}
             />
           )}
-        </Card>
-      </section>
+        </div>
+      </CollapsibleSection>
     </div>
   )
 }

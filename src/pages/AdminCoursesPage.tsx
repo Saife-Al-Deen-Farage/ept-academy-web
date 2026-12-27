@@ -608,6 +608,13 @@ export function AdminCoursesPage() {
         </form>
       </CollapsibleSection>
 
+      <CollapsibleSection
+        title="قائمة الدورات الحالية"
+        subtitle="عرض، تعديل، إدارة الدروس، حجب أو حذف الدورات"
+        badge={`${courses.length} دورة`}
+        icon={<BookOpen className="h-5 w-5" />}
+        defaultOpen={false}
+      >
       {isLoading ? (
         <p className="text-sm text-navy-500">جاري تحميل الدورات...</p>
       ) : (
@@ -724,6 +731,7 @@ export function AdminCoursesPage() {
           ]}
         />
       )}
+      </CollapsibleSection>
 
       {lessonsCourse && (
         <CourseLessonsManagerModal course={lessonsCourse} onClose={() => setLessonsCourse(null)} />

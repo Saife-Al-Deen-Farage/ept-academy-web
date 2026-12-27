@@ -90,7 +90,7 @@ export function AdminDashboardPage() {
 
   const [activeTab, setActiveTab] = useState<AdminWorkspaceTab>('focus')
   const [showQuietCards, setShowQuietCards] = useState(false)
-  const [showMissingAlerts, setShowMissingAlerts] = useState(true)
+  const [showMissingAlerts, setShowMissingAlerts] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
 
   const [range, setRange] = useState<RevenueRange>('30d')

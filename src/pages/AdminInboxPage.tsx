@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Copy, Download, Inbox, Mail, Megaphone, Phone, Send, User, UserPlus, Users, X } from 'lucide-react'
+import { Copy, Download, Inbox, Mail, Megaphone, MessageSquare, Phone, Send, User, UserPlus, Users, X } from 'lucide-react'
 import { CollapsibleSection } from '@/components/ui/CollapsibleSection'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -562,9 +562,10 @@ export function AdminInboxPage() {
       <CollapsibleSection
         title="عملاء واستفسارات صفحات الهبوط (دبلومة الأطفال)"
         subtitle="بيانات أولياء الأمور المسجلة من صفحة /kids-coding لمتابعتهم وتحويلهم لاشتراكات"
-        badge={leads.filter((l) => l.status === 'new').length > 0 ? `${leads.filter((l) => l.status === 'new').length} جديد` : `${leads.length}`}
+        urgentCount={leads.filter((l) => l.status === 'new').length}
+        badge={`${leads.length} إجمالي`}
         icon={<Users className="h-5 w-5" />}
-        defaultOpen={leads.some((l) => l.status === 'new')}
+        defaultOpen={false}
       >
         {leads.length === 0 ? (
           <p className="text-xs text-navy-500">لا توجد استفسارات مسجلة بعد.</p>
@@ -631,6 +632,14 @@ export function AdminInboxPage() {
         )}
       </CollapsibleSection>
 
+      <CollapsibleSection
+        title="محادثات ورسائل الطلاب"
+        subtitle="قراءة والرد المباشر على رسائل واستفسارات الطلاب"
+        urgentCount={threads.reduce((sum, t) => sum + t.unreadCount, 0)}
+        badge={`${threads.length} محادثة`}
+        icon={<MessageSquare className="h-5 w-5" />}
+        defaultOpen={false}
+      >
       {isLoading ? (
         <p className="text-sm text-navy-500">جاري تحميل الرسائل...</p>
       ) : threads.length === 0 ? (
@@ -785,6 +794,7 @@ export function AdminInboxPage() {
           )}
         </div>
       )}
+      </CollapsibleSection>
 
       {/* User Picker Modal (Start chat with any user) */}
       {pickerOpen && (
