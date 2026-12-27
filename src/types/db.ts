@@ -308,6 +308,7 @@ export interface Database {
           training_hours: number | null
           cover_path: string | null
           is_published: boolean
+          require_invite_code: boolean
           track_ar: string
           grade_tag: string
           sort_order: number
@@ -326,6 +327,7 @@ export interface Database {
           training_hours?: number | null
           cover_path?: string | null
           is_published?: boolean
+          require_invite_code?: boolean
           track_ar?: string
           grade_tag?: string
           sort_order?: number
@@ -344,6 +346,7 @@ export interface Database {
           training_hours?: number | null
           cover_path?: string | null
           is_published?: boolean
+          require_invite_code?: boolean
           track_ar?: string
           grade_tag?: string
           sort_order?: number
@@ -989,6 +992,7 @@ export interface Database {
           discount_type: DiscountType
           discount_value: number
           applies_to: PromoTarget
+          target_course_id: string | null
           max_uses: number | null
           uses_count: number
           expires_at: string | null
@@ -1004,6 +1008,7 @@ export interface Database {
           discount_type?: DiscountType
           discount_value?: number
           applies_to?: PromoTarget
+          target_course_id?: string | null
           max_uses?: number | null
           uses_count?: number
           expires_at?: string | null
@@ -1019,6 +1024,7 @@ export interface Database {
           discount_type?: DiscountType
           discount_value?: number
           applies_to?: PromoTarget
+          target_course_id?: string | null
           max_uses?: number | null
           uses_count?: number
           expires_at?: string | null

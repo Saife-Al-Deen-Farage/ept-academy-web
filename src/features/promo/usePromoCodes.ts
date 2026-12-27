@@ -10,7 +10,11 @@ export function calculateDiscount(basePrice: number, promo: PromoCode | null): n
   return Math.min(basePrice, promo.discount_value)
 }
 
-export async function lookupPromoCode(rawCode: string, target: PromoTarget): Promise<PromoCode> {
+export async function lookupPromoCode(
+  rawCode: string,
+  target: PromoTarget,
+  courseId?: string | null,
+): Promise<PromoCode> {
   const code = rawCode.trim().toUpperCase()
   if (!code) throw new Error('أدخل كود الخصم')
 
@@ -31,6 +35,11 @@ export async function lookupPromoCode(rawCode: string, target: PromoTarget): Pro
   }
   if (data.applies_to !== 'all' && data.applies_to !== target) {
     throw new Error('هذا الكود غير مخصص لهذا القسم')
+  }
+  if (data.target_course_id) {
+    if (target !== 'course' || !courseId || data.target_course_id !== courseId) {
+      throw new Error('هذا الكود مخصص لحدث/دورة محددة فقط ولا يسري على هذه الدورة')
+    }
   }
   return data
 }

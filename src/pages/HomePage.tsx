@@ -10,6 +10,7 @@ import {
   Check,
   Crown,
   Flame,
+  KeyRound,
   Laptop,
   Maximize2,
   ShieldCheck,
@@ -157,10 +158,17 @@ export function HomePage() {
     return base.slice(0, 6)
   }, [courses, courseDeptFilter])
 
-  const fallbackSpecialCourse =
-    courses.find((c) => c.title_ar.includes('الإجازة') || c.discount_label_ar?.includes('4 أيام')) ?? courses[0]
+  const specialUrlMatch = site?.special_event_url?.match(/\/courses\/([0-9a-f-]{36})/i)
+  const specialCourse =
+    (specialUrlMatch ? courses.find((c) => c.id === specialUrlMatch[1]) : undefined) ??
+    courses.find((c) => c.id === '98e31344-753e-46bc-a902-b1b31d0aad31') ??
+    courses.find((c) => c.require_invite_code) ??
+    courses.find((c) => c.title_ar.includes('الإجازة') || c.discount_label_ar?.includes('4 أيام')) ??
+    courses[0]
+  const specialEventTitle =
+    site?.special_event_title?.trim() || specialCourse?.title_ar || 'الحدث التدريبي الخاص'
   const specialEventHref =
-    safeUrl(site?.special_event_url) || (fallbackSpecialCourse ? `/courses/${fallbackSpecialCourse.id}` : '/courses')
+    safeUrl(site?.special_event_url) || (specialCourse ? `/courses/${specialCourse.id}` : '/courses')
   const isSpecialEventExt = !isInternalUrl(specialEventHref)
 
   async function copyUpperVibeCode() {
@@ -402,13 +410,13 @@ export function HomePage() {
                       الحدث الأساسي الحصري
                     </Pill>
                     <h3 className="text-lg font-extrabold leading-snug text-navy-950">
-                      {site?.special_event_title || 'عرض الإجازة المكثف — التصميم والذكاء الاصطناعي والبيزنس'}
+                      {specialEventTitle}
                     </h3>
                     <p className="text-xs leading-relaxed text-navy-600">
                       {site?.special_event_subtitle ||
                         'اشترك في الحدث الخاص فقط لتحصل على اشتراك ChatGPT لمدة شهر + تفعيل Canva Pro على إيميلك + سحب Cloud AI لـ 3 فائزين. (هذه المزايا حصرية للحدث الخاص فقط ولا تشملها أي امتحانات أخرى).'}
                     </p>
-                    <div className="flex flex-wrap gap-2 pt-2">
+                    <div className="flex flex-wrap items-center gap-2 pt-2">
                       {isSpecialEventExt ? (
                         <a
                           href={specialEventHref}
@@ -422,6 +430,12 @@ export function HomePage() {
                         <ButtonLink to={specialEventHref} variant="gold" size="sm">
                           اشترك الآن في الحدث
                         </ButtonLink>
+                      )}
+                      {specialCourse?.require_invite_code && (
+                        <span className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] font-extrabold text-amber-900">
+                          <KeyRound className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+                          لكي يتم تفعيل الاشتراك يجب إدخال كود الدعوة (من ليدر الدفعة)
+                        </span>
                       )}
                       <ButtonLink to="/certificates" variant="outline" size="sm">
                         شهادة الحدث الخاص

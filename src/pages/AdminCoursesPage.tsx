@@ -62,6 +62,7 @@ export function AdminCoursesPage() {
   const [durationText, setDurationText] = useState('')
   const [trainingHours, setTrainingHours] = useState('')
   const [isPublished, setIsPublished] = useState(true)
+  const [requireInviteCode, setRequireInviteCode] = useState(false)
   const [coverFile, setCoverFile] = useState<File | null>(null)
   const [existingCover, setExistingCover] = useState<string | null>(null)
 
@@ -90,6 +91,7 @@ export function AdminCoursesPage() {
     setDurationText(course.duration_text)
     setTrainingHours(course.training_hours && course.training_hours > 0 ? String(course.training_hours) : '')
     setIsPublished(course.is_published)
+    setRequireInviteCode(Boolean(course.require_invite_code))
     setExistingCover(course.cover_path)
     setCoverFile(null)
     setCertFormError('')
@@ -129,6 +131,7 @@ export function AdminCoursesPage() {
     setDurationText('')
     setTrainingHours('')
     setIsPublished(true)
+    setRequireInviteCode(false)
     setExistingCover(null)
     setCoverFile(null)
     setHasCourseCert(true)
@@ -191,6 +194,7 @@ export function AdminCoursesPage() {
       training_hours: parsedHours,
       cover_path: coverPath,
       is_published: isPublished,
+      require_invite_code: requireInviteCode,
     })
 
     if (hasCourseCert && certAccessMode && savedCourse?.id) {
@@ -398,6 +402,21 @@ export function AdminCoursesPage() {
           />
 
           <Checkbox label="منشورة للطلاب (غير محجوبة)" checked={isPublished} onChange={(e) => setIsPublished(e.target.checked)} />
+
+          <div className="space-y-1.5 rounded-xl border border-amber-300 bg-amber-50/70 p-3">
+            <Checkbox
+              label="يتطلب إدخال كود دعوة (من ليدر الدفعة) لتفعيل الاشتراك"
+              checked={requireInviteCode}
+              onChange={(e) => setRequireInviteCode(e.target.checked)}
+            />
+            <p className="text-[11px] text-amber-900">
+              عند التفعيل سيظهر للطلاب بجانب رابط الاشتراك: «لكي يتم تفعيل الاشتراك يجب إدخال كود الدعوة (من ليدر الدفعة)». توليد أكواد الدعوة وربطها بهذه الدورة فقط يتم من{' '}
+              <Link to="/admin/promo" className="font-bold underline">
+                صفحة أكواد الخصم والمسوّقين
+              </Link>
+              .
+            </p>
+          </div>
 
           {/* Course Certificate & Eligibility Rules Section */}
           <div className="space-y-4 rounded-2xl border-2 border-gold-300/80 bg-gold-50/40 p-4 sm:p-5">

@@ -254,6 +254,16 @@ export function ExamsAndCertsPage() {
     }
   }
 
+  const specialUrlMatch = site?.special_event_url?.match(/\/courses\/([0-9a-f-]{36})/i)
+  const specialCourse =
+    (specialUrlMatch ? courses.find((c) => c.id === specialUrlMatch[1]) : undefined) ??
+    courses.find((c) => c.id === '98e31344-753e-46bc-a902-b1b31d0aad31') ??
+    courses.find((c) => c.require_invite_code) ??
+    courses.find((c) => c.title_ar.includes('الإجازة') || c.discount_label_ar?.includes('4 أيام')) ??
+    courses[0]
+  const specialEventTitle =
+    site?.special_event_title?.trim() || specialCourse?.title_ar || 'الحدث التدريبي الخاص'
+
   return (
     <div className="space-y-8">
       <div className="space-y-1">
@@ -590,9 +600,7 @@ export function ExamsAndCertsPage() {
             {
               key: 'special_event' as const,
               title: 'شهادة الحدث الخاص',
-              subtitle:
-                site?.special_event_title ||
-                'عرض الإجازة المكثف — التصميم والذكاء الاصطناعي والبيزنس',
+              subtitle: specialEventTitle,
               count: 'حصري للحدث فقط',
               icon: Sparkles,
               accent: 'from-gold-500 via-amber-400 to-rose-500',
@@ -698,7 +706,7 @@ export function ExamsAndCertsPage() {
               <div className="flex items-center justify-between gap-3 border-b border-navy-100 pb-3">
                 <h2 className="text-xl font-bold text-navy-950">
                   {activePortal === 'special_event'
-                    ? `شهادة الحدث الخاص: ${site?.special_event_title || 'عرض الإجازة المكثف'}`
+                    ? `شهادة الحدث الخاص: ${specialEventTitle}`
                     : activePortal === 'international'
                       ? 'الشهادات والامتحانات الدولية'
                       : activePortal === 'academy'
@@ -726,20 +734,17 @@ export function ExamsAndCertsPage() {
                       حدث أساسي حصري — اشتراكات ChatGPT و Canva Pro وسحب Cloud للحدث فقط
                     </span>
                     <h3 className="text-lg font-extrabold text-gold-300">
-                      {site?.special_event_title || 'عرض الإجازة المكثف — التصميم والذكاء الاصطناعي والبيزنس'}
+                      {specialEventTitle}
                     </h3>
                     <p className="text-xs leading-relaxed text-navy-100 sm:text-sm">
                       {site?.special_event_subtitle ||
                         'اشترك في الحدث الخاص فقط لتحصل على اشتراك ChatGPT لمدة شهر + تفعيل Canva Pro على إيميلك + سحب Cloud AI لـ 3 فائزين. (هذه المزايا حصرية للحدث الخاص فقط ولا تشملها أي امتحانات أخرى).'}
                     </p>
-                    <div className="flex flex-wrap gap-2.5 pt-1">
+                    <div className="flex flex-wrap items-center gap-2.5 pt-1">
                       {(() => {
-                        const fallbackCourse =
-                          courses.find((c) => c.title_ar.includes('الإجازة') || c.discount_label_ar?.includes('4 أيام')) ??
-                          courses[0]
                         const eventHref =
                           safeUrl(site?.special_event_url) ||
-                          (fallbackCourse ? `/courses/${fallbackCourse.id}` : '/courses')
+                          (specialCourse ? `/courses/${specialCourse.id}` : '/courses')
                         return !isInternalUrl(eventHref) ? (
                           <a
                             href={eventHref}
@@ -755,6 +760,12 @@ export function ExamsAndCertsPage() {
                           </ButtonLink>
                         )
                       })()}
+                      {specialCourse?.require_invite_code && (
+                        <span className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/60 bg-amber-500/20 px-3 py-2 text-[11px] font-extrabold text-amber-200">
+                          <KeyRound className="h-3.5 w-3.5 shrink-0" />
+                          لكي يتم تفعيل الاشتراك يجب إدخال كود الدعوة (من ليدر الدفعة)
+                        </span>
+                      )}
                       <Button
                         type="button"
                         variant="outline"

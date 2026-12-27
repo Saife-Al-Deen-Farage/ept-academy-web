@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Copy, Download, Eye, Sparkles, Users, X } from 'lucide-react'
+import { Copy, Download, Eye, KeyRound, Sparkles, Users, Wand2, X } from 'lucide-react'
 import { AdminUserInspectorModal } from '@/components/AdminUserInspectorModal'
 import { StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -261,10 +261,29 @@ export function AdminPromoAndNoticesPage() {
   const [discountType, setDiscountType] = useState<DiscountType>('percent')
   const [discountValue, setDiscountValue] = useState('10')
   const [appliesTo, setAppliesTo] = useState<PromoTarget>('all')
+  const [promoTargetCourseId, setPromoTargetCourseId] = useState('')
   const [maxUses, setMaxUses] = useState('')
   const [expiresAt, setExpiresAt] = useState('')
   const [promoActive, setPromoActive] = useState(true)
   const [promoErr, setPromoErr] = useState('')
+  const [copiedEventLinkId, setCopiedEventLinkId] = useState<string | null>(null)
+
+  function generateLeaderCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+    let rand = ''
+    for (let i = 0; i < 4; i++) {
+      rand += chars[Math.floor(Math.random() * chars.length)]
+    }
+    setCode(`EPT-${rand}`)
+  }
+
+  function copyPromoEventLink(promo: PromoCode) {
+    if (!promo.target_course_id) return
+    const link = `${window.location.origin}/courses/${promo.target_course_id}?promo=${promo.code}`
+    navigator.clipboard?.writeText(link).catch(() => {})
+    setCopiedEventLinkId(promo.id)
+    setTimeout(() => setCopiedEventLinkId((curr) => (curr === promo.id ? null : curr)), 2200)
+  }
 
   // Notice form
   const [noticeTitle, setNoticeTitle] = useState('')
@@ -292,6 +311,7 @@ export function AdminPromoAndNoticesPage() {
         discount_type: discountType,
         discount_value: Number(discountValue) || 0,
         applies_to: appliesTo,
+        target_course_id: promoTargetCourseId || null,
         max_uses: maxUses ? Number(maxUses) : null,
         expires_at: fromDateTimeLocal(expiresAt),
         is_active: promoActive,
@@ -299,6 +319,7 @@ export function AdminPromoAndNoticesPage() {
       setCode('')
       setAffiliateName('')
       setAffiliatePhone('')
+      setPromoTargetCourseId('')
       setMaxUses('')
       setExpiresAt('')
     } catch (err) {
@@ -368,13 +389,42 @@ export function AdminPromoAndNoticesPage() {
                 <Sparkles className="h-4 w-4" />
                 قالب جاهز: عرض 350 بدل 500 (خصم 150 ج.م على الكورسات)
               </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="primary"
+                onClick={() => {
+                  const eventCourse = courses.find(
+                    (c) => c.id === '98e31344-753e-46bc-a902-b1b31d0aad31' || c.require_invite_code,
+                  )
+                  if (eventCourse) setPromoTargetCourseId(eventCourse.id)
+                  setAppliesTo('course')
+                  setDiscountType('fixed')
+                  setDiscountValue('150')
+                  setPromoActive(true)
+                  if (!code.trim()) generateLeaderCode()
+                }}
+              >
+                <KeyRound className="h-4 w-4" />
+                قالب كود دعوة ليدر للحدث الخاص (حصري للحدث فقط)
+              </Button>
             </div>
             <p className="text-[11px] leading-relaxed text-navy-800">
-              لإنشاء كود خاص بكل مسوّق بنفس العرض: اضغط القالب الجاهز، ثم اكتب كود المسوّق (مثل <strong dir="ltr">AHMED350</strong> أو <strong dir="ltr">SARA350</strong>) واسمه ورقمه، ثم انسخ له رابط التسجيل الخاص به. سيظهر لك فوراً كل من سجّل أو اشترك بكوده (ومع سعر دورة 500 ج.م يصبح الإجمالي 350 ج.م متاح دفع 200 ديبوزيت + 150 لاحقاً).
+              لإنشاء كود خاص بكل ليدر/مسوّق للحدث الخاص فقط: اضغط زر <strong>«قالب كود دعوة ليدر للحدث الخاص»</strong> (أو اختر الدورة من خانة «مخصص لحدث / دورة محددة»)، واكتب اسم الليدر ورقمه واضغط <strong>إنشاء الكود</strong>. الكود لن يعمل على أي دورة أخرى، ويمكنك نسخ رابط الحدث المباشر بالكود أو رابط التسجيل ومتابعة كل الحسابات والمشتركين.
             </p>
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
-            <Input label="الكود (إنجليزي)" required placeholder="SAIF10" value={code} onChange={(e) => setCode(e.target.value)} dir="ltr" />
+            <div className="space-y-1.5">
+              <Input label="الكود (إنجليزي)" required placeholder="EPT-AB12" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} dir="ltr" />
+              <button
+                type="button"
+                onClick={generateLeaderCode}
+                className="inline-flex items-center gap-1 rounded-lg border border-navy-200 bg-white px-2.5 py-1 text-[11px] font-bold text-navy-800 hover:border-gold-400 hover:bg-gold-50"
+              >
+                <Wand2 className="h-3 w-3 text-gold-600" />
+                توليد كود تلقائي
+              </button>
+            </div>
             <Input label="اسم المسوّق / الشخص" placeholder="مثال: أحمد محمد" value={affiliateName} onChange={(e) => setAffiliateName(e.target.value)} />
             <Input label="هاتف المسوّق" value={affiliatePhone} onChange={(e) => setAffiliatePhone(e.target.value)} dir="ltr" />
             <Select
@@ -399,6 +449,22 @@ export function AdminPromoAndNoticesPage() {
                 { value: 'scholarship', label: 'المنحة الشاملة فقط' },
               ]}
             />
+            <Select
+              label="مخصص لحدث / دورة محددة (اختياري)"
+              value={promoTargetCourseId}
+              onChange={(e) => {
+                const next = e.target.value
+                setPromoTargetCourseId(next)
+                if (next) setAppliesTo('course')
+              }}
+              options={[
+                { value: '', label: 'غير مقيد (كل الدورات/الأقسام حسب الاختيار)' },
+                ...courses.map((c) => ({
+                  value: c.id,
+                  label: c.require_invite_code ? `🔑 ${c.title_ar} (يشترط كود دعوة)` : c.title_ar,
+                })),
+              ]}
+            />
             <Input label="حد الاستخدام (اختياري)" type="number" min="1" value={maxUses} onChange={(e) => setMaxUses(e.target.value)} dir="ltr" />
             <Input label="ينتهي في (اختياري)" type="datetime-local" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} dir="ltr" />
           </div>
@@ -415,19 +481,42 @@ export function AdminPromoAndNoticesPage() {
               {
                 key: 'code',
                 header: 'الكود ورابط المسوّق',
-                render: (r) => (
+                render: (r) => {
+                  const targetCourse = r.target_course_id
+                    ? courses.find((c) => c.id === r.target_course_id)
+                    : null
+                  return (
                   <div className="space-y-1.5">
                     <strong dir="ltr" className="block text-sm text-navy-950">{r.code}</strong>
-                    <button
-                      type="button"
-                      onClick={() => copyPromoSignupLink(r)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-navy-200 bg-white px-2 py-1 text-[11px] font-bold text-navy-800 transition hover:border-gold-400 hover:bg-gold-50"
-                    >
-                      <Copy className="h-3 w-3 text-gold-600" />
-                      {copiedPromoId === r.id ? 'تم النسخ ✓' : 'نسخ رابط التسجيل'}
-                    </button>
+                    {r.target_course_id && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-300 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                        <KeyRound className="h-3 w-3 shrink-0" />
+                        خاص بـ: {targetCourse?.title_ar ?? 'دورة محددة'}
+                      </span>
+                    )}
+                    <div className="flex flex-wrap gap-1">
+                      <button
+                        type="button"
+                        onClick={() => copyPromoSignupLink(r)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-navy-200 bg-white px-2 py-1 text-[11px] font-bold text-navy-800 transition hover:border-gold-400 hover:bg-gold-50"
+                      >
+                        <Copy className="h-3 w-3 text-gold-600" />
+                        {copiedPromoId === r.id ? 'تم النسخ ✓' : 'نسخ رابط التسجيل'}
+                      </button>
+                      {r.target_course_id && (
+                        <button
+                          type="button"
+                          onClick={() => copyPromoEventLink(r)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-gold-300 bg-gold-50 px-2 py-1 text-[11px] font-bold text-navy-900 transition hover:bg-gold-100"
+                        >
+                          <Copy className="h-3 w-3 text-navy-900" />
+                          {copiedEventLinkId === r.id ? 'تم النسخ ✓' : 'نسخ رابط الحدث بالكود'}
+                        </button>
+                      )}
+                    </div>
                   </div>
-                ),
+                  )
+                },
               },
               {
                 key: 'affiliate',

@@ -9,11 +9,24 @@ import type { PromoCode, PromoTarget } from '@/types/db'
 interface PromoCodeBoxProps {
   basePrice: number
   target: PromoTarget
+  courseId?: string | null
+  required?: boolean
+  label?: string
+  placeholder?: string
   applied: PromoCode | null
   onApply: (promo: PromoCode | null, discount: number) => void
 }
 
-export function PromoCodeBox({ basePrice, target, applied, onApply }: PromoCodeBoxProps) {
+export function PromoCodeBox({
+  basePrice,
+  target,
+  courseId,
+  required = false,
+  label,
+  placeholder,
+  applied,
+  onApply,
+}: PromoCodeBoxProps) {
   const [codeInput, setCodeInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -22,13 +35,13 @@ export function PromoCodeBox({ basePrice, target, applied, onApply }: PromoCodeB
     if (!applied) {
       setError('')
     }
-  }, [applied, target])
+  }, [applied, target, courseId])
 
   async function handleCheck() {
     setError('')
     setLoading(true)
     try {
-      const promo = await lookupPromoCode(codeInput, target)
+      const promo = await lookupPromoCode(codeInput, target, courseId)
       const discount = calculateDiscount(basePrice, promo)
       onApply(promo, discount)
     } catch (err) {
@@ -40,12 +53,23 @@ export function PromoCodeBox({ basePrice, target, applied, onApply }: PromoCodeB
   }
 
   return (
-    <div className="space-y-2 rounded-xl border border-navy-100 bg-navy-50/40 p-3">
+    <div
+      className={`space-y-2 rounded-xl p-3 ${
+        required
+          ? 'border-2 border-gold-400 bg-gold-50/70'
+          : 'border border-navy-100 bg-navy-50/40'
+      }`}
+    >
       <div className="flex items-end gap-2">
         <div className="flex-1">
           <Input
-            label="كود الخصم / المسوّق (اختياري)"
-            placeholder="مثال: EPT10"
+            label={
+              label ??
+              (required
+                ? 'كود الدعوة من ليدر الدفعة (مطلوب لتفعيل الاشتراك) *'
+                : 'كود الخصم / المسوّق (اختياري)')
+            }
+            placeholder={placeholder ?? (required ? 'أدخل كود الدعوة من الليدر' : 'مثال: EPT10')}
             value={codeInput}
             onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
             onKeyDown={(e) => {
@@ -57,7 +81,7 @@ export function PromoCodeBox({ basePrice, target, applied, onApply }: PromoCodeB
             dir="ltr"
           />
         </div>
-        <Button type="button" variant="outline" size="md" loading={loading} onClick={handleCheck}>
+        <Button type="button" variant={required ? 'gold' : 'outline'} size="md" loading={loading} onClick={handleCheck}>
           <Tag className="h-4 w-4" />
           تطبيق
         </Button>

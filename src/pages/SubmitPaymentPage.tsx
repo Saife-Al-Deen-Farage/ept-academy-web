@@ -79,7 +79,7 @@ export function SubmitPaymentPage() {
     const key = `${selectedCourse.id}:${autoPromoCode.toUpperCase()}`
     if (autoTriedCourseRef.current === key) return
     autoTriedCourseRef.current = key
-    lookupPromoCode(autoPromoCode, 'course')
+    lookupPromoCode(autoPromoCode, 'course', selectedCourse.id)
       .then((promo) => {
         const disc = calculateDiscount(selectedCourse.price_egp, promo)
         const afterDisc = Math.max(1, selectedCourse.price_egp - disc)
@@ -137,6 +137,10 @@ export function SubmitPaymentPage() {
     } else {
       if (!courseId) {
         setError('يرجى اختيار الدورة')
+        return
+      }
+      if (selectedCourse?.require_invite_code && !appliedPromo) {
+        setError('لكي يتم تفعيل الاشتراك في هذا الحدث يجب إدخال وتطبيق كود الدعوة الخاص بليدر الدفعة أولاً.')
         return
       }
       target = { purpose: 'course', courseId }
@@ -276,6 +280,8 @@ export function SubmitPaymentPage() {
                 : Number(amountEgp) + discountEgp || 0
             }
             target={purpose === 'scholarship' ? 'scholarship' : 'course'}
+            courseId={purpose === 'course' ? courseId || null : null}
+            required={Boolean(purpose === 'course' && selectedCourse?.require_invite_code)}
             applied={appliedPromo}
             onApply={(promo, disc) => {
               if (!promo) {

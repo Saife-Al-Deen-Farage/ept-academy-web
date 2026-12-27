@@ -1,10 +1,11 @@
-import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
-import { Award, CheckCircle2, Clock, ExternalLink, Lock, PlayCircle } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Award, CheckCircle2, Clock, ExternalLink, KeyRound, Lock, PlayCircle } from 'lucide-react'
 import { Pill } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { Input } from '@/components/ui/Input'
 import { useAuth } from '@/features/auth/useAuth'
 import {
   lessonTypeLabels,
@@ -16,13 +17,16 @@ import {
 import { useCourse } from '@/features/courses/useCourses'
 import { useMyEnrollments, useRequestEnrollment } from '@/features/enrollments/useEnrollments'
 import { coursePaymentSummary, useMyPayments } from '@/features/payments/usePayments'
+import { lookupPromoCode } from '@/features/promo/usePromoCodes'
 import { publicMediaUrl } from '@/lib/storage'
 import { formatEgp, getErrorMessage, safeUrl } from '@/lib/utils'
+import type { PromoCode } from '@/types/db'
 
 export function CourseDetailPage() {
   const { id } = useParams<{ id: string }>()
+  const [searchParams] = useSearchParams()
   const navigate = useNavigate()
-  const { user, isAdmin } = useAuth()
+  const { user, profile, isAdmin } = useAuth()
   const { data: course, isLoading } = useCourse(id)
   const { data: myEnrollments = [] } = useMyEnrollments(user?.id)
   const { data: myPayments = [] } = useMyPayments(user?.id)
@@ -33,6 +37,42 @@ export function CourseDetailPage() {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [activeLessonId, setActiveLessonId] = useState<string | null>(null)
+  const initialInviteParam = (searchParams.get('promo') ?? '').trim().toUpperCase()
+  const [inviteCodeInput, setInviteCodeInput] = useState(
+    initialInviteParam || profile?.signup_promo_code || '',
+  )
+  const [verifiedInvitePromo, setVerifiedInvitePromo] = useState<PromoCode | null>(null)
+  const [inviteChecking, setInviteChecking] = useState(false)
+  const [inviteErr, setInviteErr] = useState('')
+
+  useEffect(() => {
+    if (!course?.require_invite_code) return
+    const autoCode = initialInviteParam || profile?.signup_promo_code || ''
+    if (!autoCode || verifiedInvitePromo) return
+    setInviteCodeInput(autoCode)
+    lookupPromoCode(autoCode, 'course', course.id)
+      .then((promo) => {
+        setVerifiedInvitePromo(promo)
+        setInviteErr('')
+      })
+      .catch(() => {})
+  }, [course?.id, course?.require_invite_code, initialInviteParam, profile?.signup_promo_code])
+
+  async function verifyInviteCode() {
+    if (!course) return
+    setInviteErr('')
+    setInviteChecking(true)
+    try {
+      const promo = await lookupPromoCode(inviteCodeInput, 'course', course.id)
+      setVerifiedInvitePromo(promo)
+      setError('')
+    } catch (err) {
+      setVerifiedInvitePromo(null)
+      setInviteErr(getErrorMessage(err, 'كود الدعوة غير صالح لهذا الحدث'))
+    } finally {
+      setInviteChecking(false)
+    }
+  }
 
   if (isLoading) return <p className="text-sm text-navy-500">جاري تحميل بيانات الدورة...</p>
   if (!course) return <EmptyState title="الدورة غير موجودة" />
@@ -68,6 +108,10 @@ export function CourseDetailPage() {
       return
     }
     if (!course) return
+    if (course.require_invite_code && !isAdmin && !verifiedInvitePromo) {
+      setError('لكي يتم تفعيل الاشتراك في هذا الحدث يجب إدخال وتأكيد كود الدعوة من ليدر الدفعة أولاً.')
+      return
+    }
     setMessage('')
     setError('')
     try {
@@ -131,7 +175,39 @@ export function CourseDetailPage() {
       {message && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}
       {error && <p className="text-sm text-rose-600">{error}</p>}
 
-      <div className="flex flex-wrap gap-3">
+      {course.require_invite_code && !isAdmin && !isApprovedEnrolled && (
+        <div className="space-y-3 rounded-2xl border-2 border-amber-400 bg-amber-50 p-4">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold text-amber-900 sm:text-sm">
+            <KeyRound className="h-4 w-4 shrink-0 text-amber-700" />
+            <span>لكي يتم تفعيل الاشتراك يجب إدخال كود الدعوة (من ليدر الدفعة)</span>
+          </div>
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="min-w-[200px] flex-1">
+              <Input
+                label="كود الدعوة الخاص بهذا الحدث"
+                placeholder="مثال: EPT-AB12"
+                value={inviteCodeInput}
+                onChange={(e) => {
+                  setInviteCodeInput(e.target.value.toUpperCase())
+                  setVerifiedInvitePromo(null)
+                }}
+                dir="ltr"
+              />
+            </div>
+            <Button type="button" variant="gold" loading={inviteChecking} onClick={verifyInviteCode}>
+              تأكيد كود الدعوة
+            </Button>
+          </div>
+          {verifiedInvitePromo && (
+            <p className="text-xs font-bold text-emerald-800">
+              تم تأكيد كود الدعوة <span dir="ltr">{verifiedInvitePromo.code}</span> ✓ — يمكنك الآن إرسال طلب الاشتراك أو الدفع.
+            </p>
+          )}
+          {inviteErr && <p className="text-xs font-bold text-rose-700">{inviteErr}</p>}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-3">
         {existing ? (
           <ButtonLink to="/student/courses" variant="primary">
             عرض حالة التسجيل في دوراتي
@@ -146,7 +222,7 @@ export function CourseDetailPage() {
             <ButtonLink
               to={
                 user
-                  ? `/student/pay?courseId=${course.id}&amount=${isPartialPending ? paymentSummary.remainingAfterPending : course.price_egp}`
+                  ? `/student/pay?courseId=${course.id}&amount=${isPartialPending ? paymentSummary.remainingAfterPending : course.price_egp}${verifiedInvitePromo ? `&promo=${encodeURIComponent(verifiedInvitePromo.code)}` : ''}`
                   : '/signin'
               }
               variant="gold"
@@ -157,7 +233,11 @@ export function CourseDetailPage() {
             </ButtonLink>
             {!isPartialPending && course.price_egp > 200 && (
               <ButtonLink
-                to={user ? `/student/pay?courseId=${course.id}&amount=200` : '/signin'}
+                to={
+                  user
+                    ? `/student/pay?courseId=${course.id}&amount=200${verifiedInvitePromo ? `&promo=${encodeURIComponent(verifiedInvitePromo.code)}` : ''}`
+                    : '/signin'
+                }
                 variant="outline"
                 className="border-gold-400 text-gold-700 hover:bg-gold-50"
               >
