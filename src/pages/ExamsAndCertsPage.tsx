@@ -72,13 +72,19 @@ export function ExamsAndCertsPage() {
       return { canStartDirectly: true, needsCodeOrProof: false, blockKind: null as null | 'enroll' | 'payment_pending' | 'payment' | 'lessons', remainingFee: 0, doneLessons: 0, totalLessons: 0 }
     }
     const mode: ExamAccessMode = exam.access_mode ?? (exam.course_id ? 'course_completed_only' : 'open')
-    const enrolled = exam.course_id
-      ? myEnrollments.some((en) => en.course_id === exam.course_id && en.status === 'approved')
-      : false
+    const enrolledRecord = exam.course_id
+      ? myEnrollments.find((en) => en.course_id === exam.course_id && en.status === 'approved')
+      : undefined
+    const enrolled = Boolean(enrolledRecord)
     const linkedCourse = exam.course_id ? courses.find((c) => c.id === exam.course_id) : null
     const paySum =
       linkedCourse && linkedCourse.price_egp > 0 && exam.course_id
-        ? coursePaymentSummary(myPayments, exam.course_id, linkedCourse.price_egp)
+        ? coursePaymentSummary(
+            myPayments,
+            exam.course_id,
+            linkedCourse.price_egp,
+            enrolledRecord?.discount_egp ?? 0,
+          )
         : null
     const remainingFee = paySum?.remaining ?? 0
     const courseLessonIds = exam.course_id ? (lessonMap[exam.course_id] ?? []) : []

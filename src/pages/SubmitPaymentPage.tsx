@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/Card'
 import { FileInput, Input, Select, Textarea } from '@/components/ui/Input'
 import { useAuth } from '@/features/auth/useAuth'
 import { useCourses } from '@/features/courses/useCourses'
+import { useMyEnrollments } from '@/features/enrollments/useEnrollments'
 import { coursePaymentSummary, useMyPayments, useSubmitPayment } from '@/features/payments/usePayments'
 import { calculateDiscount, lookupPromoCode } from '@/features/promo/usePromoCodes'
 import { useMyScholarshipEnrollments } from '@/features/scholarship/useScholarship'
@@ -20,6 +21,7 @@ export function SubmitPaymentPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { data: courses = [] } = useCourses(false)
+  const { data: myEnrollments = [] } = useMyEnrollments(user?.id)
   const { data: myPayments = [] } = useMyPayments(user?.id)
   const { data: myScholarships = [] } = useMyScholarshipEnrollments(user?.id)
   const { data: bank } = useBankSettings()
@@ -49,16 +51,30 @@ export function SubmitPaymentPage() {
   const openScholarships = myScholarships.filter((s) => s.status === 'pending' || s.status === 'approved')
   const chosenScholarship = openScholarships.find((s) => s.id === scholarshipId) ?? openScholarships[0]
   const selectedCourse = courses.find((c) => c.id === courseId)
+  const existingEnrollment = myEnrollments.find(
+    (e) => e.course_id === courseId && (e.status === 'pending' || e.status === 'approved'),
+  )
   const discountedCoursePrice = selectedCourse ? Math.max(1, selectedCourse.price_egp - discountEgp) : 0
   const autoPromoCode =
     initialPromoParam ||
+    existingEnrollment?.promo_code ||
     profile?.signup_promo_code ||
     (typeof window !== 'undefined' ? window.localStorage.getItem('ept_pending_promo_code') ?? '' : '')
   const autoTriedCourseRef = useRef<string>('')
   const selectedCoursePaySum =
     purpose === 'course' && selectedCourse && selectedCourse.price_egp > 0
-      ? coursePaymentSummary(myPayments, selectedCourse.id, selectedCourse.price_egp)
+      ? coursePaymentSummary(
+          myPayments,
+          selectedCourse.id,
+          selectedCourse.price_egp,
+          existingEnrollment?.discount_egp ?? 0,
+        )
       : null
+  const promoAlreadyUsedInPayments = Boolean(selectedCoursePaySum?.hasAppliedPaymentDiscount)
+  const effectivePayableCoursePrice =
+    selectedCoursePaySum && (selectedCoursePaySum.paidCash > 0 || selectedCoursePaySum.pendingCash > 0)
+      ? selectedCoursePaySum.remainingAfterPending
+      : discountedCoursePrice
   const hasFullPendingForCourse = Boolean(
     selectedCoursePaySum &&
       selectedCoursePaySum.remaining > 0 &&
@@ -71,6 +87,7 @@ export function SubmitPaymentPage() {
       purpose !== 'course' ||
       !autoPromoCode ||
       appliedPromo ||
+      promoAlreadyUsedInPayments ||
       !selectedCourse ||
       selectedCourse.price_egp <= 0
     ) {
@@ -93,7 +110,7 @@ export function SubmitPaymentPage() {
         }
       })
       .catch(() => {})
-  }, [purpose, autoPromoCode, selectedCourse?.id, appliedPromo, depositSelected])
+  }, [purpose, autoPromoCode, selectedCourse?.id, appliedPromo, promoAlreadyUsedInPayments, depositSelected])
 
   function handleCourseChange(nextCourseId: string) {
     setCourseId(nextCourseId)
@@ -139,7 +156,12 @@ export function SubmitPaymentPage() {
         setError('يرجى اختيار الدورة')
         return
       }
-      if (selectedCourse?.require_invite_code && !appliedPromo) {
+      if (
+        selectedCourse?.require_invite_code &&
+        !appliedPromo &&
+        !promoAlreadyUsedInPayments &&
+        !existingEnrollment?.promo_code
+      ) {
         setError('لكي يتم تفعيل الاشتراك في هذا الحدث يجب إدخال وتطبيق كود الدعوة الخاص بليدر الدفعة أولاً.')
         return
       }
@@ -273,40 +295,51 @@ export function SubmitPaymentPage() {
             </div>
           )}
 
-          <PromoCodeBox
-            basePrice={
-              purpose === 'course' && selectedCourse?.price_egp
-                ? selectedCourse.price_egp
-                : Number(amountEgp) + discountEgp || 0
-            }
-            target={purpose === 'scholarship' ? 'scholarship' : 'course'}
-            courseId={purpose === 'course' ? courseId || null : null}
-            required={Boolean(purpose === 'course' && selectedCourse?.require_invite_code)}
-            applied={appliedPromo}
-            onApply={(promo, disc) => {
-              if (!promo) {
-                setAppliedPromo(null)
-                setDiscountEgp(0)
-                if (!depositSelected && purpose === 'course' && selectedCourse?.price_egp) {
-                  setAmountEgp(String(selectedCourse.price_egp))
-                }
-                return
-              }
-              const base =
+          {promoAlreadyUsedInPayments && selectedCoursePaySum ? (
+            <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-3 text-xs font-bold text-emerald-900">
+              تم تطبيق كود الخصم بالفعل على دفعتك السابقة — المتبقي عليك الآن:{' '}
+              {formatEgp(selectedCoursePaySum.remainingAfterPending)}.
+            </div>
+          ) : (
+            <PromoCodeBox
+              basePrice={
                 purpose === 'course' && selectedCourse?.price_egp
                   ? selectedCourse.price_egp
                   : Number(amountEgp) + discountEgp || 0
-              const afterDisc = base > 0 ? Math.max(1, base - disc) : 0
-              setAppliedPromo(promo)
-              setDiscountEgp(disc)
-              if (depositSelected && purpose === 'course' && afterDisc > 200) {
-                setAmountEgp('200')
-              } else {
-                setDepositSelected(false)
-                if (base > 0) setAmountEgp(String(afterDisc))
               }
-            }}
-          />
+              target={purpose === 'scholarship' ? 'scholarship' : 'course'}
+              courseId={purpose === 'course' ? courseId || null : null}
+              required={Boolean(
+                purpose === 'course' &&
+                  selectedCourse?.require_invite_code &&
+                  !existingEnrollment?.promo_code,
+              )}
+              applied={appliedPromo}
+              onApply={(promo, disc) => {
+                if (!promo) {
+                  setAppliedPromo(null)
+                  setDiscountEgp(0)
+                  if (!depositSelected && purpose === 'course' && selectedCourse?.price_egp) {
+                    setAmountEgp(String(selectedCourse.price_egp))
+                  }
+                  return
+                }
+                const base =
+                  purpose === 'course' && selectedCourse?.price_egp
+                    ? selectedCourse.price_egp
+                    : Number(amountEgp) + discountEgp || 0
+                const afterDisc = base > 0 ? Math.max(1, base - disc) : 0
+                setAppliedPromo(promo)
+                setDiscountEgp(disc)
+                if (depositSelected && purpose === 'course' && afterDisc > 200) {
+                  setAmountEgp('200')
+                } else {
+                  setDepositSelected(false)
+                  if (base > 0) setAmountEgp(String(afterDisc))
+                }
+              }}
+            />
+          )}
 
           {appliedPromo?.code?.toUpperCase() === 'UPPERVIBE' &&
             purpose === 'course' &&
@@ -327,7 +360,7 @@ export function SubmitPaymentPage() {
             </div>
           )}
 
-          {purpose === 'course' && selectedCourse && discountedCoursePrice > 200 && (
+          {purpose === 'course' && selectedCourse && effectivePayableCoursePrice > 200 && (
             <div className="space-y-2 rounded-2xl border border-gold-300 bg-gold-50/70 p-3 text-xs">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-bold text-navy-900">اختر مبلغ الدفع:</span>

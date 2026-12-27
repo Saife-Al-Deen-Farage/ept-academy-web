@@ -146,7 +146,16 @@ export function StudentCoursesPage() {
         <div className="grid gap-4 sm:grid-cols-2">
           {enrollments.map((item) => {
             const coursePrice = item.courses?.price_egp ?? 0
-            const paySum = coursePaymentSummary(myPayments, item.course_id, coursePrice)
+            const paySum = coursePaymentSummary(
+              myPayments,
+              item.course_id,
+              coursePrice,
+              item.discount_egp ?? 0,
+            )
+            const promoParam =
+              item.promo_code && !paySum.hasAppliedPaymentDiscount
+                ? `&promo=${encodeURIComponent(item.promo_code)}`
+                : ''
             const isFullPending =
               coursePrice > 0 &&
               paySum.remaining > 0 &&
@@ -166,7 +175,15 @@ export function StudentCoursesPage() {
                 <StatusBadge status={item.status} />
               </div>
               <div className="space-y-1 text-sm text-navy-600">
-                <p>السعر: {formatEgp(coursePrice)}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p>السعر: {formatEgp(paySum.netCoursePrice)}</p>
+                  {paySum.effectiveDiscountWithPending > 0 && (
+                    <span className="text-xs text-navy-400 line-through">{formatEgp(coursePrice)}</span>
+                  )}
+                  {item.promo_code && (
+                    <Pill tone="approved">كود: {item.promo_code}</Pill>
+                  )}
+                </div>
                 <p>تاريخ الطلب: {formatDateAr(item.requested_at)}</p>
                 {item.decision_reason && <p className="text-rose-600">سبب القرار: {item.decision_reason}</p>}
               </div>
@@ -184,6 +201,31 @@ export function StudentCoursesPage() {
                         <ButtonLink to="/student/payments" size="sm" variant="outline">
                           متابعة حالة الدفع
                         </ButtonLink>
+                      </div>
+                    </div>
+                  )}
+                  {coursePrice > 0 && !paySum.hasPending && paySum.remaining > 0 && (
+                    <div className="space-y-2 rounded-xl border border-navy-200 bg-navy-50/70 p-3 text-xs text-navy-900">
+                      <p className="font-bold">
+                        مطلوب تسديد {formatEgp(paySum.remaining)} لتأكيد الاشتراك
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <ButtonLink
+                          to={`/student/pay?courseId=${item.course_id}&amount=${paySum.remaining}${promoParam}`}
+                          size="sm"
+                          variant="gold"
+                        >
+                          سداد الرسوم ({formatEgp(paySum.remaining)})
+                        </ButtonLink>
+                        {paySum.remaining > 200 && (
+                          <ButtonLink
+                            to={`/student/pay?courseId=${item.course_id}&amount=200${promoParam}`}
+                            size="sm"
+                            variant="outline"
+                          >
+                            دفع ديبوزيت (200 ج.م)
+                          </ButtonLink>
+                        )}
                       </div>
                     </div>
                   )}
@@ -257,7 +299,7 @@ export function StudentCoursesPage() {
                     {isPartialPending && (
                       <>
                         <ButtonLink
-                          to={`/student/pay?courseId=${item.course_id}&amount=${paySum.remainingAfterPending}`}
+                          to={`/student/pay?courseId=${item.course_id}&amount=${paySum.remainingAfterPending}${promoParam}`}
                           size="sm"
                           variant="gold"
                         >
@@ -270,7 +312,7 @@ export function StudentCoursesPage() {
                     )}
                     {hasBalance && !paySum.hasPending && (
                       <ButtonLink
-                        to={`/student/pay?courseId=${item.course_id}&amount=${paySum.remaining}`}
+                        to={`/student/pay?courseId=${item.course_id}&amount=${paySum.remaining}${promoParam}`}
                         size="sm"
                         variant="gold"
                       >

@@ -17,7 +17,7 @@ import {
 import { useCourse } from '@/features/courses/useCourses'
 import { useMyEnrollments, useRequestEnrollment } from '@/features/enrollments/useEnrollments'
 import { coursePaymentSummary, useMyPayments } from '@/features/payments/usePayments'
-import { lookupPromoCode } from '@/features/promo/usePromoCodes'
+import { calculateDiscount, lookupPromoCode } from '@/features/promo/usePromoCodes'
 import { publicMediaUrl } from '@/lib/storage'
 import { formatEgp, getErrorMessage, safeUrl } from '@/lib/utils'
 import type { PromoCode } from '@/types/db'
@@ -81,7 +81,12 @@ export function CourseDetailPage() {
     (e) => e.course_id === course.id && e.status !== 'cancelled' && e.status !== 'rejected',
   )
   const isApprovedEnrolled = existing?.status === 'approved'
-  const paymentSummary = coursePaymentSummary(myPayments, course.id, course.price_egp)
+  const paymentSummary = coursePaymentSummary(
+    myPayments,
+    course.id,
+    course.price_egp,
+    existing?.discount_egp ?? 0,
+  )
   const isPendingFullPayment =
     !isAdmin &&
     course.price_egp > 0 &&
@@ -115,8 +120,15 @@ export function CourseDetailPage() {
     setMessage('')
     setError('')
     try {
-      await requestEnrollment.mutateAsync({ studentId: user.id, courseId: course.id })
-      setMessage('تم إرسال طلب التسجيل بنجاح. يمكنك متابعة الحالة من صفحة دوراتي.')
+      const disc = verifiedInvitePromo ? calculateDiscount(course.price_egp, verifiedInvitePromo) : 0
+      await requestEnrollment.mutateAsync({
+        studentId: user.id,
+        courseId: course.id,
+        promoCodeId: verifiedInvitePromo?.id ?? null,
+        promoCode: verifiedInvitePromo?.code ?? null,
+        discountEgp: disc,
+      })
+      setMessage('تم إرسال طلب التسجيل بنجاح. يمكنك متابعة الحالة والمبلغ المطلوب من صفحة مدفوعاتي أو دوراتي.')
     } catch (err) {
       setError(getErrorMessage(err, 'تعذر إرسال طلب التسجيل'))
     }
@@ -200,7 +212,15 @@ export function CourseDetailPage() {
           </div>
           {verifiedInvitePromo && (
             <p className="text-xs font-bold text-emerald-800">
-              تم تأكيد كود الدعوة <span dir="ltr">{verifiedInvitePromo.code}</span> ✓ — يمكنك الآن إرسال طلب الاشتراك أو الدفع.
+              تم تأكيد كود الدعوة <span dir="ltr">{verifiedInvitePromo.code}</span> ✓
+              {course.price_egp > 0 && (() => {
+                const disc = calculateDiscount(course.price_egp, verifiedInvitePromo)
+                const net = Math.max(0, course.price_egp - disc)
+                return disc > 0
+                  ? ` — السعر بعد الخصم: ${formatEgp(net)} بدلاً من ${formatEgp(course.price_egp)}`
+                  : ''
+              })()}
+              {' '}— يمكنك الآن إرسال طلب الاشتراك أو الدفع.
             </p>
           )}
           {inviteErr && <p className="text-xs font-bold text-rose-700">{inviteErr}</p>}
@@ -209,9 +229,16 @@ export function CourseDetailPage() {
 
       <div className="flex flex-wrap items-center gap-3">
         {existing ? (
-          <ButtonLink to="/student/courses" variant="primary">
-            عرض حالة التسجيل في دوراتي
-          </ButtonLink>
+          <>
+            <ButtonLink to="/student/courses" variant="primary">
+              عرض حالة التسجيل في دوراتي
+            </ButtonLink>
+            {course.price_egp > 0 && (
+              <ButtonLink to="/student/payments" variant="outline">
+                متابعة المدفوعات
+              </ButtonLink>
+            )}
+          </>
         ) : (
           <Button onClick={handleEnroll} loading={requestEnrollment.isPending}>
             طلب التسجيل في الدورة

@@ -33,6 +33,7 @@ export function coursePaymentSummary(
   payments: PaymentWithDetails[],
   courseId: string,
   coursePriceEgp: number,
+  enrollmentDiscountEgp = 0,
 ) {
   const approvedForCourse = payments.filter(
     (p) => p.purpose === 'course' && p.course_id === courseId && p.status === 'approved',
@@ -41,20 +42,30 @@ export function coursePaymentSummary(
     (p) => p.purpose === 'course' && p.course_id === courseId && p.status === 'pending',
   )
   const paidCash = approvedForCourse.reduce((s, p) => s + (Number(p.amount_egp) || 0), 0)
-  const coveredTotal = approvedForCourse.reduce(
-    (s, p) => s + (Number(p.amount_egp) || 0) + (Number(p.discount_egp) || 0),
-    0,
-  )
+  const approvedDiscount = approvedForCourse.reduce((s, p) => s + (Number(p.discount_egp) || 0), 0)
   const pendingCash = pendingForCourse.reduce((s, p) => s + (Number(p.amount_egp) || 0), 0)
   const pendingDiscount = pendingForCourse.reduce((s, p) => s + (Number(p.discount_egp) || 0), 0)
-  const pendingCoveredTotal = pendingCash + pendingDiscount
+  const baseEnrollmentDiscount = Math.max(0, Number(enrollmentDiscountEgp) || 0)
+  const effectiveDiscount = Math.min(coursePriceEgp, Math.max(baseEnrollmentDiscount, approvedDiscount))
+  const effectiveDiscountWithPending = Math.min(
+    coursePriceEgp,
+    Math.max(baseEnrollmentDiscount, approvedDiscount + pendingDiscount),
+  )
+  const netCoursePrice = Math.max(0, coursePriceEgp - effectiveDiscountWithPending)
+  const coveredTotal = paidCash + effectiveDiscount
+  const pendingCoveredTotal = pendingCash + Math.max(0, effectiveDiscountWithPending - effectiveDiscount)
   const remaining = Math.max(0, coursePriceEgp - coveredTotal)
-  const remainingAfterPending = Math.max(0, coursePriceEgp - coveredTotal - pendingCoveredTotal)
+  const remainingAfterPending = Math.max(0, coursePriceEgp - effectiveDiscountWithPending - paidCash - pendingCash)
   const hasPending = pendingForCourse.length > 0
+  const hasAppliedPaymentDiscount = approvedDiscount > 0 || pendingDiscount > 0
   const latestRejected =
     payments.find((p) => p.purpose === 'course' && p.course_id === courseId && p.status === 'rejected') ?? null
   return {
     paidCash,
+    approvedDiscount,
+    effectiveDiscount,
+    effectiveDiscountWithPending,
+    netCoursePrice,
     coveredTotal,
     remaining,
     pendingCash,
@@ -62,6 +73,7 @@ export function coursePaymentSummary(
     pendingCoveredTotal,
     remainingAfterPending,
     hasPending,
+    hasAppliedPaymentDiscount,
     latestRejected,
   }
 }

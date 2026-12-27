@@ -11,7 +11,7 @@ import {
   type EnrollmentWithDetails,
 } from '@/features/enrollments/useEnrollments'
 import { useAllProfiles } from '@/features/profile/useProfile'
-import { formatDateAr } from '@/lib/utils'
+import { formatDateAr, formatEgp } from '@/lib/utils'
 import type { Profile } from '@/types/db'
 
 export function AdminEnrollmentsPage() {
@@ -65,7 +65,21 @@ export function AdminEnrollmentsPage() {
                 </div>
               ),
             },
-            { key: 'course', header: 'الدورة', render: (row) => row.courses?.title_ar ?? '—' },
+            {
+              key: 'course',
+              header: 'الدورة',
+              render: (row) => (
+                <div className="space-y-1">
+                  <p>{row.courses?.title_ar ?? '—'}</p>
+                  {row.promo_code && (
+                    <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
+                      كود الدعوة: <span className="mx-1" dir="ltr">{row.promo_code}</span>
+                      {Number(row.discount_egp) > 0 ? `(-${formatEgp(row.discount_egp)})` : ''}
+                    </span>
+                  )}
+                </div>
+              ),
+            },
             { key: 'date', header: 'تاريخ الطلب', render: (row) => formatDateAr(row.requested_at) },
             {
               key: 'actions',

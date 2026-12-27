@@ -373,6 +373,9 @@ export interface Database {
           decided_at: string | null
           note: string | null
           decision_reason: string | null
+          promo_code_id: string | null
+          promo_code: string | null
+          discount_egp: number
         }
         Insert: {
           id?: string
@@ -384,6 +387,9 @@ export interface Database {
           decided_at?: string | null
           note?: string | null
           decision_reason?: string | null
+          promo_code_id?: string | null
+          promo_code?: string | null
+          discount_egp?: number
         }
         Update: {
           id?: string
@@ -395,6 +401,9 @@ export interface Database {
           decided_at?: string | null
           note?: string | null
           decision_reason?: string | null
+          promo_code_id?: string | null
+          promo_code?: string | null
+          discount_egp?: number
         }
         Relationships: [
           {

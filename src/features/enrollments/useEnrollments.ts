@@ -3,7 +3,7 @@ import { supabase } from '@/lib/supabase'
 import type { Course, Enrollment, Profile } from '@/types/db'
 
 export type EnrollmentWithDetails = Enrollment & {
-  courses: Pick<Course, 'id' | 'title_ar' | 'price_egp' | 'duration_text'> | null
+  courses: Pick<Course, 'id' | 'title_ar' | 'price_egp' | 'duration_text' | 'require_invite_code'> | null
   profiles?: Pick<Profile, 'id' | 'full_name' | 'phone'> | null
 }
 
@@ -15,7 +15,7 @@ export function useMyEnrollments(studentId: string | undefined) {
       if (!studentId) return []
       const { data, error } = await supabase
         .from('enrollments')
-        .select('*, courses(id, title_ar, price_egp, duration_text)')
+        .select('*, courses(id, title_ar, price_egp, duration_text, require_invite_code)')
         .eq('student_id', studentId)
         .order('requested_at', { ascending: false })
       if (error) throw error
@@ -45,11 +45,21 @@ export function usePendingEnrollments(enabled = true) {
 export function useRequestEnrollment() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (params: { studentId: string; courseId: string; note?: string }) => {
+    mutationFn: async (params: {
+      studentId: string
+      courseId: string
+      note?: string
+      promoCodeId?: string | null
+      promoCode?: string | null
+      discountEgp?: number
+    }) => {
       const { error } = await supabase.from('enrollments').insert({
         student_id: params.studentId,
         course_id: params.courseId,
         note: params.note ?? null,
+        promo_code_id: params.promoCodeId ?? null,
+        promo_code: params.promoCode?.trim().toUpperCase() || null,
+        discount_egp: params.discountEgp ?? 0,
       })
       if (error) throw error
     },
