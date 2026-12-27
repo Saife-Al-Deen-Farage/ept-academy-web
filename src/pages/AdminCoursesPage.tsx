@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { BookOpen, Eye, EyeOff, FolderKanban, Trash2 } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Award, BookOpen, Eye, EyeOff, FolderKanban, Globe2, KeyRound, Lock, Palette, Plus, Trash2 } from 'lucide-react'
 import { StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { CollapsibleSection } from '@/components/ui/CollapsibleSection'
@@ -22,14 +23,19 @@ import {
   useSaveDepartment,
   type CourseWithDepartment,
 } from '@/features/courses/useCourses'
+import { useAllExamsAdmin, useCertificateTemplates, useSaveExam } from '@/features/exams/useExams'
 import { publicMediaUrl, uploadPublicMedia } from '@/lib/storage'
 import { formatEgp } from '@/lib/utils'
+import type { ExamAccessMode } from '@/types/db'
 
 export function AdminCoursesPage() {
-  const { isAdmin } = useAuth()
+  const { user, isAdmin } = useAuth()
   const { data: courses = [], isLoading } = useCourses(true)
   const { data: departments = [] } = useDepartments(true)
+  const { data: exams = [] } = useAllExamsAdmin()
+  const { data: templates = [] } = useCertificateTemplates()
   const saveCourse = useSaveCourse()
+  const saveExam = useSaveExam()
   const deleteCourse = useDeleteCourse()
   const saveDept = useSaveDepartment()
   const deleteDept = useDeleteDepartment()
@@ -59,6 +65,17 @@ export function AdminCoursesPage() {
   const [coverFile, setCoverFile] = useState<File | null>(null)
   const [existingCover, setExistingCover] = useState<string | null>(null)
 
+  // Course certificate & exam eligibility settings
+  const [hasCourseCert, setHasCourseCert] = useState(true)
+  const [linkedExamId, setLinkedExamId] = useState<string | null>(null)
+  const [certTemplateId, setCertTemplateId] = useState('')
+  const [certTitleAr, setCertTitleAr] = useState('')
+  const [certFeeEgp, setCertFeeEgp] = useState('0')
+  const [certAccessMode, setCertAccessMode] = useState<ExamAccessMode | ''>('')
+  const [certAccessCode, setCertAccessCode] = useState('')
+  const [certFormError, setCertFormError] = useState('')
+  const [courseSavedFeedback, setCourseSavedFeedback] = useState('')
+
   function startEdit(course: CourseWithDepartment) {
     setEditingId(course.id)
     setDepartmentId(course.department_id)
@@ -75,6 +92,27 @@ export function AdminCoursesPage() {
     setIsPublished(course.is_published)
     setExistingCover(course.cover_path)
     setCoverFile(null)
+    setCertFormError('')
+    setCourseSavedFeedback('')
+
+    const linked = exams.find((ex) => ex.course_id === course.id && ex.exam_kind === 'academy') ?? null
+    if (linked) {
+      setHasCourseCert(true)
+      setLinkedExamId(linked.id)
+      setCertTemplateId(linked.template_id ?? '')
+      setCertTitleAr(linked.certificate_title_ar ?? '')
+      setCertFeeEgp(String(linked.certificate_fee_egp ?? 0))
+      setCertAccessMode(linked.access_mode ?? 'course_completed_only')
+      setCertAccessCode(linked.access_code ?? '')
+    } else {
+      setHasCourseCert(false)
+      setLinkedExamId(null)
+      setCertTemplateId('')
+      setCertTitleAr('')
+      setCertFeeEgp('0')
+      setCertAccessMode('')
+      setCertAccessCode('')
+    }
   }
 
   function resetForm() {
@@ -93,6 +131,14 @@ export function AdminCoursesPage() {
     setIsPublished(true)
     setExistingCover(null)
     setCoverFile(null)
+    setHasCourseCert(true)
+    setLinkedExamId(null)
+    setCertTemplateId('')
+    setCertTitleAr('')
+    setCertFeeEgp('0')
+    setCertAccessMode('')
+    setCertAccessCode('')
+    setCertFormError('')
   }
 
   async function handleAddDepartment(e: FormEvent) {
@@ -117,9 +163,20 @@ export function AdminCoursesPage() {
     e.preventDefault()
     const dept = departmentId || departments[0]?.id
     if (!dept) return
-    const coverPath = coverFile ? await uploadPublicMedia(coverFile, 'courses') : existingCover
+    if (hasCourseCert && !certAccessMode) {
+      setCertFormError(
+        'يرجى اختيار شرط الحصول على شهادة الدورة (واحد من الخيارات الثلاثة) قبل حفظ الدورة.'
+      )
+      return
+    }
+    setCertFormError('')
+    setCourseSavedFeedback('')
 
-    await saveCourse.mutateAsync({
+    const coverPath = coverFile ? await uploadPublicMedia(coverFile, 'courses') : existingCover
+    const parsedHours =
+      trainingHours.trim() !== '' ? Math.max(0, Math.round(Number(trainingHours) || 0)) || null : null
+
+    const savedCourse = await saveCourse.mutateAsync({
       id: editingId,
       department_id: dept,
       track_ar: trackAr.trim(),
@@ -131,11 +188,34 @@ export function AdminCoursesPage() {
       compare_at_price_egp: compareAtPriceEgp.trim() ? Number(compareAtPriceEgp) || null : null,
       discount_label_ar: discountLabelAr.trim(),
       duration_text: durationText.trim(),
-      training_hours:
-        trainingHours.trim() !== '' ? Math.max(0, Math.round(Number(trainingHours) || 0)) || null : null,
+      training_hours: parsedHours,
       cover_path: coverPath,
       is_published: isPublished,
     })
+
+    if (hasCourseCert && certAccessMode && savedCourse?.id) {
+      const existingLinked = linkedExamId ? exams.find((ex) => ex.id === linkedExamId) : null
+      await saveExam.mutateAsync({
+        ...(linkedExamId ? { id: linkedExamId } : {}),
+        title_ar: existingLinked?.title_ar || `اختبار شهادة: ${savedCourse.title_ar}`,
+        course_id: savedCourse.id,
+        exam_kind: 'academy',
+        certificate_title_ar: certTitleAr.trim() || `شهادة إتمام: ${savedCourse.title_ar}`,
+        certificate_fee_egp: Math.max(0, Number(certFeeEgp) || 0),
+        training_hours: parsedHours,
+        template_id: certTemplateId || null,
+        access_mode: certAccessMode,
+        access_code: certAccessMode === 'code_or_proof' ? certAccessCode.trim() : '',
+        is_published: isPublished,
+        ...(linkedExamId ? {} : { created_by: user?.id ?? null }),
+      })
+      setCourseSavedFeedback(
+        `تم حفظ الدورة "${savedCourse.title_ar}" وإعدادات شهادتها واختبارها بنجاح! يمكنك إضافة أسئلة الامتحان الآن من صفحة الامتحانات والشهادات.`
+      )
+    } else {
+      setCourseSavedFeedback(`تم حفظ الدورة "${savedCourse.title_ar}" بنجاح.`)
+    }
+
     resetForm()
   }
 
@@ -319,8 +399,208 @@ export function AdminCoursesPage() {
 
           <Checkbox label="منشورة للطلاب (غير محجوبة)" checked={isPublished} onChange={(e) => setIsPublished(e.target.checked)} />
 
+          {/* Course Certificate & Eligibility Rules Section */}
+          <div className="space-y-4 rounded-2xl border-2 border-gold-300/80 bg-gold-50/40 p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Award className="h-5 w-5 text-gold-600" />
+                <div>
+                  <h3 className="text-sm font-extrabold text-navy-950">
+                    إعدادات شهادة واختبار الدورة
+                  </h3>
+                  <p className="text-[11px] text-navy-600">
+                    اختر إسطمبة الشهادة الخاصة بالدورة، وحدد شرط دخول الامتحان والحصول على الشهادة.
+                  </p>
+                </div>
+              </div>
+              <Checkbox
+                label="تخصيص شهادة واختبار إلكتروني لهذه الدورة"
+                checked={hasCourseCert}
+                onChange={(e) => {
+                  setHasCourseCert(e.target.checked)
+                  setCertFormError('')
+                }}
+              />
+            </div>
+
+            {hasCourseCert && (
+              <div className="space-y-4 border-t border-gold-200 pt-4">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Input
+                    label="اسم الشهادة التي ستصدر (اختياري)"
+                    placeholder={titleAr ? `شهادة إتمام: ${titleAr}` : 'مثال: شهادة إتمام دبلومة البرمجة'}
+                    value={certTitleAr}
+                    onChange={(e) => setCertTitleAr(e.target.value)}
+                  />
+                  <Input
+                    label="رسوم الشهادة (ج.م — 0 للمجانية)"
+                    type="number"
+                    min="0"
+                    value={certFeeEgp}
+                    onChange={(e) => setCertFeeEgp(e.target.value)}
+                    dir="ltr"
+                  />
+                </div>
+
+                {/* Visual Certificate Template Picker */}
+                <div className="space-y-2">
+                  <label className="flex items-center gap-1.5 text-xs font-bold text-navy-900">
+                    <Palette className="h-4 w-4 text-gold-600" />
+                    <span>اختر إسطمبة الشهادة الخاصة بهذه الدورة:</span>
+                  </label>
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4">
+                    <button
+                      type="button"
+                      onClick={() => setCertTemplateId('')}
+                      className={`flex aspect-[1.414/1] flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed p-3 text-center text-[11px] font-bold transition ${
+                        !certTemplateId
+                          ? 'border-gold-500 bg-gold-50 text-navy-950 ring-2 ring-gold-300'
+                          : 'border-navy-200 bg-white text-navy-600 hover:border-gold-300'
+                      }`}
+                    >
+                      <Plus className="h-5 w-5 text-navy-700" />
+                      <span>التصميم الافتراضي</span>
+                    </button>
+                    {templates.map((tpl) => {
+                      const thumbUrl = tpl.bg_image_path ? publicMediaUrl(tpl.bg_image_path) : null
+                      const active = certTemplateId === tpl.id
+                      return (
+                        <button
+                          key={tpl.id}
+                          type="button"
+                          onClick={() => setCertTemplateId(tpl.id)}
+                          className={`overflow-hidden rounded-xl border-2 text-right transition ${
+                            active
+                              ? 'border-gold-500 ring-2 ring-gold-300'
+                              : 'border-navy-100 hover:border-navy-300'
+                          }`}
+                        >
+                          <div
+                            className="relative aspect-[1.414/1] w-full overflow-hidden"
+                            style={{ backgroundColor: tpl.bg_color, borderBottom: `3px solid ${tpl.accent_color}` }}
+                          >
+                            {thumbUrl ? (
+                              <img src={thumbUrl} alt={tpl.name_ar} className="h-full w-full object-cover" />
+                            ) : (
+                              <div className="flex h-full w-full flex-col items-center justify-center p-2 text-white">
+                                <Award className="h-5 w-5" style={{ color: tpl.accent_color }} />
+                              </div>
+                            )}
+                          </div>
+                          <p className="truncate bg-white px-2 py-1 text-[10px] font-bold text-navy-900">
+                            {tpl.name_ar}
+                          </p>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                {/* Mandatory 3-Option Eligibility Choice */}
+                <div className="space-y-2.5">
+                  <p className="text-xs font-extrabold text-navy-950">
+                    شرط دخول الامتحان والحصول على الشهادة *{' '}
+                    <span className="font-semibold text-rose-600">(إجباري — اختر خياراً واحداً)</span>
+                  </p>
+
+                  <div className="grid gap-2.5 md:grid-cols-3">
+                    {(
+                      [
+                        {
+                          value: 'course_completed_only' as const,
+                          icon: Lock,
+                          title: 'حصري لطلاب الدورة بعد إتمامها فقط',
+                          desc: 'لا يمكن لأي شخص دخول الامتحان أو أخذ الشهادة إلا بعد الاشتراك المعتمد في الدورة، سداد رسومها، وإنهاء جميع دروسها.',
+                        },
+                        {
+                          value: 'open' as const,
+                          icon: Globe2,
+                          title: 'متاح للجميع (حتى لغير المسجلين)',
+                          desc: 'يستطيع أي طالب مسجل في الموقع دخول الامتحان والحصول على الشهادة حتى لو لم يشترك في الدورة.',
+                        },
+                        {
+                          value: 'code_or_proof' as const,
+                          icon: KeyRound,
+                          title: 'لطلاب الدورة + غير المسجلين بكود أو إثبات',
+                          desc: 'طالب الدورة يدخل مباشرة، وأي شخص لم يسجل فيها يجب عليه إدخال كود اجتياز أو رفع إثبات اجتياز الدورة للمراجعة.',
+                        },
+                      ] as const
+                    ).map((opt) => {
+                      const Icon = opt.icon
+                      const active = certAccessMode === opt.value
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => {
+                            setCertAccessMode(opt.value)
+                            setCertFormError('')
+                          }}
+                          className={`flex flex-col items-start gap-2 rounded-xl border-2 p-3.5 text-right transition ${
+                            active
+                              ? 'border-gold-500 bg-navy-950 text-white shadow-sm ring-2 ring-gold-300/70'
+                              : 'border-navy-100 bg-white text-navy-900 hover:border-gold-300'
+                          }`}
+                        >
+                          <div className="flex w-full items-center justify-between gap-2">
+                            <span
+                              className={`flex h-8 w-8 items-center justify-center rounded-lg ${
+                                active ? 'bg-gold-400 text-navy-950' : 'bg-navy-50 text-navy-700'
+                              }`}
+                            >
+                              <Icon className="h-4 w-4" />
+                            </span>
+                            <span
+                              className={`h-4 w-4 rounded-full border-2 ${
+                                active ? 'border-gold-400 bg-gold-400' : 'border-navy-300'
+                              }`}
+                            />
+                          </div>
+                          <p className={`text-xs font-extrabold ${active ? 'text-gold-300' : 'text-navy-950'}`}>
+                            {opt.title}
+                          </p>
+                          <p className={`text-[11px] leading-relaxed ${active ? 'text-navy-100' : 'text-navy-600'}`}>
+                            {opt.desc}
+                          </p>
+                        </button>
+                      )
+                    })}
+                  </div>
+
+                  {certAccessMode === 'code_or_proof' && (
+                    <div className="rounded-xl border border-gold-300 bg-white p-3">
+                      <Input
+                        label="كود اجتياز الدورة لغير المسجلين (اختياري)"
+                        hint="أدخل كوداً مثل PASS-2026 لفتح الامتحان فوراً لمن يمتلكه، أو اتركه فارغاً للاكتفاء برفع إثبات الاجتياز ومراجعة الأدمن"
+                        placeholder="مثال: EPT-PASS-2026"
+                        value={certAccessCode}
+                        onChange={(e) => setCertAccessCode(e.target.value)}
+                        dir="ltr"
+                      />
+                    </div>
+                  )}
+
+                  {certFormError && (
+                    <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">
+                      {certFormError}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {courseSavedFeedback && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-900">
+              <span>{courseSavedFeedback}</span>
+              <Link to="/admin/exams" className="rounded-lg bg-emerald-700 px-3 py-1.5 text-white hover:bg-emerald-600">
+                إدارة أسئلة الامتحان والشهادات ←
+              </Link>
+            </div>
+          )}
+
           <div className="flex gap-2">
-            <Button type="submit" loading={saveCourse.isPending}>
+            <Button type="submit" loading={saveCourse.isPending || saveExam.isPending}>
               {editingId ? 'حفظ التعديلات' : 'إضافة الدورة'}
             </Button>
             {editingId && <Button variant="outline" onClick={resetForm}>إلغاء</Button>}

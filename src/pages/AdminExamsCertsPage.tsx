@@ -45,7 +45,7 @@ import { useAllProfiles } from '@/features/profile/useProfile'
 import { openReceipt, publicMediaUrl } from '@/lib/storage'
 import { supabase } from '@/lib/supabase'
 import { formatEgp, fromDateTimeLocal, toDateTimeLocal } from '@/lib/utils'
-import type { Certificate, ExamKind } from '@/types/db'
+import type { Certificate, ExamAccessMode, ExamKind } from '@/types/db'
 
 export function AdminExamsCertsPage() {
   const { user, isAdmin } = useAuth()
@@ -94,6 +94,7 @@ export function AdminExamsCertsPage() {
   const [durationMinutes, setDurationMinutes] = useState('0')
   const [examTrainingHours, setExamTrainingHours] = useState('')
   const [accessCode, setAccessCode] = useState('')
+  const [accessMode, setAccessMode] = useState<ExamAccessMode>('open')
   const [examTemplateId, setExamTemplateId] = useState('')
   const [certAutoIssue, setCertAutoIssue] = useState(true)
   const [isPublished, setIsPublished] = useState(true)
@@ -104,6 +105,7 @@ export function AdminExamsCertsPage() {
   const [editDurationMinutes, setEditDurationMinutes] = useState('0')
   const [editExamTrainingHours, setEditExamTrainingHours] = useState('')
   const [editAccessCode, setEditAccessCode] = useState('')
+  const [editAccessMode, setEditAccessMode] = useState<ExamAccessMode>('open')
   const [editExamTemplateId, setEditExamTemplateId] = useState('')
   const [durationSavedMsg, setDurationSavedMsg] = useState('')
   const { data: questions = [] } = useExamQuestions(selectedExamId || exams[0]?.id)
@@ -114,9 +116,18 @@ export function AdminExamsCertsPage() {
       currentExam?.training_hours && currentExam.training_hours > 0 ? String(currentExam.training_hours) : '',
     )
     setEditAccessCode(currentExam?.access_code ?? '')
+    setEditAccessMode(currentExam?.access_mode ?? (currentExam?.course_id ? 'course_completed_only' : 'open'))
     setEditExamTemplateId(currentExam?.template_id ?? '')
     setDurationSavedMsg('')
-  }, [currentExam?.id, currentExam?.duration_minutes, currentExam?.training_hours, currentExam?.access_code, currentExam?.template_id])
+  }, [
+    currentExam?.id,
+    currentExam?.duration_minutes,
+    currentExam?.training_hours,
+    currentExam?.access_code,
+    currentExam?.access_mode,
+    currentExam?.course_id,
+    currentExam?.template_id,
+  ])
   const [qText, setQText] = useState('')
   const [opt0, setOpt0] = useState('')
   const [opt1, setOpt1] = useState('')
@@ -243,6 +254,7 @@ export function AdminExamsCertsPage() {
     setDurationMinutes('0')
     setExamTrainingHours('')
     setAccessCode('')
+    setAccessMode('open')
     setExamTemplateId('')
     setCertAutoIssue(true)
     setIsPublished(true)
@@ -268,6 +280,7 @@ export function AdminExamsCertsPage() {
     setDurationMinutes(String(exam.duration_minutes))
     setExamTrainingHours(exam.training_hours && exam.training_hours > 0 ? String(exam.training_hours) : '')
     setAccessCode(exam.access_code ?? '')
+    setAccessMode(exam.access_mode ?? (exam.course_id ? 'course_completed_only' : 'open'))
     setExamTemplateId(exam.template_id ?? '')
     setCertAutoIssue(exam.cert_auto_issue !== false)
     setIsPublished(exam.is_published)
@@ -297,6 +310,7 @@ export function AdminExamsCertsPage() {
       training_hours:
         examTrainingHours.trim() !== '' ? Math.max(0, Math.round(Number(examTrainingHours) || 0)) || null : null,
       access_code: accessCode.trim(),
+      access_mode: accessMode,
       template_id: examTemplateId || null,
       cert_auto_issue: certAutoIssue,
       is_published: isPublished,
@@ -654,8 +668,24 @@ export function AdminExamsCertsPage() {
               label="الدورة المرتبطة (اختياري)"
               placeholder="بدون دورة محددة"
               value={courseId}
-              onChange={(e) => setCourseId(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value
+                setCourseId(next)
+                if (next && !editingExamId && accessMode === 'open') {
+                  setAccessMode('course_completed_only')
+                }
+              }}
               options={courses.map((c) => ({ value: c.id, label: c.title_ar }))}
+            />
+            <Select
+              label="صلاحية دخول الامتحان والشهادة"
+              value={accessMode}
+              onChange={(e) => setAccessMode(e.target.value as ExamAccessMode)}
+              options={[
+                { value: 'course_completed_only', label: 'حصري لطلاب الدورة بعد إتمامها فقط' },
+                { value: 'open', label: 'متاح للجميع (حتى لغير المسجلين)' },
+                { value: 'code_or_proof', label: 'لطلاب الدورة + غير المسجلين بكود أو إثبات اجتياز' },
+              ]}
             />
             {isAdmin && (
               <>
@@ -855,6 +885,17 @@ export function AdminExamsCertsPage() {
                     onChange={(e) => setEditAccessCode(e.target.value)}
                     dir="ltr"
                   />
+                  <Select
+                    label="صلاحية الدخول"
+                    className="w-48"
+                    value={editAccessMode}
+                    onChange={(e) => setEditAccessMode(e.target.value as ExamAccessMode)}
+                    options={[
+                      { value: 'course_completed_only', label: 'بعد إتمام الدورة فقط' },
+                      { value: 'open', label: 'متاح للجميع' },
+                      { value: 'code_or_proof', label: 'كود أو إثبات لغير المسجلين' },
+                    ]}
+                  />
                   {isAdmin && templates.length > 0 && (
                     <div className="space-y-1">
                       <label className="block text-xs font-semibold text-navy-800">قالب الشهادة</label>
@@ -885,6 +926,7 @@ export function AdminExamsCertsPage() {
                             ? Math.max(0, Math.round(Number(editExamTrainingHours) || 0)) || null
                             : null,
                         access_code: editAccessCode.trim(),
+                        access_mode: editAccessMode,
                         template_id: editExamTemplateId || null,
                       })
                       setDurationSavedMsg('تم الحفظ ✓')

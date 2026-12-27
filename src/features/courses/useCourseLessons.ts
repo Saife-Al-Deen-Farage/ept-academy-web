@@ -72,6 +72,25 @@ export function useCourseLessons(courseId: string | undefined) {
   })
 }
 
+export function useCourseLessonCounts(enabled = true) {
+  return useQuery({
+    queryKey: ['course-lessons', 'counts-map'],
+    enabled,
+    queryFn: async (): Promise<Record<string, string[]>> => {
+      const { data, error } = await sb
+        .from('course_lessons')
+        .select('id, course_id')
+      if (error) throw error
+      const map: Record<string, string[]> = {}
+      for (const row of (data ?? []) as Array<{ id: string; course_id: string }>) {
+        if (!map[row.course_id]) map[row.course_id] = []
+        map[row.course_id].push(row.id)
+      }
+      return map
+    },
+  })
+}
+
 export function useMyLessonProgress(userId: string | undefined) {
   return useQuery({
     queryKey: ['lesson-progress', userId],

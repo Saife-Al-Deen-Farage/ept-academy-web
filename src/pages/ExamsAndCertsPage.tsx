@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Award, CheckCircle2, Clock, ExternalLink, FileCheck2, Globe2, GraduationCap, Lock, Sparkles, X } from 'lucide-react'
+import { Award, CheckCircle2, Clock, ExternalLink, FileCheck2, Globe2, GraduationCap, KeyRound, Lock, Sparkles, X } from 'lucide-react'
 import { CertificateCard } from '@/components/CertificateCard'
 import { Pill } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { FileInput, Input } from '@/components/ui/Input'
 import { useAuth } from '@/features/auth/useAuth'
+import { useCourseLessonCounts, useMyLessonProgress } from '@/features/courses/useCourseLessons'
 import { useCourses } from '@/features/courses/useCourses'
 import { useMyEnrollments } from '@/features/enrollments/useEnrollments'
 import { coursePaymentSummary, useMyPayments } from '@/features/payments/usePayments'
@@ -26,7 +27,7 @@ import { useSiteSettings } from '@/features/settings/useSettings'
 import { publicMediaUrl } from '@/lib/storage'
 import { supabase } from '@/lib/supabase'
 import { formatEgp, getErrorMessage, isInternalUrl, safeUrl } from '@/lib/utils'
-import type { Exam } from '@/types/db'
+import type { Exam, ExamAccessMode } from '@/types/db'
 
 export function ExamsAndCertsPage() {
   const { user, profile, isAdmin } = useAuth()
@@ -38,6 +39,9 @@ export function ExamsAndCertsPage() {
   const myCerts = deduplicateStudentCerts(rawMyCerts)
   const { data: attempts = [] } = useMyAttempts(user?.id)
   const { data: myEnrollments = [] } = useMyEnrollments(user?.id)
+  const { data: lessonMap = {} } = useCourseLessonCounts(Boolean(user))
+  const { data: myLessonProgress = [] } = useMyLessonProgress(user?.id)
+  const completedLessonSet = new Set(myLessonProgress.map((p) => p.lesson_id))
 
   const [activeExam, setActiveExam] = useState<Exam | null>(null)
   const { data: questions = [] } = useExamQuestions(activeExam?.id)
@@ -55,14 +59,67 @@ export function ExamsAndCertsPage() {
   const deadlineMsRef = useRef<number | null>(null)
   const autoSubmittedRef = useRef(false)
   const [unlockedExamIds, setUnlockedExamIds] = useState<string[]>([])
+  const [proofUnlockFiles, setProofUnlockFiles] = useState<Record<string, File | null>>({})
+  const [proofUnlockedExamIds, setProofUnlockedExamIds] = useState<string[]>([])
   const [accessCodeInput, setAccessCodeInput] = useState('')
   const [accessCodeErr, setAccessCodeErr] = useState('')
   const [checkingCode, setCheckingCode] = useState(false)
   const [intlProviderFilter, setIntlProviderFilter] = useState<'all' | 'microsoft' | 'google' | 'amazon'>('all')
   const [expandedDescIds, setExpandedDescIds] = useState<Record<string, boolean>>({})
 
+  function evaluateExamAccess(exam: Exam) {
+    if (isAdmin) {
+      return { canStartDirectly: true, needsCodeOrProof: false, blockKind: null as null | 'enroll' | 'payment' | 'lessons', remainingFee: 0, doneLessons: 0, totalLessons: 0 }
+    }
+    const mode: ExamAccessMode = exam.access_mode ?? (exam.course_id ? 'course_completed_only' : 'open')
+    const enrolled = exam.course_id
+      ? myEnrollments.some((en) => en.course_id === exam.course_id && en.status === 'approved')
+      : false
+    const linkedCourse = exam.course_id ? courses.find((c) => c.id === exam.course_id) : null
+    const paySum =
+      linkedCourse && linkedCourse.price_egp > 0 && exam.course_id
+        ? coursePaymentSummary(myPayments, exam.course_id, linkedCourse.price_egp)
+        : null
+    const remainingFee = paySum?.remaining ?? 0
+    const courseLessonIds = exam.course_id ? (lessonMap[exam.course_id] ?? []) : []
+    const doneLessons = courseLessonIds.filter((lid) => completedLessonSet.has(lid)).length
+    const lessonsIncomplete = courseLessonIds.length > 0 && doneLessons < courseLessonIds.length
+    const isCourseCompleted = enrolled && remainingFee <= 0 && !lessonsIncomplete
+
+    if (mode === 'open') {
+      return { canStartDirectly: true, needsCodeOrProof: false, blockKind: null, remainingFee: 0, doneLessons, totalLessons: courseLessonIds.length }
+    }
+    if (mode === 'code_or_proof') {
+      return {
+        canStartDirectly: isCourseCompleted,
+        needsCodeOrProof: !isCourseCompleted,
+        blockKind: null,
+        remainingFee,
+        doneLessons,
+        totalLessons: courseLessonIds.length,
+      }
+    }
+    // course_completed_only
+    if (!exam.course_id || isCourseCompleted) {
+      return { canStartDirectly: true, needsCodeOrProof: false, blockKind: null, remainingFee: 0, doneLessons, totalLessons: courseLessonIds.length }
+    }
+    if (!enrolled) {
+      return { canStartDirectly: false, needsCodeOrProof: false, blockKind: 'enroll' as const, remainingFee: 0, doneLessons, totalLessons: courseLessonIds.length }
+    }
+    if (remainingFee > 0) {
+      return { canStartDirectly: false, needsCodeOrProof: false, blockKind: 'payment' as const, remainingFee, doneLessons, totalLessons: courseLessonIds.length }
+    }
+    return { canStartDirectly: false, needsCodeOrProof: false, blockKind: 'lessons' as const, remainingFee: 0, doneLessons, totalLessons: courseLessonIds.length }
+  }
+
   const isExamUnlocked = Boolean(
-    activeExam && (!activeExam.access_code?.trim() || unlockedExamIds.includes(activeExam.id)),
+    activeExam &&
+      (isAdmin ||
+        (activeExam.access_mode === 'code_or_proof'
+          ? evaluateExamAccess(activeExam).canStartDirectly ||
+            unlockedExamIds.includes(activeExam.id) ||
+            proofUnlockedExamIds.includes(activeExam.id)
+          : !activeExam.access_code?.trim() || unlockedExamIds.includes(activeExam.id))),
   )
 
   const handleSubmitExam = useCallback(async () => {
@@ -80,14 +137,14 @@ export function ExamsAndCertsPage() {
             studentId: user.id,
             exam: activeExam,
             holderName: profile?.full_name || user.email || 'طالب بالأكاديمية',
-            proofFile: null,
+            proofFile: proofUnlockFiles[activeExam.id] ?? null,
           })
         }
       }
     } catch (e) {
       setErr(getErrorMessage(e, 'تعذر إرسال الإجابات'))
     }
-  }, [activeExam, answers, submitAttempt, user, myCerts, requestCert, profile?.full_name])
+  }, [activeExam, answers, submitAttempt, user, myCerts, requestCert, profile?.full_name, proofUnlockFiles])
 
   useEffect(() => {
     autoSubmittedRef.current = false
@@ -168,12 +225,13 @@ export function ExamsAndCertsPage() {
         studentId: user.id,
         exam,
         holderName: profile?.full_name || user.email || 'طالب بالأكاديمية',
-        proofFile: file ?? null,
+        proofFile: file ?? proofUnlockFiles[exam.id] ?? null,
       })
       setProofFiles((prev) => ({ ...prev, [exam.id]: null }))
       const effFee = getEffectiveCertFee(exam).fee
-      const isInstantFree = effFee <= 0 && !exam.external_provider && exam.cert_auto_issue !== false
-      const needsAdminReview = effFee <= 0 && !exam.external_provider && exam.cert_auto_issue === false
+      const hasProof = Boolean(file ?? proofUnlockFiles[exam.id])
+      const isInstantFree = effFee <= 0 && !exam.external_provider && !hasProof && exam.cert_auto_issue !== false
+      const needsAdminReview = effFee <= 0 && !exam.external_provider && (hasProof || exam.cert_auto_issue === false)
       setMsg(
         isInstantFree
           ? 'تم إصدار شهادتك المجانية فوراً! يمكنك تحميلها PDF أو مشاركتها الآن من قسم شهاداتي أدناه.'
@@ -315,6 +373,109 @@ export function ExamsAndCertsPage() {
                   </div>
                 )
               })()}
+            </div>
+          ) : !isExamUnlocked && activeExam.access_mode === 'code_or_proof' ? (
+            <div className="space-y-5 rounded-2xl border-2 border-gold-300 bg-gold-50/50 p-5">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 font-bold text-navy-950">
+                  <KeyRound className="h-5 w-5 text-gold-600" />
+                  <span>هذا الامتحان متاح لغير المسجلين عبر كود اجتياز أو إثبات إتمام الدورة</span>
+                </div>
+                <p className="text-xs text-navy-700">
+                  إذا لم تكن مشتركاً ومتمّاً للدورة على المنصة، اختر إحدى الطريقتين التاليتين لفتح الامتحان:
+                </p>
+              </div>
+
+              <div className={`grid gap-4 ${activeExam.access_code?.trim() ? 'md:grid-cols-2' : 'grid-cols-1'}`}>
+                {activeExam.access_code?.trim() && (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault()
+                      if (!activeExam || checkingCode) return
+                      setCheckingCode(true)
+                      setAccessCodeErr('')
+                      try {
+                        const { data: ok, error: rpcErr } = await supabase.rpc('verify_exam_access_code', {
+                          p_exam_id: activeExam.id,
+                          p_code: accessCodeInput.trim(),
+                        })
+                        if (rpcErr) throw rpcErr
+                        if (ok) {
+                          setUnlockedExamIds((prev) => [...prev, activeExam.id])
+                          setAccessCodeErr('')
+                        } else {
+                          setAccessCodeErr('كود الاجتياز غير صحيح — تأكد من الكود الذي استلمته من الأكاديمية أو المدرب.')
+                        }
+                      } catch {
+                        const entered = accessCodeInput.trim().toLowerCase()
+                        const expected = (activeExam.access_code || '').trim().toLowerCase()
+                        if (entered && entered === expected) {
+                          setUnlockedExamIds((prev) => [...prev, activeExam.id])
+                        } else {
+                          setAccessCodeErr('كود الاجتياز غير صحيح — تأكد من الكود الذي استلمته من الأكاديمية أو المدرب.')
+                        }
+                      } finally {
+                        setCheckingCode(false)
+                      }
+                    }}
+                    className="space-y-3 rounded-2xl border border-navy-200 bg-white p-4"
+                  >
+                    <p className="text-sm font-bold text-navy-900">1) الدخول بكود اجتياز الدورة</p>
+                    <p className="text-[11px] text-navy-600">
+                      أدخل الكود الذي حصلت عليه عند إتمام الدورة لفتح الامتحان فوراً.
+                    </p>
+                    <Input
+                      label="كود اجتياز الدورة"
+                      required
+                      dir="ltr"
+                      placeholder="أدخل الكود هنا..."
+                      value={accessCodeInput}
+                      onChange={(e) => setAccessCodeInput(e.target.value)}
+                    />
+                    {accessCodeErr && <p className="text-xs font-bold text-rose-600">{accessCodeErr}</p>}
+                    <Button type="submit" variant="gold" className="w-full" loading={checkingCode}>
+                      تفعيل الكود وبدء الامتحان
+                    </Button>
+                  </form>
+                )}
+
+                <div className="space-y-3 rounded-2xl border border-navy-200 bg-white p-4">
+                  <p className="text-sm font-bold text-navy-900">
+                    {activeExam.access_code?.trim() ? '2) أو رفع إثبات اجتياز الدورة' : 'رفع إثبات اجتياز الدورة'}
+                  </p>
+                  <p className="text-[11px] text-navy-600">
+                    ارفع صورة أو PDF يثبت إتمامك للدورة (سيُراجع الإثبات من الإدارة قبل اعتماد وإصدار الشهادة بعد نجاحك).
+                  </p>
+                  <FileInput
+                    label="صورة / ملف إثبات اجتياز الدورة"
+                    accept="image/*,application/pdf"
+                    file={proofUnlockFiles[activeExam.id] ?? null}
+                    onChange={(f) => setProofUnlockFiles((prev) => ({ ...prev, [activeExam.id]: f }))}
+                  />
+                  <Button
+                    type="button"
+                    variant="primary"
+                    className="w-full"
+                    disabled={!proofUnlockFiles[activeExam.id]}
+                    onClick={() => {
+                      if (!proofUnlockFiles[activeExam.id]) return
+                      setProofUnlockedExamIds((prev) => [...prev, activeExam.id])
+                    }}
+                  >
+                    <FileCheck2 className="h-4 w-4" />
+                    متابعة للامتحان بالإثبات
+                  </Button>
+                </div>
+              </div>
+
+              {activeExam.course_id && (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gold-200 pt-3 text-xs">
+                  <span className="text-navy-700">هل تفضل الاشتراك في الدورة مباشرة؟</span>
+                  <ButtonLink to={`/courses/${activeExam.course_id}`} size="sm" variant="outline">
+                    عرض تفاصيل الدورة
+                  </ButtonLink>
+                </div>
+              )}
             </div>
           ) : !isExamUnlocked ? (
             <form
@@ -743,6 +904,23 @@ export function ExamsAndCertsPage() {
                                     ? `شهادة دولية: ${exam.external_provider}`
                                     : 'اختبار الأكاديمية'}
                                 </Pill>
+                                {exam.exam_kind !== 'international_prep' && (
+                                  <Pill
+                                    tone={
+                                      exam.access_mode === 'open'
+                                        ? 'approved'
+                                        : exam.access_mode === 'code_or_proof'
+                                          ? 'gold'
+                                          : 'neutral'
+                                    }
+                                  >
+                                    {exam.access_mode === 'open'
+                                      ? 'متاح للجميع'
+                                      : exam.access_mode === 'code_or_proof'
+                                        ? 'بكود أو إثبات لغير المسجلين'
+                                        : 'حصري لطلاب الدورة بعد إتمامها'}
+                                  </Pill>
+                                )}
                                 {passedBefore && (
                                   <Pill tone="approved">
                                     <CheckCircle2 className="h-3 w-3" />
@@ -905,40 +1083,39 @@ export function ExamsAndCertsPage() {
                             ) : (
                               <div className="flex flex-wrap items-center gap-2 border-t border-navy-50 pt-3">
                                 {user ? (() => {
-                                  if (exam.course_id && !isAdmin) {
-                                    const enrolled = myEnrollments.some(
-                                      (en) => en.course_id === exam.course_id && en.status === 'approved',
+                                  const access = evaluateExamAccess(exam)
+                                  if (access.blockKind === 'enroll' && exam.course_id) {
+                                    return (
+                                      <ButtonLink to={`/courses/${exam.course_id}`} size="sm" variant="outline">
+                                        <Lock className="h-3.5 w-3.5" />
+                                        مطلوب الاشتراك وإتمام الدورة أولاً
+                                      </ButtonLink>
                                     )
-                                    if (!enrolled) {
-                                      return (
-                                        <ButtonLink to={`/courses/${exam.course_id}`} size="sm" variant="outline">
-                                          <Lock className="h-3.5 w-3.5" />
-                                          مطلوب الاشتراك وإتمام الدورة أولاً
-                                        </ButtonLink>
-                                      )
-                                    }
-                                    const linkedCourse = courses.find((c) => c.id === exam.course_id)
-                                    const paySum =
-                                      linkedCourse && linkedCourse.price_egp > 0
-                                        ? coursePaymentSummary(myPayments, exam.course_id, linkedCourse.price_egp)
-                                        : null
-                                    if (paySum && paySum.remaining > 0) {
-                                      return (
-                                        <ButtonLink
-                                          to={`/student/pay?courseId=${exam.course_id}&amount=${paySum.remaining}`}
-                                          size="sm"
-                                          variant="gold"
-                                        >
-                                          <Lock className="h-3.5 w-3.5" />
-                                          عليك رسوم متبقية ({formatEgp(paySum.remaining)}) — سدد لفتح الامتحان
-                                        </ButtonLink>
-                                      )
-                                    }
+                                  }
+                                  if (access.blockKind === 'payment' && exam.course_id) {
+                                    return (
+                                      <ButtonLink
+                                        to={`/student/pay?courseId=${exam.course_id}&amount=${access.remainingFee}`}
+                                        size="sm"
+                                        variant="gold"
+                                      >
+                                        <Lock className="h-3.5 w-3.5" />
+                                        عليك رسوم متبقية ({formatEgp(access.remainingFee)}) — سدد لفتح الامتحان
+                                      </ButtonLink>
+                                    )
+                                  }
+                                  if (access.blockKind === 'lessons') {
+                                    return (
+                                      <ButtonLink to="/student/courses" size="sm" variant="outline">
+                                        <Lock className="h-3.5 w-3.5" />
+                                        أكمل دروس الدورة أولاً ({access.doneLessons}/{access.totalLessons})
+                                      </ButtonLink>
+                                    )
                                   }
                                   return (
                                     <Button
                                       size="sm"
-                                      variant="primary"
+                                      variant={access.needsCodeOrProof ? 'gold' : 'primary'}
                                       onClick={() => {
                                         setActivePortal(null)
                                         setActiveExam(exam)
@@ -946,7 +1123,8 @@ export function ExamsAndCertsPage() {
                                         setAnswers({})
                                       }}
                                     >
-                                      بدء الاختبار
+                                      {access.needsCodeOrProof && <KeyRound className="h-3.5 w-3.5" />}
+                                      {access.needsCodeOrProof ? 'دخول بكود أو إثبات اجتياز' : 'بدء الاختبار'}
                                     </Button>
                                   )
                                 })() : (

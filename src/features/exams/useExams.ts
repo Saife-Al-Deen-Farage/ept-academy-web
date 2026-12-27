@@ -243,7 +243,7 @@ export function useRequestCertificate() {
         }
       }
       const needsFee = finalFee > 0
-      const autoIssue = !needsFee && !params.exam.external_provider && params.exam.cert_auto_issue !== false
+      const autoIssue = !needsFee && !params.exam.external_provider && !proofPath && params.exam.cert_auto_issue !== false
       const savedBg = typeof window !== 'undefined' ? localStorage.getItem('ept_cert_bg') || '#0B2C71' : '#0B2C71'
       const savedAccent = typeof window !== 'undefined' ? localStorage.getItem('ept_cert_accent') || '#F6BC33' : '#F6BC33'
 
@@ -300,7 +300,7 @@ export function useRequestCertificate() {
         provider_name: params.exam.external_provider || 'أكاديمية EPT',
         external_proof_path: proofPath,
         fee_egp: finalFee,
-        fee_paid: !needsFee,
+        fee_paid: autoIssue,
         status: autoIssue ? 'issued' : needsFee ? 'pending_fee' : 'pending_review',
         issued_at: autoIssue ? new Date().toISOString() : null,
         template_bg_color: matchedTpl?.bg_color || savedBg,

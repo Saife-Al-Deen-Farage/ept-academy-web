@@ -25,6 +25,7 @@ export type DiscountType = 'percent' | 'fixed'
 export type PromoTarget = 'all' | 'course' | 'product' | 'scholarship'
 export type NoticeTargetKind = 'all' | 'course' | 'scholarship' | 'occupation'
 export type ExamKind = 'academy' | 'international_prep' | 'quiz'
+export type ExamAccessMode = 'course_completed_only' | 'open' | 'code_or_proof'
 export type CertificateStatus = 'pending_fee' | 'pending_review' | 'issued' | 'rejected'
 export type RoomPriceStatus = 'pending' | 'approved' | 'rejected'
 export type TargetAudience =
@@ -1114,6 +1115,7 @@ export interface Database {
           duration_minutes: number
           training_hours: number | null
           access_code: string
+          access_mode: ExamAccessMode
           cert_auto_issue: boolean
           template_id: string | null
           is_published: boolean
@@ -1142,6 +1144,7 @@ export interface Database {
           duration_minutes?: number
           training_hours?: number | null
           access_code?: string
+          access_mode?: ExamAccessMode
           cert_auto_issue?: boolean
           template_id?: string | null
           is_published?: boolean
@@ -1170,6 +1173,7 @@ export interface Database {
           duration_minutes?: number
           training_hours?: number | null
           access_code?: string
+          access_mode?: ExamAccessMode
           cert_auto_issue?: boolean
           template_id?: string | null
           is_published?: boolean
