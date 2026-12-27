@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Clock } from 'lucide-react'
+import { CheckCircle2, Clock } from 'lucide-react'
 import { PromoCodeBox } from '@/components/PromoCodeBox'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -71,8 +71,17 @@ export function SubmitPaymentPage() {
         )
       : null
   const promoAlreadyUsedInPayments = Boolean(selectedCoursePaySum?.hasAppliedPaymentDiscount)
+  const alreadySubmittedCash =
+    (selectedCoursePaySum?.paidCash ?? 0) + (selectedCoursePaySum?.pendingCash ?? 0)
+  const isFullyPaidCourse = Boolean(
+    purpose === 'course' &&
+      selectedCourse &&
+      selectedCourse.price_egp > 0 &&
+      selectedCoursePaySum &&
+      selectedCoursePaySum.remaining <= 0,
+  )
   const effectivePayableCoursePrice =
-    selectedCoursePaySum && (selectedCoursePaySum.paidCash > 0 || selectedCoursePaySum.pendingCash > 0)
+    selectedCoursePaySum && alreadySubmittedCash > 0
       ? selectedCoursePaySum.remainingAfterPending
       : discountedCoursePrice
   const hasFullPendingForCourse = Boolean(
@@ -88,6 +97,7 @@ export function SubmitPaymentPage() {
       !autoPromoCode ||
       appliedPromo ||
       promoAlreadyUsedInPayments ||
+      isFullyPaidCourse ||
       !selectedCourse ||
       selectedCourse.price_egp <= 0
     ) {
@@ -99,18 +109,42 @@ export function SubmitPaymentPage() {
     lookupPromoCode(autoPromoCode, 'course', selectedCourse.id)
       .then((promo) => {
         const disc = calculateDiscount(selectedCourse.price_egp, promo)
-        const afterDisc = Math.max(1, selectedCourse.price_egp - disc)
+        const afterDisc = Math.max(0, selectedCourse.price_egp - disc)
+        const remAfterDisc = Math.max(0, afterDisc - alreadySubmittedCash)
         setAppliedPromo(promo)
         setDiscountEgp(disc)
-        if (depositSelected && afterDisc > 200) {
+        if (depositSelected && alreadySubmittedCash === 0 && remAfterDisc > 200) {
           setAmountEgp('200')
         } else {
           setDepositSelected(false)
-          setAmountEgp(String(afterDisc))
+          setAmountEgp(String(remAfterDisc > 0 ? remAfterDisc : afterDisc))
         }
       })
       .catch(() => {})
-  }, [purpose, autoPromoCode, selectedCourse?.id, appliedPromo, promoAlreadyUsedInPayments, depositSelected])
+  }, [
+    purpose,
+    autoPromoCode,
+    selectedCourse?.id,
+    appliedPromo,
+    promoAlreadyUsedInPayments,
+    isFullyPaidCourse,
+    alreadySubmittedCash,
+    depositSelected,
+  ])
+
+  useEffect(() => {
+    if (
+      purpose === 'course' &&
+      promoAlreadyUsedInPayments &&
+      selectedCoursePaySum &&
+      selectedCoursePaySum.remainingAfterPending > 0
+    ) {
+      if (!amountEgp || Number(amountEgp) > selectedCoursePaySum.remainingAfterPending) {
+        setDepositSelected(false)
+        setAmountEgp(String(selectedCoursePaySum.remainingAfterPending))
+      }
+    }
+  }, [purpose, promoAlreadyUsedInPayments, selectedCoursePaySum?.remainingAfterPending, amountEgp])
 
   function handleCourseChange(nextCourseId: string) {
     setCourseId(nextCourseId)
@@ -119,7 +153,11 @@ export function SubmitPaymentPage() {
     setDepositSelected(false)
     const found = courses.find((c) => c.id === nextCourseId)
     if (found && found.price_egp > 0) {
-      setAmountEgp(String(found.price_egp))
+      const enr = myEnrollments.find(
+        (e) => e.course_id === nextCourseId && (e.status === 'pending' || e.status === 'approved'),
+      )
+      const paySum = coursePaymentSummary(myPayments, nextCourseId, found.price_egp, enr?.discount_egp ?? 0)
+      setAmountEgp(String(paySum.remainingAfterPending > 0 ? paySum.remainingAfterPending : found.price_egp))
     }
   }
 
@@ -258,6 +296,24 @@ export function SubmitPaymentPage() {
                 onChange={(e) => handleCourseChange(e.target.value)}
                 options={courses.map((c) => ({ value: c.id, label: c.title_ar }))}
               />
+              {isFullyPaidCourse && selectedCoursePaySum && (
+                <div className="space-y-2.5 rounded-2xl border-2 border-emerald-400 bg-emerald-50 p-4 text-xs text-emerald-950">
+                  <div className="flex items-center gap-2 font-extrabold text-sm text-emerald-900">
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                    <span>
+                      تم سداد واعتماد رسوم هذه الدورة بالكامل ({formatEgp(selectedCoursePaySum.paidCash)}) ✓ — لا توجد مبالغ متبقية عليك!
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <ButtonLink to="/certificates" size="sm" variant="gold">
+                      دخول الامتحان والشهادة 🎓
+                    </ButtonLink>
+                    <ButtonLink to="/student/courses" size="sm" variant="outline">
+                      دوراتي
+                    </ButtonLink>
+                  </div>
+                </div>
+              )}
               {hasFullPendingForCourse && selectedCoursePaySum && (
                 <div className="space-y-2 rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 text-xs text-amber-950">
                   <div className="flex items-center gap-2 font-bold text-amber-800">
@@ -295,50 +351,72 @@ export function SubmitPaymentPage() {
             </div>
           )}
 
-          {promoAlreadyUsedInPayments && selectedCoursePaySum ? (
-            <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-3 text-xs font-bold text-emerald-900">
-              تم تطبيق كود الخصم بالفعل على دفعتك السابقة — المتبقي عليك الآن:{' '}
-              {formatEgp(selectedCoursePaySum.remainingAfterPending)}.
+          {promoAlreadyUsedInPayments && selectedCoursePaySum && !isFullyPaidCourse ? (
+            <div className="space-y-1 rounded-2xl border-2 border-emerald-300 bg-emerald-50 p-3.5 text-xs text-emerald-950">
+              <p className="font-extrabold text-emerald-900">
+                كود الدعوة/الخصم مفعّل بالفعل على هذه الدورة (السعر بعد الخصم:{' '}
+                {formatEgp(selectedCoursePaySum.netCoursePrice)} بدلاً من{' '}
+                {formatEgp(selectedCourse?.price_egp ?? 0)})
+              </p>
+              <p className="font-bold leading-relaxed">
+                تم اعتماد سداد: {formatEgp(selectedCoursePaySum.paidCash)}
+                {selectedCoursePaySum.pendingCash > 0
+                  ? ` • قيد المراجعة: ${formatEgp(selectedCoursePaySum.pendingCash)}`
+                  : ''}
+                {' '}• المتبقي عليك الآن: {formatEgp(selectedCoursePaySum.remainingAfterPending)}.
+              </p>
             </div>
           ) : (
-            <PromoCodeBox
-              basePrice={
-                purpose === 'course' && selectedCourse?.price_egp
-                  ? selectedCourse.price_egp
-                  : Number(amountEgp) + discountEgp || 0
-              }
-              target={purpose === 'scholarship' ? 'scholarship' : 'course'}
-              courseId={purpose === 'course' ? courseId || null : null}
-              required={Boolean(
-                purpose === 'course' &&
-                  selectedCourse?.require_invite_code &&
-                  !existingEnrollment?.promo_code,
-              )}
-              applied={appliedPromo}
-              onApply={(promo, disc) => {
-                if (!promo) {
-                  setAppliedPromo(null)
-                  setDiscountEgp(0)
-                  if (!depositSelected && purpose === 'course' && selectedCourse?.price_egp) {
-                    setAmountEgp(String(selectedCourse.price_egp))
-                  }
-                  return
-                }
-                const base =
+            <>
+              <PromoCodeBox
+                basePrice={
                   purpose === 'course' && selectedCourse?.price_egp
                     ? selectedCourse.price_egp
                     : Number(amountEgp) + discountEgp || 0
-                const afterDisc = base > 0 ? Math.max(1, base - disc) : 0
-                setAppliedPromo(promo)
-                setDiscountEgp(disc)
-                if (depositSelected && purpose === 'course' && afterDisc > 200) {
-                  setAmountEgp('200')
-                } else {
-                  setDepositSelected(false)
-                  if (base > 0) setAmountEgp(String(afterDisc))
                 }
-              }}
-            />
+                target={purpose === 'scholarship' ? 'scholarship' : 'course'}
+                courseId={purpose === 'course' ? courseId || null : null}
+                required={Boolean(
+                  purpose === 'course' &&
+                    selectedCourse?.require_invite_code &&
+                    !existingEnrollment?.promo_code,
+                )}
+                applied={appliedPromo}
+                onApply={(promo, disc) => {
+                  if (!promo) {
+                    setAppliedPromo(null)
+                    setDiscountEgp(0)
+                    if (!depositSelected && purpose === 'course' && selectedCourse?.price_egp) {
+                      const rem = Math.max(0, selectedCourse.price_egp - alreadySubmittedCash)
+                      setAmountEgp(String(rem > 0 ? rem : selectedCourse.price_egp))
+                    }
+                    return
+                  }
+                  const base =
+                    purpose === 'course' && selectedCourse?.price_egp
+                      ? selectedCourse.price_egp
+                      : Number(amountEgp) + discountEgp || 0
+                  const afterDisc = base > 0 ? Math.max(1, base - disc) : 0
+                  const remAfterDisc =
+                    purpose === 'course' ? Math.max(0, afterDisc - alreadySubmittedCash) : afterDisc
+                  setAppliedPromo(promo)
+                  setDiscountEgp(disc)
+                  if (depositSelected && purpose === 'course' && alreadySubmittedCash === 0 && remAfterDisc > 200) {
+                    setAmountEgp('200')
+                  } else {
+                    setDepositSelected(false)
+                    if (base > 0) setAmountEgp(String(remAfterDisc > 0 ? remAfterDisc : afterDisc))
+                  }
+                }}
+              />
+              {purpose === 'course' && appliedPromo && alreadySubmittedCash > 0 && selectedCourse && (
+                <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-3 text-xs font-bold leading-relaxed text-emerald-900">
+                  تم تطبيق كود <span dir="ltr">{appliedPromo.code}</span> (خصم {formatEgp(discountEgp)} → الإجمالي{' '}
+                  {formatEgp(discountedCoursePrice)}) • وبما أنك سددت {formatEgp(alreadySubmittedCash)} مسبقاً، المتبقي عليك الآن هو{' '}
+                  {formatEgp(Math.max(0, discountedCoursePrice - alreadySubmittedCash))} فقط.
+                </div>
+              )}
+            </>
           )}
 
           {appliedPromo?.code?.toUpperCase() === 'UPPERVIBE' &&
@@ -360,7 +438,7 @@ export function SubmitPaymentPage() {
             </div>
           )}
 
-          {purpose === 'course' && selectedCourse && effectivePayableCoursePrice > 200 && (
+          {purpose === 'course' && selectedCourse && alreadySubmittedCash === 0 && effectivePayableCoursePrice > 200 && (
             <div className="space-y-2 rounded-2xl border border-gold-300 bg-gold-50/70 p-3 text-xs">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-bold text-navy-900">اختر مبلغ الدفع:</span>

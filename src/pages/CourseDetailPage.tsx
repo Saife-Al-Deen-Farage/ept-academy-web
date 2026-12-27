@@ -81,11 +81,15 @@ export function CourseDetailPage() {
     (e) => e.course_id === course.id && e.status !== 'cancelled' && e.status !== 'rejected',
   )
   const isApprovedEnrolled = existing?.status === 'approved'
+  const activeInviteDiscount = Math.max(
+    existing?.discount_egp ?? 0,
+    verifiedInvitePromo ? calculateDiscount(course.price_egp, verifiedInvitePromo) : 0,
+  )
   const paymentSummary = coursePaymentSummary(
     myPayments,
     course.id,
     course.price_egp,
-    existing?.discount_egp ?? 0,
+    activeInviteDiscount,
   )
   const isPendingFullPayment =
     !isAdmin &&
@@ -187,7 +191,12 @@ export function CourseDetailPage() {
       {message && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}
       {error && <p className="text-sm text-rose-600">{error}</p>}
 
-      {course.require_invite_code && !isAdmin && !isApprovedEnrolled && (
+      {course.require_invite_code &&
+        !isAdmin &&
+        (!isApprovedEnrolled ||
+          (paymentSummary.remainingAfterPending > 0 &&
+            !paymentSummary.hasAppliedPaymentDiscount &&
+            !existing?.promo_code)) && (
         <div className="space-y-3 rounded-2xl border-2 border-amber-400 bg-amber-50 p-4">
           <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold text-amber-900 sm:text-sm">
             <KeyRound className="h-4 w-4 shrink-0 text-amber-700" />
@@ -211,16 +220,33 @@ export function CourseDetailPage() {
             </Button>
           </div>
           {verifiedInvitePromo && (
-            <p className="text-xs font-bold text-emerald-800">
-              تم تأكيد كود الدعوة <span dir="ltr">{verifiedInvitePromo.code}</span> ✓
-              {course.price_egp > 0 && (() => {
-                const disc = calculateDiscount(course.price_egp, verifiedInvitePromo)
-                const net = Math.max(0, course.price_egp - disc)
-                return disc > 0
-                  ? ` — السعر بعد الخصم: ${formatEgp(net)} بدلاً من ${formatEgp(course.price_egp)}`
-                  : ''
-              })()}
-              {' '}— يمكنك الآن إرسال طلب الاشتراك أو الدفع.
+            <p className="text-xs font-bold leading-relaxed text-emerald-800">
+              {paymentSummary.remaining <= 0 ? (
+                <>
+                  تم تأكيد الكود <span dir="ltr">{verifiedInvitePromo.code}</span> ✓ — تم سداد رسوم الدورة بالكامل ({formatEgp(paymentSummary.paidCash)})!
+                </>
+              ) : paymentSummary.paidCash > 0 || paymentSummary.pendingCash > 0 ? (
+                <>
+                  تم تأكيد كود الدعوة <span dir="ltr">{verifiedInvitePromo.code}</span> ✓ — السعر بعد الخصم{' '}
+                  {formatEgp(paymentSummary.netCoursePrice)} • تم سداد {formatEgp(paymentSummary.paidCash)}
+                  {paymentSummary.pendingCash > 0
+                    ? ` (+ ${formatEgp(paymentSummary.pendingCash)} قيد المراجعة)`
+                    : ''}
+                  {' '}• باقي عليك {formatEgp(paymentSummary.remainingAfterPending)} فقط.
+                </>
+              ) : (
+                <>
+                  تم تأكيد كود الدعوة <span dir="ltr">{verifiedInvitePromo.code}</span> ✓
+                  {course.price_egp > 0 && (() => {
+                    const disc = calculateDiscount(course.price_egp, verifiedInvitePromo)
+                    const net = Math.max(0, course.price_egp - disc)
+                    return disc > 0
+                      ? ` — السعر بعد الخصم: ${formatEgp(net)} بدلاً من ${formatEgp(course.price_egp)}`
+                      : ''
+                  })()}
+                  {' '}— يمكنك الآن إرسال طلب الاشتراك أو الدفع.
+                </>
+              )}
             </p>
           )}
           {inviteErr && <p className="text-xs font-bold text-rose-700">{inviteErr}</p>}
@@ -295,6 +321,26 @@ export function CourseDetailPage() {
           العودة للدورات
         </ButtonLink>
       </div>
+
+      {isApprovedEnrolled && !isAdmin && (course.price_egp === 0 || paymentSummary.remaining <= 0) && (
+        <div className="space-y-2.5 rounded-2xl border-2 border-emerald-400 bg-emerald-50 p-4 text-emerald-950">
+          <div className="flex items-center gap-2 text-sm font-extrabold text-emerald-900">
+            <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+            <span>تم تفعيل اشتراكك وسداد الرسوم بالكامل ✓</span>
+          </div>
+          <p className="text-xs leading-relaxed text-emerald-900">
+            فُتح لك الآن: محتوى الدورة، غرف المحاضرات المباشرة، والامتحان النهائي لاستخراج الشهادة المعتمدة.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <ButtonLink to="/certificates" variant="gold" size="sm">
+              دخول الامتحان والشهادة 🎓
+            </ButtonLink>
+            <ButtonLink to="/rooms" variant="outline" size="sm">
+              غرف المحاضرات
+            </ButtonLink>
+          </div>
+        </div>
+      )}
 
       {isPendingFullPayment ? (
         <div className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 text-xs text-amber-950">

@@ -259,6 +259,19 @@ export function StudentPaymentsPage() {
                   </div>
 
                   {/* Action Buttons */}
+                  {isFullyPaid && (
+                    <div className="flex flex-wrap gap-2">
+                      <ButtonLink to="/certificates" size="sm" variant="gold">
+                        دخول الامتحان والشهادة
+                      </ButtonLink>
+                      <ButtonLink to={`/courses/${entry.courseId}`} size="sm" variant="outline">
+                        صفحة الدورة
+                      </ButtonLink>
+                      <ButtonLink to="/rooms" size="sm" variant="outline">
+                        غرف المحاضرات
+                      </ButtonLink>
+                    </div>
+                  )}
                   {(isPartialPending || isPartialApproved || isUnpaid) && (
                     <div className="flex flex-wrap gap-2">
                       {isPartialPending && (

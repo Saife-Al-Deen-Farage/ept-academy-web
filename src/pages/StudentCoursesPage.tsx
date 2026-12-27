@@ -247,8 +247,25 @@ export function StudentCoursesPage() {
               )}
               {item.status === 'approved' && (
                 <div className="space-y-2 pt-2">
-                  {coursePrice > 0 && !hasBalance && (
-                    <p className="text-xs font-bold text-emerald-700">تم سداد الرسوم بالكامل ✓</p>
+                  {(coursePrice === 0 || !hasBalance) && (
+                    <div className="space-y-2 rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-xs text-emerald-950">
+                      <p className="font-bold text-emerald-800">
+                        {coursePrice === 0
+                          ? 'مفعّل — الدورة مجانية بالكامل ✓'
+                          : 'تم سداد الرسوم بالكامل ✓'}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <ButtonLink to="/certificates" size="sm" variant="gold">
+                          دخول الامتحان والشهادة
+                        </ButtonLink>
+                        <ButtonLink to={`/courses/${item.course_id}`} size="sm" variant="outline">
+                          صفحة الدورة
+                        </ButtonLink>
+                        <ButtonLink to="/rooms" size="sm" variant="outline">
+                          غرف المحاضرات
+                        </ButtonLink>
+                      </div>
+                    </div>
                   )}
 
                   {isFullPending && (
