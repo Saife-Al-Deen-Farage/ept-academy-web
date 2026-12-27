@@ -1,3 +1,5 @@
+import { generateGeminiContent } from './_gemini.mjs'
+
 async function verifyAdmin(req, supabaseUrl, supabaseAnonKey) {
   const authHeader = req.headers.authorization || req.headers.Authorization || ''
   const token = typeof authHeader === 'string' && authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : ''
@@ -42,38 +44,20 @@ export default async function handler(req, res) {
     if (!geminiConfigured) {
       return res.status(200).json({ geminiConfigured: false, geminiWorking: false, diagnosticError: 'MISSING_API_KEY' })
     }
-    try {
-      const testResp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: 'ok' }] }],
-            generationConfig: {
-              temperature: 0,
-              maxOutputTokens: 10,
-              thinkingConfig: { thinkingBudget: 0 },
-            },
-          }),
-        },
-      )
-      if (!testResp.ok) {
-        const errJson = await testResp.json().catch(() => ({}))
-        return res.status(200).json({
-          geminiConfigured: true,
-          geminiWorking: false,
-          diagnosticError: `HTTP ${testResp.status}: ${String(errJson?.error?.message || '').slice(0, 120)}`,
-        })
-      }
-      return res.status(200).json({ geminiConfigured: true, geminiWorking: true })
-    } catch (e) {
+    const { text, modelUsed, error } = await generateGeminiContent({
+      apiKey,
+      contents: [{ role: 'user', parts: [{ text: 'ok' }] }],
+      temperature: 0,
+      maxOutputTokens: 16,
+    })
+    if (!text) {
       return res.status(200).json({
         geminiConfigured: true,
         geminiWorking: false,
-        diagnosticError: String(e?.message || e).slice(0, 120),
+        diagnosticError: String(error || 'فشل الاتصال بنموذج Gemini').slice(0, 220),
       })
     }
+    return res.status(200).json({ geminiConfigured: true, geminiWorking: true, modelUsed })
   }
 
   const range = body.range === '24h' || body.range === '30d' ? body.range : '7d'
@@ -154,30 +138,26 @@ ${transcript}
 فيدباك الطلاب (${feedbacks.length}):
 ${feedbackText || 'لا يوجد فيدباك في هذه الفترة.'}`
 
-  try {
-    const gemResp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.5,
-            maxOutputTokens: 1200,
-            thinkingConfig: { thinkingBudget: 0 },
-          },
-        }),
-      },
-    )
-    const gemPayload = await gemResp.json()
-    const digest = gemPayload?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || 'تعذر توليد الملخص حالياً.'
+  const { text: digestText, modelUsed, error } = await generateGeminiContent({
+    apiKey,
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    temperature: 0.5,
+    maxOutputTokens: 1600,
+  })
+  if (!digestText) {
     return res.status(200).json({
       geminiConfigured: true,
+      geminiWorking: false,
+      diagnosticError: String(error || 'تعذر الاتصال بخدمة Gemini لتوليد الملخص.').slice(0, 220),
       stats: { totalChats: logs.length, escalations: escalationsCount, feedbackCount: feedbacks.length },
-      digest,
+      digest: 'تعذر توليد الملخص عبر Gemini حالياً: ' + String(error || ''),
     })
-  } catch {
-    return res.status(500).json({ error: 'تعذر الاتصال بخدمة Gemini لتوليد الملخص.' })
   }
+  return res.status(200).json({
+    geminiConfigured: true,
+    geminiWorking: true,
+    modelUsed,
+    stats: { totalChats: logs.length, escalations: escalationsCount, feedbackCount: feedbacks.length },
+    digest: digestText,
+  })
 }

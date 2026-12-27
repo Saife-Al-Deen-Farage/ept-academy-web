@@ -1,3 +1,5 @@
+import { generateGeminiContent, parseJsonFromText } from './_gemini.mjs'
+
 const ipBuckets = new Map()
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000
 const RATE_LIMIT_MAX = 30
@@ -55,61 +57,40 @@ async function sbGet(url, apikey, token) {
 }
 
 async function callGeminiJson(apiKey, systemInstruction, contents) {
-  const candidates = [
-    { model: 'gemini-2.5-flash', thinkingBudget: 0 },
-    { model: 'gemini-2.0-flash', thinkingBudget: null },
-    { model: 'gemini-2.5-flash-lite', thinkingBudget: 0 },
-  ]
-  let lastError = 'UNKNOWN'
-  for (const c of candidates) {
-    try {
-      const generationConfig = {
-        temperature: 0.75,
-        maxOutputTokens: 1400,
-        responseMimeType: 'application/json',
-      }
-      if (c.thinkingBudget !== null) {
-        generationConfig.thinkingConfig = { thinkingBudget: c.thinkingBudget }
-      }
-      const resp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${c.model}:generateContent?key=${encodeURIComponent(apiKey)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: systemInstruction }] },
-            contents,
-            generationConfig,
-          }),
-        },
-      )
-      if (!resp.ok) {
-        const errBody = await resp.json().catch(() => ({}))
-        lastError = `GEMINI_ERROR_${resp.status}:${String(errBody?.error?.message || '').slice(0, 80)}`
-        continue
-      }
-      const payload = await resp.json()
-      const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text || ''
-      if (!rawText) {
-        lastError = 'EMPTY_OUTPUT'
-        continue
-      }
-      let parsed = null
-      try {
-        parsed = JSON.parse(rawText)
-      } catch {
-        const m = rawText.match(/\{[\s\S]*\}/)
-        parsed = m ? JSON.parse(m[0]) : null
-      }
-      if (parsed && String(parsed.reply || '').trim()) {
-        return { parsed, modelUsed: c.model, error: null }
-      }
-      lastError = 'PARSE_ERROR'
-    } catch (e) {
-      lastError = `FETCH_ERROR:${String(e?.message || e).slice(0, 60)}`
+  const { text, modelUsed, error } = await generateGeminiContent({
+    apiKey,
+    systemInstruction,
+    contents,
+    jsonMode: true,
+    temperature: 0.75,
+    maxOutputTokens: 2048,
+  })
+  if (!text) {
+    return { parsed: null, modelUsed: null, error: error || 'GEMINI_FAILED' }
+  }
+  const parsed = parseJsonFromText(text)
+  if (parsed && String(parsed.reply || '').trim()) {
+    return { parsed, modelUsed, error: null }
+  }
+  // Never discard a live Gemini answer just because JSON formatting drifted
+  const fallbackReply = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim()
+  if (fallbackReply && !fallbackReply.startsWith('{')) {
+    return {
+      parsed: {
+        reply: fallbackReply,
+        suggestions: [
+          'إيه الدورات المتاحة وأسعارها؟',
+          'احكيلي عن عرض الـ 350 ج.م',
+          'إزاي أحجز بديبوزيت 200 ج.م؟',
+        ],
+        links: [],
+        escalate: false,
+      },
+      modelUsed,
+      error: null,
     }
   }
-  return { parsed: null, modelUsed: null, error: lastError }
+  return { parsed: null, modelUsed: null, error: 'PARSE_ERROR' }
 }
 
 export default async function handler(req, res) {

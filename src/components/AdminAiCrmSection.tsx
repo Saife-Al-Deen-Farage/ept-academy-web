@@ -36,6 +36,7 @@ export function AdminAiCrmSection({ onOpenStudentChat }: AdminAiCrmSectionProps)
 
   const [geminiStatus, setGeminiStatus] = useState<'checking' | 'active' | 'error' | 'missing'>('checking')
   const [geminiDiag, setGeminiDiag] = useState('')
+  const [geminiModel, setGeminiModel] = useState('')
   const [digestRange, setDigestRange] = useState<'24h' | '7d' | '30d'>('7d')
   const [digestText, setDigestText] = useState('')
   const [digestLoading, setDigestLoading] = useState(false)
@@ -139,12 +140,15 @@ export function AdminAiCrmSection({ onOpenStudentChat }: AdminAiCrmSectionProps)
         if (!json?.geminiConfigured) {
           setGeminiStatus('missing')
           setGeminiDiag('')
+          setGeminiModel('')
         } else if (json?.geminiWorking === false) {
           setGeminiStatus('error')
           setGeminiDiag(String(json?.diagnosticError || 'فشل الاتصال بنموذج Gemini'))
+          setGeminiModel('')
         } else {
           setGeminiStatus('active')
           setGeminiDiag('')
+          setGeminiModel(String(json?.modelUsed || ''))
         }
       })
       .catch(() => {
@@ -289,7 +293,19 @@ export function AdminAiCrmSection({ onOpenStudentChat }: AdminAiCrmSectionProps)
         body: JSON.stringify({ action: 'digest', range: digestRange }),
       })
       const json = await resp.json().catch(() => ({}))
-      setGeminiStatus(json?.geminiConfigured ? 'active' : 'missing')
+      if (!json?.geminiConfigured) {
+        setGeminiStatus('missing')
+        setGeminiDiag('')
+        setGeminiModel('')
+      } else if (json?.geminiWorking === false) {
+        setGeminiStatus('error')
+        setGeminiDiag(String(json?.diagnosticError || 'فشل الاتصال بنموذج Gemini'))
+        setGeminiModel('')
+      } else {
+        setGeminiStatus('active')
+        setGeminiDiag('')
+        if (json?.modelUsed) setGeminiModel(String(json.modelUsed))
+      }
       setDigestText(json?.digest || json?.error || 'تعذر توليد الملخص حالياً.')
     } finally {
       setDigestLoading(false)
@@ -363,7 +379,7 @@ export function AdminAiCrmSection({ onOpenStudentChat }: AdminAiCrmSectionProps)
               {geminiStatus === 'active' ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-1 font-bold text-emerald-800">
                   <CheckCircle2 className="h-3.5 w-3.5" />
-                  Gemini AI مفعّل وشغّال لايف ✓
+                  Gemini AI مفعّل وشغّال لايف{geminiModel ? ` (${geminiModel})` : ''} ✓
                 </span>
               ) : geminiStatus === 'error' ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-100 px-2.5 py-1 font-bold text-rose-800">

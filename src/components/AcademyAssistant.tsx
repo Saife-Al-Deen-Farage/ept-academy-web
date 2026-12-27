@@ -25,7 +25,22 @@ interface ChatMsg {
   suggestions?: string[]
   links?: Array<{ label: string; to: string }>
   escalated?: boolean
+  modelUsed?: string
   debugNote?: string
+}
+
+function renderChatText(text: string) {
+  const segments = text.split(/(\*\*[^*]+\*\*)/g)
+  return segments.map((seg, i) => {
+    if (seg.startsWith('**') && seg.endsWith('**') && seg.length > 4) {
+      return (
+        <strong key={i} className="font-extrabold">
+          {seg.slice(2, -2)}
+        </strong>
+      )
+    }
+    return seg
+  })
 }
 
 interface PendingAction {
@@ -520,6 +535,7 @@ export function AcademyAssistant({ controlledOpen, onOpenChange, hideTrigger = f
         suggestions: Array.isArray(data.suggestions) && data.suggestions.length > 0 ? data.suggestions : undefined,
         links: Array.isArray(data.links) && data.links.length > 0 ? data.links : undefined,
         escalated: Boolean(data.escalate),
+        modelUsed: typeof data.modelUsed === 'string' && data.modelUsed ? data.modelUsed : undefined,
       })
       if (data.escalate && !user) {
         setGuestEscalationText(trimmed)
@@ -885,7 +901,7 @@ export function AcademyAssistant({ controlledOpen, onOpenChange, hideTrigger = f
                   m.role === 'user' ? 'bg-navy-800 text-white mr-6' : 'bg-navy-50 text-navy-950 ml-4'
                 }`}
               >
-                <p>{m.text}</p>
+                <p>{renderChatText(m.text)}</p>
                 {m.escalated && user && (
                   <p className="mt-2 rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 text-[11px] font-bold text-emerald-800">
                     تم تحويل سؤالك للأدمن تلقائياً — أول ما يرد هيوصلك إشعار فوري في رسائل الدعم ✓
@@ -919,6 +935,11 @@ export function AcademyAssistant({ controlledOpen, onOpenChange, hideTrigger = f
                       </Link>
                     ))}
                   </div>
+                )}
+                {isAdmin && m.modelUsed && (
+                  <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                    ⚡ Gemini AI ({m.modelUsed})
+                  </p>
                 )}
                 {m.debugNote && (
                   <p className="mt-2 text-[10px] font-semibold text-amber-700 opacity-85">{m.debugNote}</p>

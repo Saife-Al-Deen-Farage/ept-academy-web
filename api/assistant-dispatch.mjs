@@ -1,3 +1,5 @@
+import { generateGeminiContent } from './_gemini.mjs'
+
 async function verifyAdmin(req, supabaseUrl, supabaseAnonKey) {
   const authHeader = req.headers.authorization || req.headers.Authorization || ''
   const token = typeof authHeader === 'string' && authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : ''
@@ -36,29 +38,13 @@ async function generateHumanMessage(apiKey, params) {
       ? `اكتب رسالة قصيرة (2-3 سطور فقط) باللهجة المصرية الودودة والراقية للطالب اسمه "${params.firstName}" لطلب رأيه وتقييمه الصادق عن "${params.topic || 'تجربته في أكاديمية EPT'}".${params.customInstruction ? ` توجيه إضافي من الأدمن: ${params.customInstruction}` : ''} بدون أي علامات تنسيق أو مقدمات.`
       : `اكتب رسالة متابعة مبيعات قصيرة ولطيفة جداً (2-3 سطور فقط) باللهجة المصرية الودودة للطالب اسمه "${params.firstName}" كان سأل عن "${params.topic || 'إحدى دورات أكاديمية EPT'}" وبعدها سكت ولم يشترك. شجعه يرجع يسأل أو يحجز بديبوزيت لو مناسب بدون إلحاح مزعج.${params.customInstruction ? ` توجيه إضافي من الأدمن: ${params.customInstruction}` : ''} بدون أي علامات تنسيق أو مقدمات.`
 
-  try {
-    const resp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.8,
-            maxOutputTokens: 300,
-            thinkingConfig: { thinkingBudget: 0 },
-          },
-        }),
-      },
-    )
-    if (!resp.ok) return buildFallbackMessage(params)
-    const json = await resp.json()
-    const txt = json?.candidates?.[0]?.content?.parts?.[0]?.text?.trim()
-    return txt || buildFallbackMessage(params)
-  } catch {
-    return buildFallbackMessage(params)
-  }
+  const { text } = await generateGeminiContent({
+    apiKey,
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    temperature: 0.8,
+    maxOutputTokens: 400,
+  })
+  return text || buildFallbackMessage(params)
 }
 
 export default async function handler(req, res) {
