@@ -131,19 +131,12 @@ export function HomePage() {
               })()}
             </div>
 
-            <div className="flex flex-col items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
-              <div className="flex items-center justify-center gap-3">
-                <img
-                  src="/brand/ept-academy-logo.jpg"
-                  alt="EPT Academy"
-                  className="h-20 w-20 rounded-2xl object-cover ring-1 ring-white/20 sm:h-24 sm:w-24"
-                />
-                <img
-                  src="/brand/ept-technology-logo.jpg"
-                  alt="EPT Technology"
-                  className="h-20 w-20 rounded-2xl object-cover ring-1 ring-gold-400/40 sm:h-24 sm:w-24"
-                />
-              </div>
+            <div className="flex flex-col items-center gap-2">
+              <img
+                src="/brand/ept-academy-logo.png"
+                alt="EPT Academy"
+                className="h-24 w-auto sm:h-32 md:h-36 object-contain"
+              />
               <p className="text-xs font-medium tracking-wide text-gold-300" dir="ltr">
                 {site?.tagline_en || 'Learn Today .. Build Tomorrow'}
               </p>

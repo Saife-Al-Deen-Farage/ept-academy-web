@@ -101,7 +101,12 @@ export function SignUpPage() {
   return (
     <div className="mx-auto max-w-xl">
       <Card className="space-y-5">
-        <div className="space-y-1">
+        <div className="flex flex-col items-center gap-2 text-center">
+          <img
+            src="/brand/ept-academy-logo.png"
+            alt="EPT Academy"
+            className="h-16 w-auto sm:h-20 object-contain"
+          />
           <h1 className="text-xl font-bold text-navy-900">إنشاء حساب طالب جديد</h1>
           <p className="text-xs text-navy-500">املأ بياناتك الأساسية والدراسية لإتمام التسجيل</p>
         </div>

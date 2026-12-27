@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, Bell, Crown, MapPin, Megaphone, Menu, MessageCircle, Moon, RefreshCw, Sun, X } from 'lucide-react'
+import { ArrowRight, Bell, MapPin, Megaphone, Menu, MessageCircle, Moon, RefreshCw, Sun, X } from 'lucide-react'
 import { showSystemNotification, subscribeToWebPush } from '@/lib/pushNotify'
 import { supabase } from '@/lib/supabase'
 import { AcademyAssistant } from '@/components/AcademyAssistant'
@@ -275,7 +275,7 @@ export function Layout() {
       <header className="sticky top-0 z-30 border-b border-navy-100/90 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
           <Link to="/" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 shrink-0">
-            <img src="/brand/ept-academy-logo.jpg" alt="EPT Academy" className="h-10 w-10 rounded-xl object-cover ring-1 ring-navy-100" />
+            <img src="/brand/ept-academy-logo.png" alt="EPT Academy" className="h-10 w-auto sm:h-12 object-contain" />
             <div>
               <p className="text-sm font-bold text-navy-800 sm:text-base">{site?.academy_name || 'أكاديمية EPT'}</p>
               <p className="text-[11px] text-navy-500 hidden sm:block">{site?.tagline || 'نُعلّم مهارات اليوم'}</p>
@@ -544,7 +544,7 @@ export function Layout() {
         <div className="mx-auto grid max-w-7xl gap-6 px-4 py-8 sm:grid-cols-3">
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <Crown className="h-5 w-5 text-gold-400" />
+              <img src="/brand/ept-academy-logo.png" alt="EPT Academy" className="h-10 w-auto sm:h-12 object-contain" />
               <span className="font-bold text-white">{site?.academy_name || 'أكاديمية EPT'}</span>
             </div>
             <a
