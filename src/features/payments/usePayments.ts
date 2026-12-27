@@ -118,6 +118,20 @@ export function useSubmitPayment() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (params: SubmitPaymentParams) => {
+      if (params.target.purpose === 'course') {
+        const { data: existingPending } = await supabase
+          .from('payments')
+          .select('id')
+          .eq('student_id', params.studentId)
+          .eq('purpose', 'course')
+          .eq('course_id', params.target.courseId)
+          .eq('amount_egp', params.amountEgp)
+          .eq('status', 'pending')
+          .limit(1)
+        if (existingPending && existingPending.length > 0) {
+          throw new Error('تم إرسال هذا الإيصال بالفعل وهو قيد مراجعة الإدارة الآن — لا حاجة لإرساله مرة أخرى.')
+        }
+      }
       const receiptPath = await uploadReceipt(params.receiptFile, params.studentId)
       const target =
         params.target.purpose === 'course'

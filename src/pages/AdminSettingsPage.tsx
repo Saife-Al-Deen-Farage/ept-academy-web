@@ -1,14 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Award, BookOpen, Building2, Check, Eye, Landmark, MessageSquare, Palette, Search, Send, Settings, ShieldCheck, Users, X } from 'lucide-react'
-import { StatusBadge } from '@/components/ui/Badge'
+import { Building2, Eye, Landmark, Palette, Search, Settings, Users } from 'lucide-react'
+import { AdminUserInspectorModal } from '@/components/AdminUserInspectorModal'
 import { Button } from '@/components/ui/Button'
 import { CollapsibleSection } from '@/components/ui/CollapsibleSection'
 import { Checkbox, Input, Select } from '@/components/ui/Input'
 import { Table } from '@/components/ui/Table'
-import { PERMISSION_PRESETS, PERMISSION_SECTIONS, type UserPermissionsMap } from '@/features/auth/permissions'
-import { useAuth } from '@/features/auth/useAuth'
-import { useAdminUserActivity, useAllProfiles, useChangeRole, useRemoveAvatar, useUpdateUserPermissions } from '@/features/profile/useProfile'
-import { useSendAdminSupportReply } from '@/features/support/useSupportMessages'
+import { useAllProfiles, useChangeRole, useRemoveAvatar } from '@/features/profile/useProfile'
 import {
   defaultThemeSettings,
   emptyBankSettings,
@@ -25,11 +22,9 @@ import {
 } from '@/features/settings/useSettings'
 import { gradeLabel, occupationLabels, roleLabels } from '@/lib/labels'
 import { avatarUrl } from '@/lib/storage'
-import { formatDateTimeAr, formatEgp, whatsappLink } from '@/lib/utils'
 import type { BankTransferSettings, Profile, SiteSettings, SocialLink, UserRole } from '@/types/db'
 
 export function AdminSettingsPage() {
-  const { user: currentAdmin } = useAuth()
   const { data: siteData } = useSiteSettings()
   const { data: bankData } = useBankSettings()
   const { data: themeData } = useThemeSettings()
@@ -39,14 +34,7 @@ export function AdminSettingsPage() {
   const saveSetting = useSaveSetting()
   const changeRole = useChangeRole()
   const removeAvatar = useRemoveAvatar()
-  const updatePerms = useUpdateUserPermissions()
-  const sendDirectMsg = useSendAdminSupportReply()
   const [selectedUser, setSelectedUser] = useState<Profile | null>(null)
-  const { data: userActivity, isLoading: loadingActivity } = useAdminUserActivity(selectedUser?.id)
-  const [directMsgText, setDirectMsgText] = useState('')
-  const [directMsgSent, setDirectMsgSent] = useState(false)
-  const [permDraft, setPermDraft] = useState<UserPermissionsMap>({})
-  const [permSaved, setPermSaved] = useState(false)
   const [counterDraft, setCounterDraft] = useState<MemberCounterSettings>({
     enabled: true,
     mode: 'real',
@@ -66,10 +54,6 @@ export function AdminSettingsPage() {
 
   function openUserModal(u: Profile) {
     setSelectedUser(u)
-    setDirectMsgText('')
-    setDirectMsgSent(false)
-    setPermDraft((u.permissions && typeof u.permissions === 'object' ? u.permissions : {}) as UserPermissionsMap)
-    setPermSaved(false)
   }
 
   const [site, setSite] = useState<SiteSettings>(emptySiteSettings)
@@ -564,7 +548,7 @@ export function AdminSettingsPage() {
                       onClick={() => openUserModal(r)}
                     >
                       <Eye className="h-3.5 w-3.5" />
-                      السجل والصلاحيات
+                      الملف الشامل والرسائل
                     </Button>
                     {r.avatar_path && (
                       <Button size="sm" variant="danger" onClick={() => removeAvatar.mutate(r)}>
@@ -580,300 +564,7 @@ export function AdminSettingsPage() {
       </CollapsibleSection>
 
       {/* User Full Activity, Certificates & Direct Message Modal */}
-      {selectedUser && (
-        <div
-          onClick={() => setSelectedUser(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/65 p-4 backdrop-blur-sm"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="max-h-[90vh] w-full max-w-3xl space-y-5 overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-6"
-          >
-            <div className="flex items-start justify-between gap-3 border-b border-navy-100 pb-3">
-              <div>
-                <h3 className="text-lg font-bold text-navy-950">{selectedUser.full_name || 'مستخدم'}</h3>
-                <p className="text-xs text-navy-600">
-                  <span dir="ltr">{selectedUser.phone || 'بدون هاتف'}</span> • {occupationLabels[selectedUser.occupation]} •{' '}
-                  <strong>{selectedUser.points} نقطة</strong> • مسجل منذ {formatDateTimeAr(selectedUser.created_at)}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedUser(null)}
-                className="rounded-lg p-1 text-navy-500 hover:bg-navy-50"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            {loadingActivity ? (
-              <p className="py-6 text-center text-sm text-navy-500">جاري تحميل سجل المستخدم...</p>
-            ) : (
-              <div className="space-y-5">
-                {/* Direct Message Box */}
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault()
-                    if (!currentAdmin || !directMsgText.trim()) return
-                    await sendDirectMsg.mutateAsync({
-                      adminId: currentAdmin.id,
-                      studentId: selectedUser.id,
-                      body: directMsgText.trim(),
-                    })
-                    setDirectMsgText('')
-                    setDirectMsgSent(true)
-                    setTimeout(() => setDirectMsgSent(false), 3000)
-                  }}
-                  className="space-y-2 rounded-xl border border-gold-300 bg-gold-50/50 p-3.5"
-                >
-                  <label className="flex items-center gap-1.5 text-xs font-bold text-navy-900">
-                    <MessageSquare className="h-4 w-4 text-gold-600" />
-                    إرسال رسالة مباشرة إلى {selectedUser.full_name} (تصل كإشعار على الموقع والتطبيق):
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={directMsgText}
-                      onChange={(e) => setDirectMsgText(e.target.value)}
-                      placeholder="اكتب رسالتك هنا..."
-                      className="h-9 flex-1 rounded-xl border border-navy-200 bg-white px-3 text-xs"
-                    />
-                    <Button type="submit" size="sm" variant="gold" loading={sendDirectMsg.isPending}>
-                      <Send className="h-3.5 w-3.5" />
-                      إرسال
-                    </Button>
-                  </div>
-                  {directMsgSent && (
-                    <p className="text-xs font-bold text-emerald-700">تم إرسال الرسالة والإشعار بنجاح ✓</p>
-                  )}
-                  {selectedUser.phone && whatsappLink(selectedUser.phone) && (
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <a
-                        href={whatsappLink(selectedUser.phone)!}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500"
-                      >
-                        تواصل واتساب مباشر
-                      </a>
-                      <a
-                        href={`tel:${selectedUser.phone}`}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-navy-200 bg-white px-3 py-1.5 text-xs font-bold text-navy-800 hover:bg-navy-50"
-                      >
-                        اتصال فون ({selectedUser.phone})
-                      </a>
-                    </div>
-                  )}
-                </form>
-
-                {/* Interactive Granular Permissions Matrix */}
-                {selectedUser.role !== 'admin' && (
-                  <div className="space-y-3 rounded-2xl border border-navy-200 bg-navy-50/40 p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <ShieldCheck className="h-5 w-5 text-gold-600" />
-                        <div>
-                          <h4 className="text-sm font-bold text-navy-950">صلاحيات المستخدم المخصصة</h4>
-                          <p className="text-[11px] text-navy-600">
-                            اختر الأقسام والإجراءات المسموح بها لهذا المستخدم فقط (إضافة / تعديل / حذف / اعتماد).
-                          </p>
-                        </div>
-                      </div>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="gold"
-                        loading={updatePerms.isPending}
-                        onClick={async () => {
-                          await updatePerms.mutateAsync({
-                            id: selectedUser.id,
-                            permissions: permDraft as Record<string, Record<string, boolean>>,
-                          })
-                          setPermSaved(true)
-                          setTimeout(() => setPermSaved(false), 2500)
-                        }}
-                      >
-                        {permSaved ? 'تم حفظ الصلاحيات ✓' : 'حفظ الصلاحيات'}
-                      </Button>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                      <span className="font-bold text-navy-600">قوالب جاهزة:</span>
-                      {PERMISSION_PRESETS.map((preset) => (
-                        <button
-                          key={preset.label}
-                          type="button"
-                          onClick={() => setPermDraft(preset.map)}
-                          className="rounded-lg border border-navy-200 bg-white px-2.5 py-1 font-semibold text-navy-800 hover:border-gold-400 hover:bg-gold-50"
-                        >
-                          {preset.label}
-                        </button>
-                      ))}
-                    </div>
-
-                    <div className="grid gap-2.5 sm:grid-cols-2">
-                      {PERMISSION_SECTIONS.map((sec) => {
-                        const currentSec = permDraft[sec.key] ?? {}
-                        return (
-                          <div key={sec.key} className="space-y-2 rounded-xl border border-navy-100 bg-white p-3">
-                            <div>
-                              <p className="text-xs font-bold text-navy-950">{sec.label}</p>
-                              <p className="text-[10px] text-navy-500">{sec.desc}</p>
-                            </div>
-                            <div className="flex flex-wrap gap-1.5">
-                              {sec.actions.map((act) => {
-                                const enabled = Boolean(currentSec[act.key])
-                                return (
-                                  <button
-                                    key={act.key}
-                                    type="button"
-                                    onClick={() =>
-                                      setPermDraft((prev) => ({
-                                        ...prev,
-                                        [sec.key]: {
-                                          ...(prev[sec.key] ?? {}),
-                                          [act.key]: !enabled,
-                                        },
-                                      }))
-                                    }
-                                    className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
-                                      enabled
-                                        ? 'border-gold-400 bg-navy-900 text-gold-300 shadow-xs'
-                                        : 'border-navy-200 bg-navy-50/50 text-navy-600 hover:bg-navy-100'
-                                    }`}
-                                  >
-                                    {enabled && <Check className="h-3 w-3" />}
-                                    {act.label}
-                                  </button>
-                                )
-                              })}
-                            </div>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {/* Certificates & Sharing Details */}
-                <div className="space-y-2">
-                  <h4 className="flex items-center gap-1.5 text-sm font-bold text-navy-900">
-                    <Award className="h-4 w-4 text-gold-600" />
-                    الشهادات المستخرجة وحالة الطباعة والمشاركة ({userActivity?.certificates.length ?? 0})
-                  </h4>
-                  {!userActivity?.certificates.length ? (
-                    <p className="rounded-xl bg-navy-50/50 p-3 text-xs text-navy-500">لم يستخرج أي شهادة بعد.</p>
-                  ) : (
-                    <div className="space-y-2">
-                      {userActivity.certificates.map((c) => {
-                        const prints = Number(c.print_count) || 0
-                        const shares = (c.share_counts && typeof c.share_counts === 'object' ? c.share_counts : {}) as Record<string, number>
-                        const shareNames: Record<string, string> = {
-                          linkedin: 'LinkedIn',
-                          whatsapp: 'واتساب',
-                          facebook: 'فيسبوك',
-                          email: 'إيميل',
-                        }
-                        const activeShares = Object.entries(shares).filter(([, n]) => Number(n) > 0)
-                        return (
-                          <div key={c.id} className="rounded-xl border border-navy-100 bg-navy-50/30 p-3 text-xs space-y-1.5">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="font-bold text-navy-950">{c.title_ar}</span>
-                              <StatusBadge
-                                status={c.status === 'issued' ? 'approved' : c.status === 'rejected' ? 'rejected' : 'pending'}
-                                label={
-                                  c.status === 'issued'
-                                    ? 'صادرة'
-                                    : c.status === 'pending_fee'
-                                      ? 'بانتظار الرسوم'
-                                      : c.status === 'rejected'
-                                        ? 'محجوبة'
-                                        : 'قيد المراجعة'
-                                }
-                              />
-                            </div>
-                            <p className="text-[11px] text-navy-600">
-                              الكود: <strong dir="ltr">{c.cert_code}</strong> • الطباعة:{' '}
-                              <strong>{prints > 0 ? `${prints} مرة` : 'لم تُطبع بعد'}</strong> • المشاركة:{' '}
-                              <strong>
-                                {activeShares.length > 0
-                                  ? activeShares.map(([k, v]) => `${shareNames[k] ?? k} (${v})`).join('، ')
-                                  : 'لم يشاركها بعد'}
-                              </strong>
-                            </p>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                {/* Courses, Scholarships & Orders */}
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <h4 className="flex items-center gap-1.5 text-sm font-bold text-navy-900">
-                      <BookOpen className="h-4 w-4 text-navy-700" />
-                      الدورات المشترك بها ({userActivity?.enrollments.length ?? 0})
-                    </h4>
-                    {!userActivity?.enrollments.length ? (
-                      <p className="rounded-xl bg-navy-50/50 p-3 text-xs text-navy-500">لا توجد اشتراكات دورات.</p>
-                    ) : (
-                      <div className="space-y-1.5">
-                        {userActivity.enrollments.map((e) => (
-                          <div key={e.id} className="flex items-center justify-between gap-2 rounded-xl border border-navy-100 p-2.5 text-xs">
-                            <span className="font-semibold text-navy-900">{e.courses?.title_ar ?? 'دورة'}</span>
-                            <StatusBadge status={e.status as 'pending' | 'approved' | 'rejected' | 'cancelled'} />
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="space-y-2">
-                    <h4 className="text-sm font-bold text-navy-900">
-                      سجل الامتحانات ({userActivity?.attempts.length ?? 0})
-                    </h4>
-                    {!userActivity?.attempts.length ? (
-                      <p className="rounded-xl bg-navy-50/50 p-3 text-xs text-navy-500">لم يمتحن بعد.</p>
-                    ) : (
-                      <div className="space-y-1.5">
-                        {userActivity.attempts.map((a) => (
-                          <div key={a.id} className="flex items-center justify-between gap-2 rounded-xl border border-navy-100 p-2.5 text-xs">
-                            <span className="font-semibold text-navy-900">{a.exams?.title_ar ?? 'امتحان'}</span>
-                            <span className={`rounded-lg px-2 py-0.5 font-bold ${a.passed ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-50 text-rose-700'}`}>
-                              {a.score}% {a.passed ? '✓' : '✗'}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Scholarships & Products */}
-                {((userActivity?.scholarships.length ?? 0) > 0 || (userActivity?.orders.length ?? 0) > 0) && (
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {userActivity?.scholarships.map((s) => (
-                      <div key={s.id} className="flex items-center justify-between rounded-xl border border-gold-200 bg-gold-50/40 p-2.5 text-xs">
-                        <span className="font-bold text-navy-900">{s.scholarship_programs?.title_ar ?? 'المنحة الشاملة'}</span>
-                        <StatusBadge status={s.status as 'pending' | 'approved' | 'rejected' | 'cancelled' | 'completed'} />
-                      </div>
-                    ))}
-                    {userActivity?.orders.map((o) => (
-                      <div key={o.id} className="flex items-center justify-between rounded-xl border border-navy-100 p-2.5 text-xs">
-                        <span className="font-semibold text-navy-900">
-                          {o.products?.title_ar ?? 'منتج'} ({formatEgp(o.amount_egp)})
-                        </span>
-                        <StatusBadge status={o.status as 'pending' | 'approved' | 'rejected' | 'cancelled'} />
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+      <AdminUserInspectorModal user={selectedUser} onClose={() => setSelectedUser(null)} />
     </div>
   )
 }

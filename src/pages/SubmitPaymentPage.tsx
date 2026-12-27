@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Clock } from 'lucide-react'
 import { PromoCodeBox } from '@/components/PromoCodeBox'
@@ -24,6 +24,7 @@ export function SubmitPaymentPage() {
   const { data: myScholarships = [] } = useMyScholarshipEnrollments(user?.id)
   const { data: bank } = useBankSettings()
   const submitPayment = useSubmitPayment()
+  const submittingRef = useRef(false)
 
   const initialScholarshipId = searchParams.get('scholarshipId') ?? ''
   const initialPurpose: PaymentPurpose = initialScholarshipId ? 'scholarship' : 'course'
@@ -85,7 +86,7 @@ export function SubmitPaymentPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    if (!user) return
+    if (!user || submittingRef.current || submitPayment.isPending) return
     if (!receiptFile) {
       setError('يرجى إرفاق صورة الإيصال')
       return
@@ -120,6 +121,8 @@ export function SubmitPaymentPage() {
     }
 
     setError('')
+    submittingRef.current = true
+    let succeeded = false
     try {
       await submitPayment.mutateAsync({
         studentId: user.id,
@@ -133,11 +136,16 @@ export function SubmitPaymentPage() {
         promoCodeId: appliedPromo?.id ?? null,
         discountEgp,
       })
+      succeeded = true
       navigate(purpose === 'scholarship' ? '/student/scholarship' : '/student/payments', {
         state: { justSubmitted: true },
       })
     } catch (err) {
       setError(getErrorMessage(err, 'حدث خطأ أثناء إرسال الإيصال'))
+    } finally {
+      if (!succeeded) {
+        submittingRef.current = false
+      }
     }
   }
 
@@ -374,7 +382,14 @@ export function SubmitPaymentPage() {
 
           {error && <p className="text-sm text-rose-600">{error}</p>}
 
-          <Button type="submit" variant="gold" size="lg" className="w-full" loading={submitPayment.isPending}>
+          <Button
+            type="submit"
+            variant="gold"
+            size="lg"
+            className="w-full"
+            loading={submitPayment.isPending}
+            disabled={submitPayment.isPending}
+          >
             إرسال الإيصال للمراجعة
           </Button>
         </form>

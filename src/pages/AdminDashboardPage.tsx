@@ -24,6 +24,7 @@ import {
   MessageCircle,
   MessageSquare,
   RefreshCw,
+  Search,
   Settings,
   ShoppingBag,
   Smartphone,
@@ -36,6 +37,7 @@ import {
   Users,
   XCircle,
 } from 'lucide-react'
+import { AdminUserInspectorModal } from '@/components/AdminUserInspectorModal'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -67,7 +69,7 @@ import { paymentMethodLabels, revenueSourceLabels } from '@/lib/labels'
 import { openReceipt } from '@/lib/storage'
 import { supabase } from '@/lib/supabase'
 import { formatDateTimeAr, formatEgp, whatsappLink } from '@/lib/utils'
-import type { AppInstallClaim, LuckyWheelDraw, RevenueEntry } from '@/types/db'
+import type { AppInstallClaim, LuckyWheelDraw, Profile, RevenueEntry } from '@/types/db'
 
 type AdminWorkspaceTab = 'focus' | 'revenue' | 'play_wheel' | 'sections'
 
@@ -100,6 +102,25 @@ export function AdminDashboardPage() {
   const [chatTarget, setChatTarget] = useState<{ studentId: string; name: string; item: string } | null>(null)
   const [chatBody, setChatBody] = useState('')
   const [chatSent, setChatSent] = useState('')
+  const [quickUserQuery, setQuickUserQuery] = useState('')
+  const [inspectedUser, setInspectedUser] = useState<Profile | null>(null)
+
+  const quickUserMatches = useMemo(() => {
+    const q = quickUserQuery.trim().toLowerCase()
+    if (!q) return []
+    const starts: Profile[] = []
+    const contains: Profile[] = []
+    for (const p of profiles) {
+      const name = (p.full_name || '').toLowerCase()
+      const phone = (p.phone || '').toLowerCase()
+      if (name.startsWith(q) || name.split(/\s+/).some((w) => w.startsWith(q))) {
+        starts.push(p)
+      } else if (name.includes(q) || phone.includes(q)) {
+        contains.push(p)
+      }
+    }
+    return [...starts, ...contains].slice(0, 8)
+  }, [profiles, quickUserQuery])
 
   const { data: counts } = useAdminCounts()
   const { data: entries = [], isLoading } = useRevenueEntries(range, selectedMonth)
@@ -702,6 +723,43 @@ export function AdminDashboardPage() {
               </Link>
             )
           })}
+        </div>
+
+        {/* Quick 360° User Lookup Bar */}
+        <div className="mt-4 border-t border-white/10 pt-4 space-y-2.5">
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-gold-400" />
+            <input
+              type="search"
+              value={quickUserQuery}
+              onChange={(e) => setQuickUserQuery(e.target.value)}
+              placeholder="استعلام سريع عن أي طالب أو مستخدم (الاسم أو الهاتف) لعرض دوراته وشهاداته ومنتجاته وغرفه ومراسلته..."
+              className="w-full rounded-xl border border-white/20 bg-white/10 py-2.5 pr-9 pl-3 text-xs text-white placeholder:text-navy-200 focus:border-gold-400 focus:outline-none sm:text-sm"
+            />
+          </div>
+          {quickUserQuery.trim() !== '' && (
+            quickUserMatches.length === 0 ? (
+              <p className="text-xs text-navy-200">لا يوجد مستخدم مطابق لـ «{quickUserQuery.trim()}».</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {quickUserMatches.map((u) => (
+                  <button
+                    key={u.id}
+                    type="button"
+                    onClick={() => {
+                      setInspectedUser(u)
+                      setQuickUserQuery('')
+                    }}
+                    className="inline-flex items-center gap-2 rounded-xl border border-gold-300/40 bg-white/10 px-3 py-1.5 text-xs font-bold text-white transition hover:border-gold-300 hover:bg-white/20"
+                  >
+                    <Eye className="h-3.5 w-3.5 text-gold-400" />
+                    <span>{u.full_name || 'مستخدم'}</span>
+                    {u.phone && <span className="text-[10px] text-navy-200" dir="ltr">{u.phone}</span>}
+                  </button>
+                ))}
+              </div>
+            )
+          )}
         </div>
       </section>
 
@@ -1555,6 +1613,7 @@ export function AdminDashboardPage() {
           </div>
         </div>
       )}
+      <AdminUserInspectorModal user={inspectedUser} onClose={() => setInspectedUser(null)} />
     </div>
   )
 }

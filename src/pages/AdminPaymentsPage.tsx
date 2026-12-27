@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { AlertTriangle, Eye } from 'lucide-react'
+import { AdminUserInspectorModal } from '@/components/AdminUserInspectorModal'
 import { StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -10,9 +12,11 @@ import {
   usePendingPayments,
   type PaymentWithDetails,
 } from '@/features/payments/usePayments'
+import { useAllProfiles } from '@/features/profile/useProfile'
 import { paymentMethodLabels } from '@/lib/labels'
 import { openReceipt } from '@/lib/storage'
 import { formatDateTimeAr, formatEgp, whatsappLink } from '@/lib/utils'
+import type { Profile } from '@/types/db'
 
 function formatFullDayTimeAr(iso: string | null | undefined): string {
   if (!iso) return '—'
@@ -33,8 +37,24 @@ function formatFullDayTimeAr(iso: string | null | undefined): string {
 export function AdminPaymentsPage() {
   const { user } = useAuth()
   const { data: pending = [], isLoading } = usePendingPayments()
+  const { data: profiles = [] } = useAllProfiles()
   const decide = useDecidePayment()
   const [reasonMap, setReasonMap] = useState<Record<string, string>>({})
+  const [inspectedUser, setInspectedUser] = useState<Profile | null>(null)
+
+  const duplicateKeys = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const p of pending) {
+      const targetKey = p.course_id ?? p.scholarship_enrollment_id ?? p.certificate_id ?? ''
+      const key = `${p.student_id}:${p.purpose}:${targetKey}:${Number(p.amount_egp) || 0}`
+      counts.set(key, (counts.get(key) ?? 0) + 1)
+    }
+    const dupes = new Set<string>()
+    for (const [k, v] of counts.entries()) {
+      if (v > 1) dupes.add(k)
+    }
+    return dupes
+  }, [pending])
 
   if (isLoading) return <p className="text-sm text-navy-500">جاري تحميل المدفوعات...</p>
 
@@ -61,13 +81,35 @@ export function AdminPaymentsPage() {
                   : null
                 return (
                   <div className="space-y-1">
-                    <p className="font-bold text-navy-950">{row.profiles?.full_name || '—'}</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const found = profiles.find((u) => u.id === row.student_id)
+                        if (found) setInspectedUser(found)
+                      }}
+                      className="text-right font-bold text-navy-950 underline decoration-gold-400/70 underline-offset-4 transition hover:text-navy-700"
+                    >
+                      {row.profiles?.full_name || '—'}
+                    </button>
                     <p className="text-xs text-navy-500" dir="ltr">{row.profiles?.phone}</p>
-                    {wa && (
-                      <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-block text-[11px] font-bold text-emerald-700 underline">
-                        تواصل واتساب
-                      </a>
-                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {wa && (
+                        <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-block text-[11px] font-bold text-emerald-700 underline">
+                          تواصل واتساب
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const found = profiles.find((u) => u.id === row.student_id)
+                          if (found) setInspectedUser(found)
+                        }}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-navy-700 hover:text-gold-700"
+                      >
+                        <Eye className="h-3 w-3" />
+                        ملف الطالب
+                      </button>
+                    </div>
                   </div>
                 )
               },
@@ -88,7 +130,10 @@ export function AdminPaymentsPage() {
             {
               key: 'amount',
               header: 'التحويل وتاريخ الطلب',
-              render: (row) => (
+              render: (row) => {
+                const targetKey = row.course_id ?? row.scholarship_enrollment_id ?? row.certificate_id ?? ''
+                const isDup = duplicateKeys.has(`${row.student_id}:${row.purpose}:${targetKey}:${Number(row.amount_egp) || 0}`)
+                return (
                 <div className="text-xs space-y-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <p className="text-sm font-bold text-navy-950">{formatEgp(row.amount_egp)}</p>
@@ -98,6 +143,12 @@ export function AdminPaymentsPage() {
                       </span>
                     )}
                     <StatusBadge status={row.status} label="قيد المراجعة" />
+                    {isDup && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                        <AlertTriangle className="h-3 w-3" />
+                        تنبيه: طلب مكرر
+                      </span>
+                    )}
                   </div>
                   <p>{paymentMethodLabels[row.method]}</p>
                   {row.sender_number && <p dir="ltr">من: {row.sender_number}</p>}
@@ -110,7 +161,8 @@ export function AdminPaymentsPage() {
                     </p>
                   )}
                 </div>
-              ),
+                )
+              },
             },
             {
               key: 'receipt',
@@ -166,6 +218,7 @@ export function AdminPaymentsPage() {
           ]}
         />
       )}
+      <AdminUserInspectorModal user={inspectedUser} onClose={() => setInspectedUser(null)} />
     </div>
   )
 }
