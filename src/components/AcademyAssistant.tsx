@@ -11,6 +11,7 @@ import { useMyNotices } from '@/features/notices/useNotices'
 import { paymentItemTitle, useDecidePayment, useMyPayments, usePendingPayments } from '@/features/payments/usePayments'
 import { useDecideProductOrder, useProductOrdersAdmin, useProducts } from '@/features/products/useProducts'
 import { useAdminCounts } from '@/features/revenue/useRevenue'
+import { runAdminPlatformHealthAudit } from '@/features/admin/usePlatformHealthAudit'
 import { buildInstallmentSchedule, summarizeInstallments } from '@/features/scholarship/installments'
 import { useFeaturedScholarship, useMyScholarshipEnrollments } from '@/features/scholarship/useScholarship'
 import { useBankSettings, useSiteSettings } from '@/features/settings/useSettings'
@@ -404,10 +405,43 @@ export function AcademyAssistant({ controlledOpen, onOpenChange, hideTrigger = f
     queryClient.invalidateQueries({ queryKey: ['support-messages'] })
   }
 
-  function handleAdminPrompt(raw: string) {
+  async function handleAdminPrompt(raw: string) {
     if (!isAdmin) return
     const q = raw.trim()
     setMessages((prev) => [...prev, { role: 'user', text: q }])
+
+    if (/فحص|تشيك|صحة|مشاكل|اخطاء|أخطاء|تدقيق|مراجعة المنصة/.test(q)) {
+      setAiThinking(true)
+      try {
+        const report = await runAdminPlatformHealthAudit()
+        if (report.findings.length === 0) {
+          pushReply({
+            role: 'bot',
+            text: '✅ المنصة سليمة 100% — تم فحص الامتحانات، الأسعار، الأكواد، المدفوعات، والدورات ولا توجد أي مشاكل تشغيلية الآن!',
+          })
+          return
+        }
+        const iconMap = { critical: '🔴 حرج', warning: '🟡 تنبيه', info: 'ℹ️ تحسين' } as const
+        const lines = [
+          `📋 نتيجة فحص صحة المنصة (${report.criticalCount} حرج • ${report.warningCount} تنبيه • ${report.infoCount} تحسين):`,
+          ...report.findings.slice(0, 8).map((f) => `${iconMap[f.severity]}: ${f.title}\n   ${f.detail}`),
+        ]
+        const uniqueLinks: Array<{ label: string; to: string }> = []
+        const seenTo = new Set<string>()
+        for (const f of report.findings) {
+          if (seenTo.has(f.to)) continue
+          seenTo.add(f.to)
+          uniqueLinks.push({ label: f.linkLabel, to: f.to })
+          if (uniqueLinks.length >= 4) break
+        }
+        pushReply({ role: 'bot', text: lines.join('\n'), links: uniqueLinks })
+      } catch {
+        pushReply({ role: 'bot', text: 'تعذر إتمام فحص المنصة حالياً — حاول مرة أخرى.' })
+      } finally {
+        setAiThinking(false)
+      }
+      return
+    }
 
     if (q.includes('فيدباك') || q.includes('رأي الناس') || q.includes('صامت') || q.includes('متابع')) {
       pushReply({
@@ -494,7 +528,7 @@ export function AcademyAssistant({ controlledOpen, onOpenChange, hideTrigger = f
 
     pushReply({
       role: 'bot',
-      text: 'أستطيع تذكيرك بالمهام المعلقة ("ملخص المعلق")، أو تجهيز اعتماد دفع/تسجيل/منتج بموافقتك أولاً.',
+      text: 'أستطيع فحص صحة المنصة بالكامل ("فحص صحة المنصة")، تذكيرك بالمهام المعلقة ("ملخص المعلق")، فتح متابعة الصامتين والفيدباك، أو تجهيز اعتماد دفع/تسجيل/منتج بموافقتك أولاً.',
       links: [{ label: 'لوحة الأدمن', to: '/admin' }],
     })
   }
@@ -504,8 +538,8 @@ export function AcademyAssistant({ controlledOpen, onOpenChange, hideTrigger = f
     if (!input.trim()) return
     const text = input
     setInput('')
-    if (activeMode === 'admin') handleAdminPrompt(text)
-    else handlePersonalPrompt(text)
+    if (activeMode === 'admin') void handleAdminPrompt(text)
+    else void handlePersonalPrompt(text)
   }
 
   async function confirmPendingAction() {
@@ -527,7 +561,7 @@ export function AcademyAssistant({ controlledOpen, onOpenChange, hideTrigger = f
 
   const quickChips =
     activeMode === 'admin'
-      ? ['ملخص المعلق', 'متابعة الصامتين / فيدباك', 'اعتماد أول دفع', 'قبول طلب دورة', 'اعتماد طلب منتج']
+      ? ['فحص صحة المنصة', 'ملخص المعلق', 'متابعة الصامتين / فيدباك', 'اعتماد أول دفع', 'قبول طلب دورة', 'اعتماد طلب منتج']
       : [
           ...(user ? ['تذكير بوضعي'] : []),
           'رشّح لي أنسب دورة ليا',

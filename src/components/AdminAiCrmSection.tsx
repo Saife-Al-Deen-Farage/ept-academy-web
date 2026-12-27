@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangle,
@@ -7,6 +8,7 @@ import {
   Clock,
   MessageSquareHeart,
   Send,
+  ShieldCheck,
   Sparkles,
   Trash2,
   UserCheck,
@@ -14,6 +16,7 @@ import {
 import { Button } from '@/components/ui/Button'
 import { CollapsibleSection } from '@/components/ui/CollapsibleSection'
 import { Input, Select, Textarea } from '@/components/ui/Input'
+import { runAdminPlatformHealthAudit, type PlatformHealthReport } from '@/features/admin/usePlatformHealthAudit'
 import { useAuth } from '@/features/auth/useAuth'
 import { useCourses } from '@/features/courses/useCourses'
 import { useAllProfiles } from '@/features/profile/useProfile'
@@ -39,6 +42,18 @@ export function AdminAiCrmSection({ onOpenStudentChat }: AdminAiCrmSectionProps)
   const [feedbackMsg, setFeedbackMsg] = useState('')
   const [logFilter, setLogFilter] = useState<'escalated' | 'all'>('escalated')
   const [customDaysMap, setCustomDaysMap] = useState<Record<string, string>>({})
+  const [healthReport, setHealthReport] = useState<PlatformHealthReport | null>(null)
+  const [healthLoading, setHealthLoading] = useState(false)
+
+  async function handleRunHealthAudit() {
+    setHealthLoading(true)
+    try {
+      const report = await runAdminPlatformHealthAudit()
+      setHealthReport(report)
+    } finally {
+      setHealthLoading(false)
+    }
+  }
 
   // Feedback campaign form
   const [fbTarget, setFbTarget] = useState<'all' | 'course' | 'single'>('all')
@@ -348,13 +363,63 @@ export function AdminAiCrmSection({ onOpenStudentChat }: AdminAiCrmSectionProps)
                 <span className="text-navy-500">جاري فحص حالة مفتاح Gemini API...</span>
               )}
             </div>
-            {dueFollowups.length > 0 && (
-              <Button size="sm" variant="gold" loading={dispatching} onClick={() => dispatchFollowups()}>
-                <Send className="h-3.5 w-3.5" />
-                إرسال المتابعات المستحقة الآن ({dueFollowups.length})
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm" variant="outline" loading={healthLoading} onClick={handleRunHealthAudit}>
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" />
+                فحص صحة المنصة الآن
               </Button>
-            )}
+              {dueFollowups.length > 0 && (
+                <Button size="sm" variant="gold" loading={dispatching} onClick={() => dispatchFollowups()}>
+                  <Send className="h-3.5 w-3.5" />
+                  إرسال المتابعات المستحقة الآن ({dueFollowups.length})
+                </Button>
+              )}
+            </div>
           </div>
+
+          {healthReport && (
+            <div className="space-y-2.5 rounded-2xl border border-navy-200 bg-white p-4 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-extrabold text-navy-950">
+                  تقرير فحص صحة المنصة ({healthReport.criticalCount} حرج • {healthReport.warningCount} تنبيه • {healthReport.infoCount} تحسين)
+                </p>
+                <span className="text-[11px] text-navy-500">آخر فحص: {formatDateTimeAr(healthReport.checkedAt)}</span>
+              </div>
+              {healthReport.findings.length === 0 ? (
+                <p className="rounded-xl bg-emerald-50 p-3 font-bold text-emerald-800">
+                  ✅ المنصة سليمة 100% — تم فحص الامتحانات، الأسعار، الأكواد، المدفوعات، والدورات ولا توجد أي مشاكل تشغيلية الآن!
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {healthReport.findings.map((f, idx) => (
+                    <div
+                      key={idx}
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 ${
+                        f.severity === 'critical'
+                          ? 'border-rose-300 bg-rose-50/70 text-rose-950'
+                          : f.severity === 'warning'
+                            ? 'border-amber-300 bg-amber-50/70 text-amber-950'
+                            : 'border-navy-100 bg-navy-50/40 text-navy-900'
+                      }`}
+                    >
+                      <div className="space-y-0.5 min-w-0 flex-1">
+                        <p className="font-bold">
+                          {f.severity === 'critical' ? '🔴 حرج:' : f.severity === 'warning' ? '🟡 تنبيه:' : 'ℹ️ تحسين:'} {f.title}
+                        </p>
+                        <p className="text-[11px] opacity-85">{f.detail}</p>
+                      </div>
+                      <Link
+                        to={f.to}
+                        className="shrink-0 rounded-lg bg-gold-400 px-3 py-1.5 text-[11px] font-bold text-navy-950 hover:bg-gold-300"
+                      >
+                        {f.linkLabel}
+                      </Link>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {feedbackMsg && (
             <p className="rounded-xl bg-emerald-50 p-3 text-xs font-bold text-emerald-800">{feedbackMsg}</p>
