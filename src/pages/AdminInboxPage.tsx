@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Copy, Download, Inbox, Mail, Megaphone, MessageSquare, Phone, Send, User, UserPlus, Users, X } from 'lucide-react'
+import { AdminAiCrmSection } from '@/components/AdminAiCrmSection'
 import { CollapsibleSection } from '@/components/ui/CollapsibleSection'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -414,6 +415,13 @@ export function AdminInboxPage() {
           </div>
         </CollapsibleSection>
       )}
+
+      <AdminAiCrmSection
+        onOpenStudentChat={(studentId) => {
+          setSelectedStudentId(studentId)
+          window.scrollTo({ top: 0, behavior: 'smooth' })
+        }}
+      />
 
       <div id="export-emails">
       <CollapsibleSection

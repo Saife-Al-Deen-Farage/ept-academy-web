@@ -1,7 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { Bot, Check, RefreshCw, Send, ShieldAlert, Sparkles, X } from 'lucide-react'
+import { Bot, Check, MessageSquareHeart, RefreshCw, Send, ShieldAlert, Sparkles, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { useAuth } from '@/features/auth/useAuth'
 import { useLiveRooms } from '@/features/community/useCommunity'
@@ -14,12 +14,15 @@ import { useAdminCounts } from '@/features/revenue/useRevenue'
 import { buildInstallmentSchedule, summarizeInstallments } from '@/features/scholarship/installments'
 import { useFeaturedScholarship, useMyScholarshipEnrollments } from '@/features/scholarship/useScholarship'
 import { useBankSettings, useSiteSettings } from '@/features/settings/useSettings'
+import { supabase } from '@/lib/supabase'
 import { formatEgp } from '@/lib/utils'
+import type { AiFollowup } from '@/types/db'
 
 interface ChatMsg {
   role: 'bot' | 'user'
   text: string
   links?: Array<{ label: string; to: string }>
+  escalated?: boolean
 }
 
 interface PendingAction {
@@ -47,8 +50,18 @@ export function AcademyAssistant({ controlledOpen, onOpenChange, hideTrigger = f
   const [mode, setMode] = useState<'personal' | 'admin'>('admin')
   const [input, setInput] = useState('')
   const [messages, setMessages] = useState<ChatMsg[]>([])
+  const [aiThinking, setAiThinking] = useState(false)
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null)
   const [executing, setExecuting] = useState(false)
+  const [guestEscalationText, setGuestEscalationText] = useState<string | null>(null)
+  const [guestName, setGuestName] = useState('')
+  const [guestPhone, setGuestPhone] = useState('')
+  const [guestLeadSent, setGuestLeadSent] = useState(false)
+  const [pendingFeedback, setPendingFeedback] = useState<AiFollowup | null>(null)
+  const [feedbackDraft, setFeedbackDraft] = useState('')
+  const [feedbackSent, setFeedbackSent] = useState(false)
+  const sessionIdRef = useRef<string>('')
+  const memoryLoadedRef = useRef<string>('')
   const [seenNoticeIds, setSeenNoticeIds] = useState<string[]>(() => {
     if (typeof window === 'undefined') return []
     try {
@@ -121,9 +134,63 @@ export function AcademyAssistant({ controlledOpen, onOpenChange, hideTrigger = f
     setMessages((prev) => [...prev, reply])
   }
 
-  function handlePersonalPrompt(raw: string) {
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    let sid = window.sessionStorage.getItem('ept_ai_session_id')
+    if (!sid) {
+      sid = `s-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+      window.sessionStorage.setItem('ept_ai_session_id', sid)
+    }
+    sessionIdRef.current = sid
+  }, [])
+
+  // Silently deliver any due scheduled follow-ups/feedback requests for signed-in student
+  useEffect(() => {
+    if (!user?.id || isAdmin) return
+    const key = `delivered:${user.id}`
+    if (typeof window !== 'undefined' && window.sessionStorage.getItem(key)) return
+    if (typeof window !== 'undefined') window.sessionStorage.setItem(key, '1')
+    supabase.rpc('deliver_due_student_followups').then(() => {
+      queryClient.invalidateQueries({ queryKey: ['support-messages'] })
+    })
+  }, [user?.id, isAdmin, queryClient])
+
+  // Check if student has a pending feedback request & load recent AI chat memory on open
+  useEffect(() => {
+    if (!open || !user?.id || activeMode !== 'personal') return
+    supabase
+      .from('ai_followups')
+      .select('*')
+      .eq('user_id', user.id)
+      .eq('kind', 'feedback')
+      .eq('status', 'sent')
+      .order('sent_at', { ascending: false })
+      .limit(1)
+      .then(({ data }) => {
+        if (data && data[0]) setPendingFeedback(data[0] as AiFollowup)
+      })
+
+    if (memoryLoadedRef.current === user.id || messages.length > 0) return
+    memoryLoadedRef.current = user.id
+    supabase
+      .from('ai_chat_logs')
+      .select('user_message, assistant_reply')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(4)
+      .then(({ data }) => {
+        if (!data || data.length === 0) return
+        const restored: ChatMsg[] = []
+        for (const row of [...data].reverse()) {
+          restored.push({ role: 'user', text: row.user_message })
+          restored.push({ role: 'bot', text: row.assistant_reply })
+        }
+        setMessages((prev) => (prev.length === 0 ? restored : prev))
+      })
+  }, [open, user?.id, activeMode, messages.length])
+
+  function runLocalPersonalFallback(raw: string) {
     const q = raw.trim().toLowerCase()
-    setMessages((prev) => [...prev, { role: 'user', text: raw }])
 
     if (q.includes('تذكير') || q.includes('علي') || q.includes('وضعي') || q.includes('ملخص')) {
       if (!user) {
@@ -241,10 +308,115 @@ export function AcademyAssistant({ controlledOpen, onOpenChange, hideTrigger = f
     })
   }
 
+  async function handlePersonalPrompt(raw: string) {
+    const trimmed = raw.trim()
+    if (!trimmed) return
+    const historySnapshot = messages.slice(-8).map((m) => ({ role: m.role, text: m.text }))
+    setMessages((prev) => [...prev, { role: 'user', text: trimmed }])
+    setAiThinking(true)
+    setGuestLeadSent(false)
+
+    try {
+      const { data: sessionData } = await supabase.auth.getSession()
+      const token = sessionData?.session?.access_token ?? ''
+      const resp = await fetch('/api/assistant-chat', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          message: trimmed,
+          sessionId: sessionIdRef.current || 'anon',
+          history: historySnapshot,
+          visitorName: profile?.full_name || guestName || '',
+          visitorPhone: profile?.phone || guestPhone || '',
+        }),
+      })
+      if (!resp.ok) {
+        runLocalPersonalFallback(trimmed)
+        return
+      }
+      const data = await resp.json().catch(() => null)
+      if (!data || data.fallback || !data.reply) {
+        runLocalPersonalFallback(trimmed)
+        return
+      }
+      pushReply({
+        role: 'bot',
+        text: String(data.reply),
+        links: Array.isArray(data.links) && data.links.length > 0 ? data.links : undefined,
+        escalated: Boolean(data.escalate),
+      })
+      if (data.escalate && !user) {
+        setGuestEscalationText(trimmed)
+      }
+    } catch {
+      runLocalPersonalFallback(trimmed)
+    } finally {
+      setAiThinking(false)
+    }
+  }
+
+  async function submitGuestEscalation(e: FormEvent) {
+    e.preventDefault()
+    if (!guestEscalationText || !guestPhone.trim()) return
+    const { error } = await supabase.from('leads').insert({
+      source: 'ai_assistant_escalation',
+      parent_name: guestName.trim() || 'زائر عبر المساعد الذكي',
+      phone: guestPhone.trim(),
+      notes: guestEscalationText,
+      status: 'new',
+    })
+    if (!error) {
+      setGuestLeadSent(true)
+      setGuestEscalationText(null)
+      pushReply({
+        role: 'bot',
+        text: 'تم إرسال سؤالك وبياناتك للأدمن بنجاح ✅ وهيتواصل معاك في أقرب وقت!',
+      })
+    }
+  }
+
+  async function submitStudentFeedback(e: FormEvent) {
+    e.preventDefault()
+    if (!pendingFeedback || !user || !feedbackDraft.trim()) return
+    await supabase
+      .from('ai_followups')
+      .update({
+        status: 'replied',
+        student_feedback: feedbackDraft.trim(),
+        replied_at: new Date().toISOString(),
+      })
+      .eq('id', pendingFeedback.id)
+    await supabase.from('support_messages').insert({
+      student_id: user.id,
+      sender_id: user.id,
+      sender_role: 'student',
+      student_email: user.email || '',
+      body: `⭐ [فيدباك الطالب]: ${feedbackDraft.trim()}`,
+      is_read_by_admin: false,
+      is_read_by_student: true,
+    })
+    setFeedbackDraft('')
+    setFeedbackSent(true)
+    setPendingFeedback(null)
+    queryClient.invalidateQueries({ queryKey: ['support-messages'] })
+  }
+
   function handleAdminPrompt(raw: string) {
     if (!isAdmin) return
     const q = raw.trim()
     setMessages((prev) => [...prev, { role: 'user', text: q }])
+
+    if (q.includes('فيدباك') || q.includes('رأي الناس') || q.includes('صامت') || q.includes('متابع')) {
+      pushReply({
+        role: 'bot',
+        text: 'جهّزت لك قسم المساعد الذكي في الإنبوكس — هناك تقدر تشوف العملاء اللي سألوا وسكتوا، وتحدد لكل واحد (ارجع له بعد يوم / 3 أيام / أسبوع / شهر)، أو ترسل حملة فيدباك لكل الطلاب أو لدورة محددة بضغطة زر!',
+        links: [{ label: 'فتح متابعة الصامتين والفيدباك', to: '/admin/inbox#ai-crm' }],
+      })
+      return
+    }
 
     if (q.includes('اعتماد') || q.includes('وافق') || q.includes('قبول')) {
       if (q.includes('طلب') || q.includes('دورة') || q.includes('تسجيل')) {
@@ -355,13 +527,13 @@ export function AcademyAssistant({ controlledOpen, onOpenChange, hideTrigger = f
 
   const quickChips =
     activeMode === 'admin'
-      ? ['ملخص المعلق', 'اعتماد أول دفع', 'قبول طلب دورة', 'اعتماد طلب منتج']
+      ? ['ملخص المعلق', 'متابعة الصامتين / فيدباك', 'اعتماد أول دفع', 'قبول طلب دورة', 'اعتماد طلب منتج']
       : [
           ...(user ? ['تذكير بوضعي'] : []),
-          'دورات التكنولوجيا',
-          'دورات الإنجليزي',
-          'المنحة الشاملة',
-          'طريقة الدفع',
+          'رشّح لي أنسب دورة ليا',
+          'تفاصيل عرض الـ 350 ج.م',
+          'المنحة الشاملة والأقساط',
+          'هل الشهادات معتمدة؟',
         ]
 
   const unseenNoticeCount = !isAdmin ? myNotices.filter((n) => !seenNoticeIds.includes(n.id)).length : 0
@@ -508,6 +680,11 @@ export function AcademyAssistant({ controlledOpen, onOpenChange, hideTrigger = f
                 }`}
               >
                 <p>{m.text}</p>
+                {m.escalated && user && (
+                  <p className="mt-2 rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 text-[11px] font-bold text-emerald-800">
+                    تم تحويل سؤالك للأدمن تلقائياً — أول ما يرد هيوصلك إشعار فوري في رسائل الدعم ✓
+                  </p>
+                )}
                 {m.links && (
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {m.links.map((l) => (
@@ -524,6 +701,62 @@ export function AcademyAssistant({ controlledOpen, onOpenChange, hideTrigger = f
                 )}
               </div>
             ))}
+
+            {aiThinking && (
+              <div className="ml-4 inline-flex items-center gap-1.5 rounded-2xl bg-navy-50 px-3 py-2 text-[11px] font-semibold text-navy-600">
+                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-navy-500" />
+                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-navy-500 [animation-delay:0.15s]" />
+                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-navy-500 [animation-delay:0.3s]" />
+                <span>يكتب الآن...</span>
+              </div>
+            )}
+
+            {activeMode === 'personal' && pendingFeedback && (
+              <form onSubmit={submitStudentFeedback} className="space-y-2 rounded-2xl border-2 border-rose-300 bg-rose-50/60 p-3">
+                <div className="flex items-center gap-1.5 font-bold text-rose-900">
+                  <MessageSquareHeart className="h-4 w-4 text-rose-600" />
+                  <span>شاركنا رأيك السريع يا {firstName}!</span>
+                </div>
+                <p className="text-[11px] text-navy-700">{pendingFeedback.sent_message || 'إيه رأيك في تجربتك معنا وإيه اللي تحب نطوره؟'}</p>
+                <textarea
+                  rows={2}
+                  required
+                  value={feedbackDraft}
+                  onChange={(e) => setFeedbackDraft(e.target.value)}
+                  placeholder="اكتب رأيك بكل صراحة..."
+                  className="w-full rounded-xl border border-navy-200 bg-white px-2.5 py-1.5 text-xs"
+                />
+                <Button type="submit" size="sm" variant="gold">إرسال الفيدباك</Button>
+              </form>
+            )}
+            {feedbackSent && (
+              <p className="rounded-xl bg-emerald-50 p-2.5 text-[11px] font-bold text-emerald-800">
+                شكراً جداً لرأيك الغالي يا {firstName}! 🌟
+              </p>
+            )}
+
+            {!user && guestEscalationText && !guestLeadSent && (
+              <form onSubmit={submitGuestEscalation} className="space-y-2 rounded-2xl border-2 border-amber-300 bg-amber-50 p-3">
+                <p className="font-bold text-amber-950">اكتب اسمك ورقم الواتساب عشان الأدمن يرد عليك بنفسه:</p>
+                <input
+                  required
+                  value={guestName}
+                  onChange={(e) => setGuestName(e.target.value)}
+                  placeholder="اسمك"
+                  className="w-full rounded-lg border border-navy-200 bg-white px-2.5 py-1.5 text-xs"
+                />
+                <input
+                  required
+                  type="tel"
+                  value={guestPhone}
+                  onChange={(e) => setGuestPhone(e.target.value)}
+                  placeholder="رقم الواتساب (مثال: 010...)"
+                  dir="ltr"
+                  className="w-full rounded-lg border border-navy-200 bg-white px-2.5 py-1.5 text-xs"
+                />
+                <Button type="submit" size="sm" variant="gold">إرسال سؤالي للأدمن</Button>
+              </form>
+            )}
 
             {isAdmin && pendingAction && (
               <div className="space-y-2 rounded-2xl border-2 border-gold-400 bg-gold-50 p-3">

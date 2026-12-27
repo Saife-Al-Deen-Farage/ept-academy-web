@@ -1816,6 +1816,99 @@ export interface Database {
         }
         Relationships: []
       }
+      ai_chat_logs: {
+        Row: {
+          id: string
+          session_id: string
+          user_id: string | null
+          visitor_name: string
+          visitor_phone: string
+          user_message: string
+          assistant_reply: string
+          detected_intent: string
+          interested_item: string
+          escalated: boolean
+          escalation_resolved: boolean
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          session_id: string
+          user_id?: string | null
+          visitor_name?: string
+          visitor_phone?: string
+          user_message: string
+          assistant_reply: string
+          detected_intent?: string
+          interested_item?: string
+          escalated?: boolean
+          escalation_resolved?: boolean
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          session_id?: string
+          user_id?: string | null
+          visitor_name?: string
+          visitor_phone?: string
+          user_message?: string
+          assistant_reply?: string
+          detected_intent?: string
+          interested_item?: string
+          escalated?: boolean
+          escalation_resolved?: boolean
+          created_at?: string
+        }
+        Relationships: []
+      }
+      ai_followups: {
+        Row: {
+          id: string
+          user_id: string
+          kind: 'followup' | 'feedback'
+          topic: string
+          custom_instruction: string
+          scheduled_for: string
+          status: 'scheduled' | 'sent' | 'replied' | 'cancelled'
+          sent_message: string
+          sent_at: string | null
+          student_feedback: string
+          replied_at: string | null
+          created_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          kind?: 'followup' | 'feedback'
+          topic?: string
+          custom_instruction?: string
+          scheduled_for?: string
+          status?: 'scheduled' | 'sent' | 'replied' | 'cancelled'
+          sent_message?: string
+          sent_at?: string | null
+          student_feedback?: string
+          replied_at?: string | null
+          created_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          kind?: 'followup' | 'feedback'
+          topic?: string
+          custom_instruction?: string
+          scheduled_for?: string
+          status?: 'scheduled' | 'sent' | 'replied' | 'cancelled'
+          sent_message?: string
+          sent_at?: string | null
+          student_feedback?: string
+          replied_at?: string | null
+          created_by?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       revenue_entries: {
@@ -1928,6 +2021,10 @@ export interface Database {
         }
         Returns: number
       }
+      deliver_due_student_followups: {
+        Args: Record<string, never>
+        Returns: number
+      }
     }
     Enums: Record<string, never>
     CompositeTypes: Record<string, never>
@@ -1990,3 +2087,5 @@ export type RoomMessage = TableRow<'room_messages'>
 export type WheelPrize = TableRow<'wheel_prizes'>
 export type CourseSchedule = TableRow<'course_schedules'>
 export type ScheduleException = TableRow<'schedule_exceptions'>
+export type AiChatLog = TableRow<'ai_chat_logs'>
+export type AiFollowup = TableRow<'ai_followups'>
