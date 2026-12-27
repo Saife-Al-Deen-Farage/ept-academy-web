@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Award, CheckCircle2, ExternalLink, Lock, PlayCircle } from 'lucide-react'
+import { Award, CheckCircle2, Clock, ExternalLink, Lock, PlayCircle } from 'lucide-react'
 import { Pill } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -42,7 +42,20 @@ export function CourseDetailPage() {
   )
   const isApprovedEnrolled = existing?.status === 'approved'
   const paymentSummary = coursePaymentSummary(myPayments, course.id, course.price_egp)
-  const hasRemainingBalance = isApprovedEnrolled && !isAdmin && course.price_egp > 0 && paymentSummary.remaining > 0
+  const isPendingFullPayment =
+    !isAdmin &&
+    course.price_egp > 0 &&
+    paymentSummary.remaining > 0 &&
+    paymentSummary.hasPending &&
+    paymentSummary.remainingAfterPending <= 0
+  const isPartialPending =
+    !isAdmin &&
+    course.price_egp > 0 &&
+    paymentSummary.remaining > 0 &&
+    paymentSummary.hasPending &&
+    paymentSummary.remainingAfterPending > 0
+  const hasPayableRemaining =
+    isApprovedEnrolled && !isAdmin && course.price_egp > 0 && paymentSummary.remainingAfterPending > 0
   const cover = publicMediaUrl(course.cover_path)
   const completedIds = new Set(progress.map((p) => p.lesson_id))
   const completedCount = lessons.filter((l) => completedIds.has(l.id)).length
@@ -128,15 +141,21 @@ export function CourseDetailPage() {
             طلب التسجيل في الدورة
           </Button>
         )}
-        {course.price_egp > 0 && !isApprovedEnrolled && (
+        {course.price_egp > 0 && !isApprovedEnrolled && !isPendingFullPayment && (
           <>
             <ButtonLink
-              to={user ? `/student/pay?courseId=${course.id}&amount=${course.price_egp}` : '/signin'}
+              to={
+                user
+                  ? `/student/pay?courseId=${course.id}&amount=${isPartialPending ? paymentSummary.remainingAfterPending : course.price_egp}`
+                  : '/signin'
+              }
               variant="gold"
             >
-              الدفع المباشر (متاح كود الخصم)
+              {isPartialPending
+                ? `سداد المبلغ المتبقي (${formatEgp(paymentSummary.remainingAfterPending)})`
+                : 'الدفع المباشر (متاح كود الخصم)'}
             </ButtonLink>
-            {course.price_egp > 200 && (
+            {!isPartialPending && course.price_egp > 200 && (
               <ButtonLink
                 to={user ? `/student/pay?courseId=${course.id}&amount=200` : '/signin'}
                 variant="outline"
@@ -147,12 +166,22 @@ export function CourseDetailPage() {
             )}
           </>
         )}
-        {hasRemainingBalance && (
+        {isPendingFullPayment && (
           <ButtonLink
-            to={`/student/pay?courseId=${course.id}&amount=${paymentSummary.remaining}`}
+            to="/student/payments"
+            variant="outline"
+            className="border-amber-400 text-amber-800 hover:bg-amber-50"
+          >
+            <Clock className="h-4 w-4" />
+            إيصال السداد قيد مراجعة الإدارة — متابعة الطلب
+          </ButtonLink>
+        )}
+        {hasPayableRemaining && (
+          <ButtonLink
+            to={`/student/pay?courseId=${course.id}&amount=${paymentSummary.remainingAfterPending}`}
             variant="gold"
           >
-            سداد المبلغ المتبقي ({formatEgp(paymentSummary.remaining)}) لفتح الامتحان والشهادة
+            سداد المبلغ المتبقي ({formatEgp(paymentSummary.remainingAfterPending)}) لفتح الامتحان والشهادة
           </ButtonLink>
         )}
         <ButtonLink to="/courses" variant="outline">
@@ -160,16 +189,46 @@ export function CourseDetailPage() {
         </ButtonLink>
       </div>
 
-      {hasRemainingBalance && (
+      {isPendingFullPayment ? (
+        <div className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 text-xs text-amber-950">
+          <div className="flex items-center gap-2 font-extrabold text-sm text-amber-800">
+            <Clock className="h-4 w-4 shrink-0 text-amber-700" />
+            <span>
+              تم إرسال إيصال السداد ({formatEgp(paymentSummary.pendingCash)}) — جاري مراجعته من الإدارة في انتظار تأكيد تسديد الرسوم
+            </span>
+          </div>
+          <p className="mt-1">
+            شكراً لك! سيقوم الأدمن بمراجعة الإيصال وتأكيد تسديد الرسوم قريباً، وفور الاعتماد سيُفتح لك الامتحان النهائي والشهادة المعتمدة تلقائياً.
+          </p>
+        </div>
+      ) : isPartialPending ? (
+        <div className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 text-xs text-amber-950">
+          <div className="flex items-center gap-2 font-extrabold text-sm text-amber-800">
+            <Clock className="h-4 w-4 shrink-0 text-amber-700" />
+            <span>
+              تم اعتماد {formatEgp(paymentSummary.paidCash)} • إيصال قيد المراجعة بمبلغ {formatEgp(paymentSummary.pendingCash)} • متبقي عليك {formatEgp(paymentSummary.remainingAfterPending)}
+            </span>
+          </div>
+          <p className="mt-1">
+            الإيصال المرسل حالياً قيد مراجعة الإدارة. عند سداد المبلغ المتبقي واعتماد الإيصالات سيُفتح لك الامتحان النهائي والشهادة المعتمدة.
+          </p>
+        </div>
+      ) : hasPayableRemaining ? (
         <div className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 text-xs text-amber-950">
           <p className="font-extrabold text-sm">
-            تم سداد {formatEgp(paymentSummary.paidCash)} من رسوم الدورة — متبقي عليك {formatEgp(paymentSummary.remaining)}
+            تم سداد {formatEgp(paymentSummary.paidCash)} من رسوم الدورة — متبقي عليك {formatEgp(paymentSummary.remainingAfterPending)}
           </p>
           <p className="mt-1">
             يمكنك متابعة محتوى الدورة الآن، ولكن لن يُفتح لك الامتحان النهائي أو الشهادة المعتمدة إلا بعد سداد المبلغ المتبقي بالكامل.
           </p>
+          {paymentSummary.latestRejected && (
+            <p className="mt-1.5 font-semibold text-rose-600">
+              تم رفض آخر إيصال مرسل
+              {paymentSummary.latestRejected.decision_reason ? ` (${paymentSummary.latestRejected.decision_reason})` : ''} — يمكنك إرسال إيصال جديد.
+            </p>
+          )}
         </div>
-      )}
+      ) : null}
 
       {lessons.length > 0 && (
         <div className="space-y-4 border-t border-navy-100 pt-5">

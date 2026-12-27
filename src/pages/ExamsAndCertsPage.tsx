@@ -69,7 +69,7 @@ export function ExamsAndCertsPage() {
 
   function evaluateExamAccess(exam: Exam) {
     if (isAdmin) {
-      return { canStartDirectly: true, needsCodeOrProof: false, blockKind: null as null | 'enroll' | 'payment' | 'lessons', remainingFee: 0, doneLessons: 0, totalLessons: 0 }
+      return { canStartDirectly: true, needsCodeOrProof: false, blockKind: null as null | 'enroll' | 'payment_pending' | 'payment' | 'lessons', remainingFee: 0, doneLessons: 0, totalLessons: 0 }
     }
     const mode: ExamAccessMode = exam.access_mode ?? (exam.course_id ? 'course_completed_only' : 'open')
     const enrolled = exam.course_id
@@ -107,7 +107,17 @@ export function ExamsAndCertsPage() {
       return { canStartDirectly: false, needsCodeOrProof: false, blockKind: 'enroll' as const, remainingFee: 0, doneLessons, totalLessons: courseLessonIds.length }
     }
     if (remainingFee > 0) {
-      return { canStartDirectly: false, needsCodeOrProof: false, blockKind: 'payment' as const, remainingFee, doneLessons, totalLessons: courseLessonIds.length }
+      if (paySum?.hasPending && paySum.remainingAfterPending <= 0) {
+        return { canStartDirectly: false, needsCodeOrProof: false, blockKind: 'payment_pending' as const, remainingFee: 0, doneLessons, totalLessons: courseLessonIds.length }
+      }
+      return {
+        canStartDirectly: false,
+        needsCodeOrProof: false,
+        blockKind: 'payment' as const,
+        remainingFee: paySum?.remainingAfterPending ?? remainingFee,
+        doneLessons,
+        totalLessons: courseLessonIds.length,
+      }
     }
     return { canStartDirectly: false, needsCodeOrProof: false, blockKind: 'lessons' as const, remainingFee: 0, doneLessons, totalLessons: courseLessonIds.length }
   }
@@ -1089,6 +1099,19 @@ export function ExamsAndCertsPage() {
                                       <ButtonLink to={`/courses/${exam.course_id}`} size="sm" variant="outline">
                                         <Lock className="h-3.5 w-3.5" />
                                         مطلوب الاشتراك وإتمام الدورة أولاً
+                                      </ButtonLink>
+                                    )
+                                  }
+                                  if (access.blockKind === 'payment_pending') {
+                                    return (
+                                      <ButtonLink
+                                        to="/student/payments"
+                                        size="sm"
+                                        variant="outline"
+                                        className="border-amber-400 text-amber-800 hover:bg-amber-50"
+                                      >
+                                        <Clock className="h-3.5 w-3.5" />
+                                        إيصال السداد قيد مراجعة الإدارة — سيُفتح الامتحان فور التأكيد
                                       </ButtonLink>
                                     )
                                   }

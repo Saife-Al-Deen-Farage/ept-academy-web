@@ -1,17 +1,18 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Clock } from 'lucide-react'
 import { PromoCodeBox } from '@/components/PromoCodeBox'
-import { Button } from '@/components/ui/Button'
+import { Button, ButtonLink } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { FileInput, Input, Select, Textarea } from '@/components/ui/Input'
 import { useAuth } from '@/features/auth/useAuth'
 import { useCourses } from '@/features/courses/useCourses'
-import { useSubmitPayment } from '@/features/payments/usePayments'
+import { coursePaymentSummary, useMyPayments, useSubmitPayment } from '@/features/payments/usePayments'
 import { calculateDiscount, lookupPromoCode } from '@/features/promo/usePromoCodes'
 import { useMyScholarshipEnrollments } from '@/features/scholarship/useScholarship'
 import { useBankSettings } from '@/features/settings/useSettings'
 import { installmentLabel, paymentMethodLabels } from '@/lib/labels'
-import { extractInstaPayUrl, fromDateTimeLocal, getErrorMessage } from '@/lib/utils'
+import { extractInstaPayUrl, formatEgp, fromDateTimeLocal, getErrorMessage } from '@/lib/utils'
 import type { PaymentMethod, PaymentPurpose, PromoCode } from '@/types/db'
 
 export function SubmitPaymentPage() {
@@ -19,6 +20,7 @@ export function SubmitPaymentPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { data: courses = [] } = useCourses(false)
+  const { data: myPayments = [] } = useMyPayments(user?.id)
   const { data: myScholarships = [] } = useMyScholarshipEnrollments(user?.id)
   const { data: bank } = useBankSettings()
   const submitPayment = useSubmitPayment()
@@ -46,6 +48,16 @@ export function SubmitPaymentPage() {
   const openScholarships = myScholarships.filter((s) => s.status === 'pending' || s.status === 'approved')
   const chosenScholarship = openScholarships.find((s) => s.id === scholarshipId) ?? openScholarships[0]
   const selectedCourse = courses.find((c) => c.id === courseId)
+  const selectedCoursePaySum =
+    purpose === 'course' && selectedCourse && selectedCourse.price_egp > 0
+      ? coursePaymentSummary(myPayments, selectedCourse.id, selectedCourse.price_egp)
+      : null
+  const hasFullPendingForCourse = Boolean(
+    selectedCoursePaySum &&
+      selectedCoursePaySum.remaining > 0 &&
+      selectedCoursePaySum.hasPending &&
+      selectedCoursePaySum.remainingAfterPending <= 0,
+  )
 
   useEffect(() => {
     if (!initialPromoParam || appliedPromo || !selectedCourse || selectedCourse.price_egp <= 0) return
@@ -181,14 +193,29 @@ export function SubmitPaymentPage() {
           )}
 
           {purpose === 'course' ? (
-            <Select
-              label="الدورة"
-              required
-              placeholder="اختر الدورة..."
-              value={courseId}
-              onChange={(e) => handleCourseChange(e.target.value)}
-              options={courses.map((c) => ({ value: c.id, label: c.title_ar }))}
-            />
+            <div className="space-y-3">
+              <Select
+                label="الدورة"
+                required
+                placeholder="اختر الدورة..."
+                value={courseId}
+                onChange={(e) => handleCourseChange(e.target.value)}
+                options={courses.map((c) => ({ value: c.id, label: c.title_ar }))}
+              />
+              {hasFullPendingForCourse && selectedCoursePaySum && (
+                <div className="space-y-2 rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 text-xs text-amber-950">
+                  <div className="flex items-center gap-2 font-bold text-amber-800">
+                    <Clock className="h-4 w-4 shrink-0 text-amber-700" />
+                    <span>
+                      لقد أرسلت بالفعل إيصال سداد لهذه الدورة بمبلغ {formatEgp(selectedCoursePaySum.pendingCash)} وهو الآن قيد مراجعة الإدارة في انتظار تأكيد تسديد الرسوم.
+                    </span>
+                  </div>
+                  <ButtonLink to="/student/payments" size="sm" variant="outline">
+                    متابعة حالة الإيصال
+                  </ButtonLink>
+                </div>
+              )}
+            </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2">
               <Select

@@ -37,13 +37,33 @@ export function coursePaymentSummary(
   const approvedForCourse = payments.filter(
     (p) => p.purpose === 'course' && p.course_id === courseId && p.status === 'approved',
   )
+  const pendingForCourse = payments.filter(
+    (p) => p.purpose === 'course' && p.course_id === courseId && p.status === 'pending',
+  )
   const paidCash = approvedForCourse.reduce((s, p) => s + (Number(p.amount_egp) || 0), 0)
   const coveredTotal = approvedForCourse.reduce(
     (s, p) => s + (Number(p.amount_egp) || 0) + (Number(p.discount_egp) || 0),
     0,
   )
+  const pendingCash = pendingForCourse.reduce((s, p) => s + (Number(p.amount_egp) || 0), 0)
+  const pendingDiscount = pendingForCourse.reduce((s, p) => s + (Number(p.discount_egp) || 0), 0)
+  const pendingCoveredTotal = pendingCash + pendingDiscount
   const remaining = Math.max(0, coursePriceEgp - coveredTotal)
-  return { paidCash, coveredTotal, remaining }
+  const remainingAfterPending = Math.max(0, coursePriceEgp - coveredTotal - pendingCoveredTotal)
+  const hasPending = pendingForCourse.length > 0
+  const latestRejected =
+    payments.find((p) => p.purpose === 'course' && p.course_id === courseId && p.status === 'rejected') ?? null
+  return {
+    paidCash,
+    coveredTotal,
+    remaining,
+    pendingCash,
+    pendingDiscount,
+    pendingCoveredTotal,
+    remainingAfterPending,
+    hasPending,
+    latestRejected,
+  }
 }
 
 export function useMyPayments(studentId: string | undefined) {
@@ -128,6 +148,7 @@ export function useSubmitPayment() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['payments'] })
       queryClient.invalidateQueries({ queryKey: ['scholarship-enrollments'] })
+      queryClient.invalidateQueries({ queryKey: ['admin-counts'] })
     },
   })
 }

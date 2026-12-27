@@ -287,6 +287,12 @@ html[data-theme="obsidian_gold"] .text-rose-600,
 html[data-theme="obsidian_gold"] .text-rose-700 {
   color: #fda4af !important;
 }
+html[data-theme="dark_tech"] .text-amber-700,
+html[data-theme="dark_tech"] .text-amber-800,
+html[data-theme="obsidian_gold"] .text-amber-700,
+html[data-theme="obsidian_gold"] .text-amber-800 {
+  color: #fde68a !important;
+}
 html[data-theme="dark_tech"] .text-gold-600,
 html[data-theme="obsidian_gold"] .text-gold-600 {
   color: #fbbf24 !important;

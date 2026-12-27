@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Award, Bell, Copy, Gift, MessageCircle } from 'lucide-react'
+import { Award, Bell, Clock, Copy, Gift, MessageCircle } from 'lucide-react'
 import { CertificateCard } from '@/components/CertificateCard'
 import { Pill, StatusBadge } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
@@ -132,48 +132,131 @@ export function StudentCoursesPage() {
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
-          {enrollments.map((item) => (
+          {enrollments.map((item) => {
+            const coursePrice = item.courses?.price_egp ?? 0
+            const paySum = coursePaymentSummary(myPayments, item.course_id, coursePrice)
+            const isFullPending =
+              coursePrice > 0 &&
+              paySum.remaining > 0 &&
+              paySum.hasPending &&
+              paySum.remainingAfterPending <= 0
+            const isPartialPending =
+              coursePrice > 0 &&
+              paySum.remaining > 0 &&
+              paySum.hasPending &&
+              paySum.remainingAfterPending > 0
+            const hasBalance = coursePrice > 0 && paySum.remaining > 0
+
+            return (
             <Card key={item.id} className="space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <h2 className="text-base font-bold text-navy-950">{item.courses?.title_ar ?? 'دورة'}</h2>
                 <StatusBadge status={item.status} />
               </div>
               <div className="space-y-1 text-sm text-navy-600">
-                <p>السعر: {formatEgp(item.courses?.price_egp ?? 0)}</p>
+                <p>السعر: {formatEgp(coursePrice)}</p>
                 <p>تاريخ الطلب: {formatDateAr(item.requested_at)}</p>
                 {item.decision_reason && <p className="text-rose-600">سبب القرار: {item.decision_reason}</p>}
               </div>
               {item.status === 'pending' && (
-                <div className="pt-2">
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    loading={cancelEnrollment.isPending}
-                    onClick={() => {
-                      if (window.confirm(`هل تريد إلغاء طلب التسجيل في "${item.courses?.title_ar ?? 'هذه الدورة'}"؟`)) {
-                        cancelEnrollment.mutate(item.id)
-                      }
-                    }}
-                  >
-                    إلغاء الطلب
-                  </Button>
+                <div className="space-y-2 pt-2">
+                  {coursePrice > 0 && paySum.hasPending && (
+                    <div className="space-y-1 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+                      <div className="flex items-center gap-1.5 font-bold text-amber-800">
+                        <Clock className="h-4 w-4 shrink-0 text-amber-700" />
+                        <span>
+                          تم إرسال إيصال السداد ({formatEgp(paySum.pendingCash)}) — جاري مراجعته من الإدارة في انتظار تأكيد تسديد الرسوم
+                        </span>
+                      </div>
+                      <div className="pt-1">
+                        <ButtonLink to="/student/payments" size="sm" variant="outline">
+                          متابعة حالة الدفع
+                        </ButtonLink>
+                      </div>
+                    </div>
+                  )}
+                  <div>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      loading={cancelEnrollment.isPending}
+                      onClick={() => {
+                        if (window.confirm(`هل تريد إلغاء طلب التسجيل في "${item.courses?.title_ar ?? 'هذه الدورة'}"؟`)) {
+                          cancelEnrollment.mutate(item.id)
+                        }
+                      }}
+                    >
+                      إلغاء الطلب
+                    </Button>
+                  </div>
                 </div>
               )}
-              {item.status === 'approved' && (() => {
-                const coursePrice = item.courses?.price_egp ?? 0
-                const paySum = coursePaymentSummary(myPayments, item.course_id, coursePrice)
-                const hasBalance = coursePrice > 0 && paySum.remaining > 0
-                return (
+              {item.status === 'approved' && (
                 <div className="space-y-2 pt-2">
-                  {coursePrice > 0 && (
-                    <p className={`text-xs font-bold ${hasBalance ? 'text-amber-700' : 'text-emerald-700'}`}>
-                      {hasBalance
-                        ? `تم سداد ${formatEgp(paySum.paidCash)} — متبقي عليك ${formatEgp(paySum.remaining)} لفتح الامتحان والشهادة`
-                        : 'تم سداد الرسوم بالكامل ✓'}
-                    </p>
+                  {coursePrice > 0 && !hasBalance && (
+                    <p className="text-xs font-bold text-emerald-700">تم سداد الرسوم بالكامل ✓</p>
                   )}
+
+                  {isFullPending && (
+                    <div className="space-y-1 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+                      <div className="flex items-center gap-1.5 font-bold text-amber-800">
+                        <Clock className="h-4 w-4 shrink-0 text-amber-700" />
+                        <span>تم إرسال إيصال السداد — جاري مراجعته من الإدارة في انتظار تأكيد تسديد الرسوم</span>
+                      </div>
+                      <p className="text-[11px] leading-relaxed">
+                        {paySum.paidCash > 0
+                          ? `تم اعتماد ${formatEgp(paySum.paidCash)} • وإيصال بمبلغ ${formatEgp(paySum.pendingCash)} قيد المراجعة الآن.`
+                          : `المبلغ المرسل: ${formatEgp(paySum.pendingCash)}${paySum.pendingDiscount > 0 ? ` (+ خصم ${formatEgp(paySum.pendingDiscount)})` : ''} — سيُفتح الامتحان والشهادة تلقائياً فور تأكيد الإدارة.`}
+                      </p>
+                    </div>
+                  )}
+
+                  {isPartialPending && (
+                    <div className="space-y-1 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+                      <div className="flex items-center gap-1.5 font-bold text-amber-800">
+                        <Clock className="h-4 w-4 shrink-0 text-amber-700" />
+                        <span>
+                          تم اعتماد {formatEgp(paySum.paidCash)} • إيصال قيد مراجعة الإدارة بمبلغ {formatEgp(paySum.pendingCash)} • متبقي عليك {formatEgp(paySum.remainingAfterPending)}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {hasBalance && !paySum.hasPending && (
+                    <div className="space-y-1">
+                      <p className="text-xs font-bold text-amber-700">
+                        تم سداد {formatEgp(paySum.paidCash)} — متبقي عليك {formatEgp(paySum.remaining)} لفتح الامتحان والشهادة
+                      </p>
+                      {paySum.latestRejected && (
+                        <p className="text-[11px] font-semibold text-rose-600">
+                          تم رفض آخر إيصال مرسل
+                          {paySum.latestRejected.decision_reason ? ` (${paySum.latestRejected.decision_reason})` : ''} — يمكنك إرسال إيصال جديد.
+                        </p>
+                      )}
+                    </div>
+                  )}
+
                   <div className="flex flex-wrap items-center gap-2">
-                    {hasBalance && (
+                    {isFullPending && (
+                      <ButtonLink to="/student/payments" size="sm" variant="outline">
+                        متابعة حالة الإيصال
+                      </ButtonLink>
+                    )}
+                    {isPartialPending && (
+                      <>
+                        <ButtonLink
+                          to={`/student/pay?courseId=${item.course_id}&amount=${paySum.remainingAfterPending}`}
+                          size="sm"
+                          variant="gold"
+                        >
+                          سداد المتبقي ({formatEgp(paySum.remainingAfterPending)})
+                        </ButtonLink>
+                        <ButtonLink to="/student/payments" size="sm" variant="outline">
+                          متابعة الإيصال
+                        </ButtonLink>
+                      </>
+                    )}
+                    {hasBalance && !paySum.hasPending && (
                       <ButtonLink
                         to={`/student/pay?courseId=${item.course_id}&amount=${paySum.remaining}`}
                         size="sm"
@@ -198,10 +281,10 @@ export function StudentCoursesPage() {
                     تم قبول هذا الطلب من الإدارة، ولا يمكن إلغاؤه إلا بعد موافقة الأدمن.
                   </p>
                 </div>
-                )
-              })()}
+              )}
             </Card>
-          ))}
+            )
+          })}
         </div>
       )}
     </div>
