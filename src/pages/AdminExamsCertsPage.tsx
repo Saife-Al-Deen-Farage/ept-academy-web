@@ -32,6 +32,7 @@ import {
   useDeleteCertificateTemplate,
   useDeleteExam,
   useDeleteQuestion,
+  useDeleteQuestionsBulk,
   useExamQuestions,
   useSaveCertificateTemplate,
   useSaveExam,
@@ -63,6 +64,7 @@ export function AdminExamsCertsPage() {
   const updateQuestion = useUpdateQuestion()
   const swapQuestionOrder = useSwapQuestionOrder()
   const deleteQuestion = useDeleteQuestion()
+  const deleteQuestionsBulk = useDeleteQuestionsBulk()
   const decideCert = useDecideCertificate()
   const deleteCert = useDeleteCertificate()
   const bulkIssueCerts = useBulkIssueCertificates()
@@ -147,6 +149,7 @@ export function AdminExamsCertsPage() {
   const [aiError, setAiError] = useState('')
   const [aiCustomPromptCopied, setAiCustomPromptCopied] = useState(false)
   const aiCancelRef = useRef(false)
+  const bulkImportingRef = useRef(false)
   const [bulkRawText, setBulkRawText] = useState('')
   const [bulkFeedback, setBulkFeedback] = useState('')
   const [promptCopied, setPromptCopied] = useState(false)
@@ -163,6 +166,16 @@ export function AdminExamsCertsPage() {
   const [editCorrectIdx, setEditCorrectIdx] = useState(0)
 
   const parsedBulk = useMemo(() => parseBulkMcqQuestions(bulkRawText), [bulkRawText])
+  const duplicateQuestionIds = useMemo(() => {
+    const seen = new Set<string>()
+    const dupes: string[] = []
+    for (const q of questions) {
+      const key = q.question_ar.trim().toLowerCase()
+      if (seen.has(key)) dupes.push(q.id)
+      else seen.add(key)
+    }
+    return dupes
+  }, [questions])
 
   useEffect(() => {
     setDraftQuestions(parsedBulk.questions)
@@ -352,27 +365,55 @@ export function AdminExamsCertsPage() {
 
   async function handleBulkImport() {
     const targetExam = selectedExamId || exams[0]?.id
-    if (!targetExam || draftQuestions.length === 0) return
+    if (!targetExam || draftQuestions.length === 0 || bulkImportingRef.current || saveQuestionsBulk.isPending) return
+
+    const existingKeys = new Set(questions.map((q) => q.question_ar.trim().toLowerCase()))
+    const items: ParsedMcqQuestion[] = []
+    let skipped = 0
+    for (const q of draftQuestions) {
+      const key = q.question_ar.trim().toLowerCase()
+      if (!key || existingKeys.has(key)) {
+        skipped += 1
+        continue
+      }
+      existingKeys.add(key)
+      items.push(q)
+    }
+
+    if (items.length === 0) {
+      setBulkRawText('')
+      setDraftQuestions([])
+      setBulkFeedback('كل هذه الأسئلة موجودة بالفعل في الامتحان — تم تجاهل التكرار.')
+      return
+    }
+
     const baseOrder = (questions[questions.length - 1]?.sort_order ?? questions.length) + 1
-    const items = [...draftQuestions]
     if (shuffleOnImport) {
       for (let i = items.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1))
         ;[items[i], items[j]] = [items[j], items[i]]
       }
     }
-    const count = await saveQuestionsBulk.mutateAsync(
-      items.map((q, idx) => ({
-        exam_id: targetExam,
-        question_ar: q.question_ar.trim(),
-        options: q.options.map((o) => o.trim()).filter(Boolean),
-        correct_index: q.correct_index,
-        sort_order: baseOrder + idx,
-      })),
-    )
-    setBulkRawText('')
-    setDraftQuestions([])
-    setBulkFeedback(`تم اعتماد وإضافة ${count} سؤال MCQ إلى الامتحان بنجاح${shuffleOnImport ? ' (بترتيب عشوائي)' : ''}.`)
+
+    bulkImportingRef.current = true
+    try {
+      const count = await saveQuestionsBulk.mutateAsync(
+        items.map((q, idx) => ({
+          exam_id: targetExam,
+          question_ar: q.question_ar.trim(),
+          options: q.options.map((o) => o.trim()).filter(Boolean),
+          correct_index: q.correct_index,
+          sort_order: baseOrder + idx,
+        })),
+      )
+      setBulkRawText('')
+      setDraftQuestions([])
+      setBulkFeedback(
+        `تم اعتماد وإضافة ${count} سؤال MCQ إلى الامتحان بنجاح${shuffleOnImport ? ' (بترتيب عشوائي)' : ''}${skipped > 0 ? ` — تم تجاهل ${skipped} سؤال مكرر` : ''}.`,
+      )
+    } finally {
+      bulkImportingRef.current = false
+    }
   }
 
   function buildCustomAiPrompt() {
@@ -1325,6 +1366,7 @@ export function AdminExamsCertsPage() {
                     size="sm"
                     variant="gold"
                     loading={saveQuestionsBulk.isPending}
+                    disabled={saveQuestionsBulk.isPending}
                     onClick={handleBulkImport}
                   >
                     اعتماد وإضافة {draftQuestions.length} سؤال للامتحان
@@ -1486,18 +1528,32 @@ export function AdminExamsCertsPage() {
                   {showSavedQuestions ? 'إخفاء' : 'عرض'} أسئلة الامتحان المحفوظة ({questions.length} سؤال)
                 </span>
               </button>
-              {questions.length > 1 && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  loading={shuffleSaved.isPending}
-                  onClick={() => shuffleSaved.mutate(questions)}
-                >
-                  <Shuffle className="h-3.5 w-3.5" />
-                  ترتيب عشوائي للأسئلة
-                </Button>
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {duplicateQuestionIds.length > 0 && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="danger"
+                    loading={deleteQuestionsBulk.isPending}
+                    onClick={() => deleteQuestionsBulk.mutate(duplicateQuestionIds)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    حذف المكرر ({duplicateQuestionIds.length})
+                  </Button>
+                )}
+                {questions.length > 1 && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    loading={shuffleSaved.isPending}
+                    onClick={() => shuffleSaved.mutate(questions)}
+                  >
+                    <Shuffle className="h-3.5 w-3.5" />
+                    ترتيب عشوائي للأسئلة
+                  </Button>
+                )}
+              </div>
             </div>
 
             {showSavedQuestions && (

@@ -446,6 +446,19 @@ export function useDeleteQuestion() {
   })
 }
 
+export function useDeleteQuestionsBulk() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (ids: string[]) => {
+      if (ids.length === 0) return 0
+      const { error } = await supabase.from('exam_questions').delete().in('id', ids)
+      if (error) throw error
+      return ids.length
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['exam-questions'] }),
+  })
+}
+
 export function useShuffleSavedQuestions() {
   const queryClient = useQueryClient()
   return useMutation({
