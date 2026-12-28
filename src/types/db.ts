@@ -35,6 +35,21 @@ export type TargetAudience =
   | 'university_student'
   | 'teacher'
   | 'graduate'
+export type PresentationAccessMode =
+  | 'admin_only'
+  | 'public'
+  | 'enrolled_only'
+  | 'password_open'
+  | 'password_approval'
+
+export interface PresentationItem {
+  key: string
+  title_ar: string
+  description_ar?: string
+  path: string
+  kind: 'slides' | 'handout'
+  slides_count?: number
+}
 
 export interface BankTransferSettings {
   academy_name: string
@@ -2034,6 +2049,32 @@ export interface Database {
         Args: Record<string, never>
         Returns: number
       }
+      check_presentation_access: {
+        Args: {
+          p_presentation_id: string
+          p_email?: string | null
+        }
+        Returns: {
+          granted: boolean
+          status: string
+          allow_download: boolean
+          is_admin: boolean
+        }
+      }
+      request_presentation_access: {
+        Args: {
+          p_presentation_id: string
+          p_email: string
+          p_full_name?: string
+          p_password?: string
+        }
+        Returns: {
+          granted: boolean
+          status: string
+          allow_download: boolean
+          is_admin: boolean
+        }
+      }
     }
     Enums: Record<string, never>
     CompositeTypes: Record<string, never>
@@ -2098,3 +2139,40 @@ export type CourseSchedule = TableRow<'course_schedules'>
 export type ScheduleException = TableRow<'schedule_exceptions'>
 export type AiChatLog = TableRow<'ai_chat_logs'>
 export type AiFollowup = TableRow<'ai_followups'>
+
+export interface Presentation {
+  id: string
+  slug: string
+  course_id: string | null
+  title_ar: string
+  subtitle_ar: string
+  session_label: string
+  hub_path: string
+  items: PresentationItem[]
+  access_mode: PresentationAccessMode
+  allow_download: boolean
+  is_published: boolean
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface PresentationSecret {
+  presentation_id: string
+  access_password: string
+  updated_at: string
+}
+
+export interface PresentationAccessRequest {
+  id: string
+  presentation_id: string
+  user_id: string | null
+  email: string
+  full_name: string
+  status: 'pending' | 'approved' | 'rejected'
+  password_verified: boolean
+  admin_note: string | null
+  decided_by: string | null
+  decided_at: string | null
+  created_at: string
+}

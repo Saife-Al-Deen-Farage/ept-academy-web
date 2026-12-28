@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AnimatePresence } from 'framer-motion'
-import { Award, CheckCircle2, Clock, ExternalLink, KeyRound, Lock, PlayCircle } from 'lucide-react'
+import { Award, CheckCircle2, Clock, ExternalLink, KeyRound, Lock, PlayCircle, Presentation, Settings } from 'lucide-react'
 import { CourseReelSidebar } from '@/components/CourseReelAd'
 import { Pill } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
@@ -20,6 +20,7 @@ import { useCourse } from '@/features/courses/useCourses'
 import { useMyEnrollments, useRequestEnrollment } from '@/features/enrollments/useEnrollments'
 import { coursePaymentSummary, useMyPayments } from '@/features/payments/usePayments'
 import { calculateDiscount, lookupPromoCode } from '@/features/promo/usePromoCodes'
+import { PRESENTATION_ACCESS_MODE_LABELS, useCoursePresentations } from '@/features/presentations/usePresentations'
 import {
   INTENSIVE_COURSE_ID,
   INTENSIVE_REEL_DISMISS_KEY,
@@ -38,6 +39,7 @@ export function CourseDetailPage() {
   const { data: myEnrollments = [] } = useMyEnrollments(user?.id)
   const { data: myPayments = [] } = useMyPayments(user?.id)
   const { data: lessons = [] } = useCourseLessons(id)
+  const { data: coursePresentations = [] } = useCoursePresentations(id)
   const { data: progress = [] } = useMyLessonProgress(user?.id)
   const toggleLesson = useToggleLessonComplete()
   const requestEnrollment = useRequestEnrollment()
@@ -408,6 +410,56 @@ export function CourseDetailPage() {
           )}
         </div>
       ) : null}
+
+      {coursePresentations.length > 0 && (
+        <div className="space-y-3 rounded-2xl border-2 border-gold-400/80 bg-gradient-to-l from-navy-950 via-navy-900 to-navy-800 p-5 text-white shadow-lift">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Presentation className="h-5 w-5 text-gold-400" />
+              <h2 className="text-base font-extrabold sm:text-lg">العروض التقديمية والمذكرة التفاعلية للحدث</h2>
+            </div>
+            {isAdmin && (
+              <ButtonLink
+                to="/admin/presentations"
+                variant="outline"
+                size="sm"
+                className="border-gold-400/50 bg-white/10 text-gold-300 hover:bg-gold-400 hover:text-navy-950"
+              >
+                <Settings className="h-3.5 w-3.5" />
+                إدارة الصلاحيات والطلبات
+              </ButtonLink>
+            )}
+          </div>
+          <div className="grid gap-3 md:grid-cols-2">
+            {coursePresentations.map((pres) => {
+              const meta = PRESENTATION_ACCESS_MODE_LABELS[pres.access_mode]
+              return (
+                <div
+                  key={pres.id}
+                  className="flex flex-col justify-between gap-3 rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-xs"
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Pill tone="gold">{meta.short}</Pill>
+                      {pres.session_label && (
+                        <span className="text-[11px] font-bold text-navy-200">{pres.session_label}</span>
+                      )}
+                    </div>
+                    <p className="text-sm font-extrabold text-white">{pres.title_ar}</p>
+                    {pres.subtitle_ar && <p className="text-xs leading-relaxed text-navy-200">{pres.subtitle_ar}</p>}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <ButtonLink to={`/presentations/${pres.slug}`} variant="gold" size="sm">
+                      <Lock className="h-3.5 w-3.5" />
+                      فتح العرض والمذكرة
+                    </ButtonLink>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
 
       {lessons.length > 0 && (
         <div className="space-y-4 border-t border-navy-100 pt-5">

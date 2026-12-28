@@ -41,6 +41,8 @@ const AdminCoursesPage = lazy(() => import('@/pages/AdminCoursesPage').then((m) 
 const AdminSchedulePage = lazy(() => import('@/pages/AdminSchedulePage').then((m) => ({ default: m.AdminSchedulePage })))
 const AdminSettingsPage = lazy(() => import('@/pages/AdminSettingsPage').then((m) => ({ default: m.AdminSettingsPage })))
 const AdminInboxPage = lazy(() => import('@/pages/AdminInboxPage').then((m) => ({ default: m.AdminInboxPage })))
+const PresentationViewerPage = lazy(() => import('@/pages/PresentationViewerPage').then((m) => ({ default: m.PresentationViewerPage })))
+const AdminPresentationsPage = lazy(() => import('@/pages/AdminPresentationsPage').then((m) => ({ default: m.AdminPresentationsPage })))
 
 function PageLoadingFallback() {
   return (
@@ -97,6 +99,8 @@ export function App() {
               <Route path="/verify/:code" element={<VerifyCertificatePage />} />
               <Route path="/leaderboard" element={<LeaderboardPage />} />
               <Route path="/rooms" element={<LiveRoomsPage />} />
+              <Route path="/presentations" element={<PresentationViewerPage />} />
+              <Route path="/presentations/:slug" element={<PresentationViewerPage />} />
               <Route path="/upper-vibe" element={<UpperVibeEventPage />} />
               <Route path="/new-valley" element={<NewValleyEventPage />} />
               <Route path="/kids-coding" element={<KidsCodingLandingPage />} />
@@ -125,6 +129,7 @@ export function App() {
               <Route path="/admin/settings" element={<RequireAuth roles={['admin']}><AdminSettingsPage /></RequireAuth>} />
               <Route path="/admin/inbox" element={<RequireAuth roles={['admin']} section="inbox"><AdminInboxPage /></RequireAuth>} />
               <Route path="/admin/courses" element={<RequireAuth roles={['admin', 'instructor']} section="courses"><AdminCoursesPage /></RequireAuth>} />
+              <Route path="/admin/presentations" element={<RequireAuth roles={['admin']}><AdminPresentationsPage /></RequireAuth>} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>

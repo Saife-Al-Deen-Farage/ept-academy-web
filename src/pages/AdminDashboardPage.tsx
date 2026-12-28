@@ -23,6 +23,7 @@ import {
   Megaphone,
   MessageCircle,
   MessageSquare,
+  Presentation,
   RefreshCw,
   Search,
   Settings,
@@ -49,6 +50,7 @@ import { useCourses } from '@/features/courses/useCourses'
 import { usePendingEnrollments } from '@/features/enrollments/useEnrollments'
 import { useAllExamsAdmin, useCertificatesAdmin } from '@/features/exams/useExams'
 import { paymentItemTitle, usePendingPayments } from '@/features/payments/usePayments'
+import { usePendingPresentationRequestsCount } from '@/features/presentations/usePresentations'
 import { useProductOrdersAdmin, useProducts } from '@/features/products/useProducts'
 import { useAllProfiles } from '@/features/profile/useProfile'
 import {
@@ -139,6 +141,7 @@ export function AdminDashboardPage() {
   const { data: pendingPayments = [] } = usePendingPayments(true)
   const { data: pendingEnrollments = [] } = usePendingEnrollments(true)
   const { data: pendingOrders = [] } = useProductOrdersAdmin('pending', true)
+  const { data: pendingPresRequests = 0 } = usePendingPresentationRequestsCount(true)
 
   const unreadSupportMessages = useMemo(
     () => inboxRows.filter((m) => m.sender_role === 'student' && !m.is_read_by_admin),
@@ -435,6 +438,15 @@ export function AdminDashboardPage() {
         icon: Smartphone,
         tabOverride: 'play_wheel' as AdminWorkspaceTab,
       },
+      {
+        id: 'presentations',
+        label: 'طلبات العروض التقديمية',
+        desc: 'إيميلات تنتظر موافقتك لفتح العرض التقديمي',
+        count: pendingPresRequests,
+        to: '/admin/presentations',
+        cta: 'إدارة الصلاحيات',
+        icon: Presentation,
+      },
     ],
     [
       counts?.enrollments,
@@ -448,6 +460,7 @@ export function AdminDashboardPage() {
       pendingRooms,
       pendingInstructors,
       pendingPlayClaims,
+      pendingPresRequests,
     ],
   )
 
@@ -609,6 +622,7 @@ export function AdminDashboardPage() {
     { to: '/admin/enrollments', label: 'طلبات التسجيل', count: counts?.enrollments ?? 0, icon: GraduationCap },
     { to: '/admin/exams', label: 'الشهادات والامتحانات', count: pendingCertReviews, icon: Award },
     { to: '/admin/courses', label: 'الدورات', count: 0, icon: BookOpen },
+    { to: '/admin/presentations', label: 'العروض التفاعلية', count: pendingPresRequests, icon: Presentation },
     { to: '/admin/promo', label: 'أكواد الخصم والمسوّقين', count: 0, icon: Tag },
   ]
 
@@ -626,6 +640,7 @@ export function AdminDashboardPage() {
       title: 'التعليم والشهادات والمجتمع',
       items: [
         { to: '/admin/courses', label: 'إدارة الأقسام والدورات', desc: 'إضافة وتعديل الدورات وربط الشهادات', count: 0, icon: BookOpen },
+        { to: '/admin/presentations', label: 'العروض التقديمية التفاعلية', desc: 'كلمة السر، قبول الإيميلات، وإتاحة التنزيل', count: pendingPresRequests, icon: Presentation },
         { to: '/admin/exams', label: 'الامتحانات ومحرّر الشهادات', desc: 'بنك الأسئلة، القوالب، والساعات التدريبية', count: pendingCertReviews, icon: Award },
         { to: '/admin/scholarship', label: 'المنحة الشاملة وباقات VIP', desc: 'مراجعة الأقساط وطلبات العضوية الذهبية', count: (counts?.scholarships ?? 0) + pendingVipSubs, icon: Crown },
         { to: '/admin/community', label: 'المدربين وغرف البث المباشر', desc: 'اعتماد الغرف والتذاكر وطلبات التدريب', count: pendingRooms + pendingInstructors + pendingRoomTickets, icon: Users },

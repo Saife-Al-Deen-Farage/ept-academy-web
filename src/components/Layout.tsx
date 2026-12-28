@@ -456,6 +456,7 @@ export function Layout() {
                     <NavItem to="/certificates" label="الشهادات" onClick={() => setMenuOpen(false)} />
                     <NavItem to="/leaderboard" label="دوري النقاط" onClick={() => setMenuOpen(false)} />
                     <NavItem to="/rooms" label="غرف المحاضرات" onClick={() => setMenuOpen(false)} />
+                    <NavItem to="/presentations" label="العروض التفاعلية" onClick={() => setMenuOpen(false)} />
                   </div>
                 </div>
 
@@ -695,6 +696,7 @@ export function Layout() {
               <Link to="/kids-coding" className="hover:text-gold-300">دبلومة الأطفال</Link>
               <Link to="/products" className="hover:text-gold-300">المنتجات الرقمية</Link>
               <Link to="/certificates" className="hover:text-gold-300">الشهادات والامتحانات الدولية</Link>
+              <Link to="/presentations" className="hover:text-gold-300">العروض التقديمية التفاعلية</Link>
               <Link to="/instructor/apply" className="hover:text-gold-300">التقديم كمدرب بالأكاديمية</Link>
               <Link to="/privacy" className="hover:text-gold-300">سياسة الخصوصية والشروط</Link>
             </div>

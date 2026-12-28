@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>المذكرة الدراسية الشاملة — الدبلومة المكثفة | EPT Academy</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --navy-950: #051230;
+      --navy-900: #081c4a;
+      --navy-700: #0b2c71;
+      --navy-50: #eef3fc;
+      --gold-400: #f6bc33;
+      --gold-100: #fef0c7;
+      --gold-50: #fff9eb;
+      --teal: #00a8b0;
+      --teal-soft: #e6f9fa;
+      --emerald: #059669;
+      --emerald-soft: #e7f8f1;
+      --indigo: #4f46e5;
+      --indigo-soft: #eef0ff;
+      --rose: #dc2626;
+      --rose-soft: #fef2f2;
+      --ink: #0f172a;
+      --ink-soft: #334155;
+      --muted: #64748b;
+      --border: #dbe3f0;
+      --font: "Cairo", "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-family: var(--font); direction: rtl; color: var(--ink); background: #e8edf5; }
+    body { padding: 14px 12px 60px; line-height: 1.72; }
+    .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+
+    /* Top Sticky Action Bar (sits cleanly above the A4 book, hidden when printing) */
+    .action-bar {
+      position: sticky;
+      top: 10px;
+      max-width: 820px;
+      margin: 0 auto 14px;
+      padding: 10px 14px;
+      background: rgba(8, 28, 74, 0.94);
+      border: 1px solid rgba(246, 188, 51, 0.35);
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 12px 28px rgba(8, 28, 74, 0.22);
+      z-index: 100;
+    }
+    .action-bar-label {
+      color: #f8fafc;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .action-bar-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      appearance: none;
+      border: none;
+      cursor: pointer;
+      text-decoration: none;
+      font-family: var(--font);
+      font-size: 13.5px;
+      font-weight: 800;
+      padding: 10px 18px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 8px 20px rgba(8, 28, 74, 0.22);
+      transition: transform 0.15s;
+    }
+    .btn:hover { transform: translateY(-2px); }
+    .btn-gold { background: var(--gold-400); color: var(--navy-950); }
+    .btn-navy { background: var(--navy-900); color: #ffffff; }
+
+    /* A4 Sheet Container */
+    .book {
+      max-width: 820px;
+      margin: 0 auto;
+      background: #ffffff;
+      box-shadow: 0 20px 60px rgba(8, 28, 74, 0.15);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .cover {
+      min-height: 1040px;
+      background:
+        radial-gradient(circle at 18% 15%, rgba(246, 188, 51, 0.28), transparent 40%),
+        radial-gradient(circle at 85% 85%, rgba(28, 64, 150, 0.45), transparent 48%),
+        linear-gradient(145deg, #051230 0%, #081c4a 55%, #0b2c71 100%);
+      color: #ffffff;
+      padding: 58px 54px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      text-align: center;
+      page-break-after: always;
+      break-after: page;
+    }
+    .cover-logo {
+      width: 190px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 4px solid var(--gold-400);
+      border-radius: 26px;
+      padding: 18px 22px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+    }
+    .cover-logo img { width: 100%; height: auto; display: block; }
+    .cover-badge {
+      display: inline-block;
+      background: var(--gold-400);
+      color: var(--navy-950);
+      font-weight: 900;
+      font-size: 14px;
+      padding: 6px 20px;
+      border-radius: 999px;
+      margin-bottom: 18px;
+    }
+    .cover h1 { font-size: 38px; font-weight: 900; line-height: 1.32; margin-bottom: 14px; }
+    .cover p { font-size: 17px; color: #dbe4f5; max-width: 600px; margin: 0 auto; }
+    .cover-units {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      text-align: right;
+      margin: 28px 0;
+    }
+    .cover-unit-pill {
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(246, 188, 51, 0.35);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+    .cover-footer {
+      border-top: 1px solid rgba(255, 255, 255, 0.16);
+      padding-top: 20px;
+      font-size: 14px;
+      color: #fcd34d;
+      font-weight: 700;
+    }
+
+    /* Inner Sections */
+    .unit {
+      padding: 36px 44px;
+      border-bottom: 1px solid #eef2f7;
+    }
+    .unit-break {
+      page-break-before: always;
+      break-before: page;
+    }
+    .unit-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 3px solid var(--gold-400);
+      padding-bottom: 10px;
+      margin-bottom: 18px;
+      gap: 12px;
+    }
+    .unit-num {
+      display: inline-block;
+      background: var(--navy-900);
+      color: var(--gold-400);
+      font-size: 12.5px;
+      font-weight: 900;
+      padding: 3px 12px;
+      border-radius: 999px;
+      margin-bottom: 4px;
+    }
+    .unit-header h2 { font-size: 24px; font-weight: 900; color: var(--navy-900); line-height: 1.25; }
+    .mini-logo { height: 34px; width: auto; }
+
+    h3 { font-size: 17px; font-weight: 800; color: var(--navy-700); margin: 16px 0 8px; }
+    p { font-size: 14px; color: var(--ink-soft); margin-bottom: 8px; }
+    ul, ol { padding-right: 20px; margin-bottom: 10px; }
+    li { font-size: 13.8px; color: var(--ink-soft); margin-bottom: 4px; }
+
+    .toc { display: grid; grid-template-columns: 1fr; gap: 9px; margin-top: 12px; }
+    .toc-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--navy-50);
+      border: 1px solid var(--border);
+      border-right: 4px solid var(--navy-700);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--navy-900);
+    }
+
+    .box {
+      border-radius: 12px;
+      padding: 13px 16px;
+      margin: 10px 0;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .box-gold { background: var(--gold-50); border-color: #f59e0b; border-right: 5px solid var(--gold-400); }
+    .box-navy { background: var(--navy-900); color: #f8fafc; border-color: var(--navy-900); }
+    .box-navy p, .box-navy li { color: #e2e8f0; }
+    .box-teal { background: var(--teal-soft); border-color: #5eead4; }
+    .box-emerald { background: var(--emerald-soft); border-color: #6ee7b7; }
+    .box-indigo { background: var(--indigo-soft); border-color: #a5b4fc; }
+    .box-rose { background: var(--rose-soft); border-color: #fca5a5; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 10px 0; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 10px 0; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0 14px;
+      font-size: 13px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    th {
+      background: var(--navy-900);
+      color: #ffffff;
+      padding: 8px 10px;
+      text-align: right;
+      font-weight: 800;
+    }
+    td {
+      padding: 7.5px 10px;
+      border: 1px solid var(--border);
+      vertical-align: top;
+      color: var(--ink-soft);
+      font-weight: 600;
+    }
+    tr:nth-child(even) td { background: #f8fafc; }
+
+    code {
+      direction: ltr;
+      unicode-bidi: isolate;
+      display: inline-block;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 12.5px;
+      font-weight: 800;
+      background: #e2e8f0;
+      color: #0f172a;
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+
+    .prompt-card {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-right: 4px solid var(--emerald);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 9px;
+      font-size: 13px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .prompt-card .p-title { font-weight: 800; color: #065f46; margin-bottom: 4px; font-size: 13.5px; }
+    .prompt-card .p-body { background: #ffffff; border: 1px dashed #94a3b8; border-radius: 7px; padding: 8px 10px; color: #0f172a; font-weight: 600; }
+
+    .fill-line {
+      border-bottom: 1.5px dashed #64748b;
+      height: 28px;
+      margin-bottom: 6px;
+    }
+
+    .checklist { list-style: none; padding-right: 0; }
+    .checklist li { display: flex; align-items: flex-start; gap: 8px; padding: 5px 0; border-bottom: 1px dashed #e2e8f0; }
+    .chk-box { width: 16px; height: 16px; border: 2px solid var(--navy-700); border-radius: 4px; flex-shrink: 0; margin-top: 3px; background: #fff; }
+
+    .cert-preview {
+      border: 3px solid var(--gold-400);
+      border-radius: 10px;
+      padding: 5px;
+      background: #fff;
+      max-width: 390px;
+      margin: 10px auto;
+    }
+    .cert-preview img { width: 100%; height: auto; display: block; border-radius: 6px; }
+
+    .handout-footer {
+      text-align: center;
+      padding: 18px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--muted);
+      background: #f8fafc;
+    }
+
+    @media print {
+      @page { size: A4 portrait; margin: 12mm; }
+      body { padding: 0; background: #ffffff; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      body.no-print-allowed * { display: none !important; }
+      body.no-print-allowed::after { content: "التنزيل والطباعة غير متاحين حالياً لهذه المذكرة."; display: block !important; padding: 48px; text-align: center; font-size: 20px; font-weight: 800; color: #0b2c71; direction: rtl; }
+      .action-bar { display: none !important; }
+      .book { max-width: 100%; box-shadow: none; border-radius: 0; }
+      .cover { min-height: 265mm; border-radius: 0; }
+      .unit { padding: 14px 6px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="action-bar">
+    <span class="action-bar-label">📄 المذكرة الدراسية الشاملة — <span dir="ltr" class="ltr">EPT Academy</span> (مقاس <span dir="ltr" class="ltr">A4</span> للطباعة)</span>
+    <div class="action-bar-btns">
+      <button class="btn btn-gold" onclick="window.print()">🖨️ طباعة / حفظ كـ <span dir="ltr" class="ltr">PDF</span></button>
+      <a class="btn btn-navy" style="border:1px solid rgba(255,255,255,0.2);" href="index.html">🏠 البوابة الرئيسية</a>
+    </div>
+  </div>
+
+  <div class="book">
+
+    <!-- COVER PAGE -->
+    <section class="cover">
+      <div class="cover-logo">
+        <img src="./assets/ept-academy-logo.png" alt="شعار أكاديمية EPT" />
+      </div>
+
+      <div>
+        <div class="cover-badge">المذكرة الدراسية الشاملة للطالب • الدبلومة المكثفة</div>
+        <h1>
+          التصميم بـ <span dir="ltr" class="ltr" style="color:#f6bc33;">Canva</span>، الذكاء الاصطناعي،<br />
+          المنتجات الرقمية، البيزنس<br />
+          والعمل الحر
+        </h1>
+        <p>مرجع عملي مرتّب ومبسّط يرافقك أثناء المحاضرتين وبعدهما — يحتوي على الشرح الكامل، الجداول، الاختصارات، قوالب الأوامر الجاهزة، وأوراق العمل التطبيقية.</p>
+
+        <div class="cover-units">
+          <div class="cover-unit-pill">01 • أكاديمية <span dir="ltr" class="ltr">EPT</span>، الاعتمادات والشهادات</div>
+          <div class="cover-unit-pill">02 • دليل <span dir="ltr" class="ltr">Canva</span> الشامل وأسراره</div>
+          <div class="cover-unit-pill">03 • أداتا <span dir="ltr" class="ltr">ChatGPT</span> و&nbsp;<span dir="ltr" class="ltr">NotebookLM</span> عملياً</div>
+          <div class="cover-unit-pill">04 • دليل المنتجات الرقمية والسوق</div>
+          <div class="cover-unit-pill">05 • التسويق، المبيعات والتسعير الذكي</div>
+          <div class="cover-unit-pill">06 • مواقع العمل الحر وخطة ١٤ يوماً</div>
+        </div>
+      </div>
+
+      <div class="cover-footer">
+        <span dir="ltr" class="ltr">Prepared &amp; Presented by Eng. Seif El-Din</span> • أكاديمية <span dir="ltr" class="ltr">EPT (English Plus Technology)</span><br />
+        <span style="color:#dbe4f5;font-weight:600;font-size:13px;">نُعلّم مهارات اليوم — <span dir="ltr" class="ltr">Learn Today .. Build Tomorrow</span> • <span dir="ltr" class="ltr">+20 10 31473069</span></span>
+      </div>
+    </section>
+
+    <!-- TABLE OF CONTENTS -->
+    <section class="unit">
+      <div class="unit-header">
+        <div>
+          <span class="unit-num">الفهرس العام</span>
+          <h2>محتويات المذكرة الدراسية</h2>
+        </div>
+        <img class="mini-logo" src="./assets/ept-academy-logo.png" alt="EPT" />
+      </div>
+      <p>صُمّمت هذه المذكرة لتكون مرجعك العملي السريع: اقرأ كل وحدة بهدوء، واحتفظ بجداول الاختصارات وأوامر الذكاء الاصطناعي، واملأ أوراق العمل بنفسك لتخرج بخطة عمل حقيقية.</p>
+      <div class="toc">
+        <div class="toc-item"><span>الوحدة الأولى: منصة <span dir="ltr" class="ltr">EPT Academy</span>، الاعتمادات، الشهادة والـ <span dir="ltr" class="ltr">CV</span> والـ <span dir="ltr" class="ltr">Portfolio</span></span><span>المحاضرة ١</span></div>
+        <div class="toc-item"><span>الوحدة الثانية: أساسيات وتريكات <span dir="ltr" class="ltr">Canva</span> للمبتدئين والمحترفين</span><span>المحاضرة ١</span></div>
+        <div class="toc-item"><span>الوحدة الثالثة: الذكاء الاصطناعي العملي (<span dir="ltr" class="ltr">ChatGPT</span> + ٦ أوامر جاهزة + <span dir="ltr" class="ltr">NotebookLM</span>)</span><span>المحاضرة ١</span></div>
+        <div class="toc-item"><span>الوحدة الرابعة: دليل المنتجات الرقمية (الأنواع، الخطوات، الأسواق والأسعار)</span><span>المحاضرة ٢</span></div>
+        <div class="toc-item"><span>الوحدة الخامسة: البيزنس (العميل المثالي، التسويق، المبيعات، والتسعير)</span><span>المحاضرة ٢</span></div>
+        <div class="toc-item"><span>الوحدة السادسة: مواقع العمل الحر، قالب العرض الرابح، وخطة عمل ١٤ يوماً</span><span>المحاضرة ٢</span></div>
+      </div>
+      <div class="box box-gold" style="margin-top:16px;">
+        <strong>💡 كيف تحصل على أقصى استفادة من المذكرة؟</strong><br />
+        لا تكتفِ بالقراءة النظرية! بجانب كل وحدة ستجد تطبيقاً عملياً سريعاً أو جدولاً مرجعياً. طبّق خطوة واحدة يومياً لمدة أسبوعين وستلمس الفرق بنفسك.
+      </div>
+    </section>
+
+    <!-- UNIT 1 -->
+    <section class="unit unit-break">
+      <div class="unit-header">
+        <div>
+          <span class="unit-num">الوحدة الأولى • المحاضرة ١</span>
+          <h2>أكاديمية <span dir="ltr" class="ltr">EPT</span>، الاعتمادات، وقيمة الشهادة</h2>
+        </div>
+        <img class="mini-logo" src="./assets/ept-academy-logo.png" alt="EPT" />
+      </div>
+
+      <h3>١. عن منصة <span dir="ltr" class="ltr">EPT Academy</span></h3>
+      <p>أكاديمية <span dir="ltr" class="ltr">EPT (English Plus Technology)</span> منصة تعليمية وتدريبية متكاملة تجمع بين قسم <strong>اللغة الإنجليزية</strong> وقسم <strong>التكنولوجيا</strong> (البرمجة، تصميم الويب، الذكاء الاصطناعي، <span dir="ltr" class="ltr">Canva &amp; Photoshop</span>، الروبوتات و<span dir="ltr" class="ltr">Arduino</span>، <span dir="ltr" class="ltr">ICDL</span>، والبيزنس الرقمي). شعارنا: <strong>«نُعلّم مهارات اليوم — <span dir="ltr" class="ltr">Learn Today .. Build Tomorrow</span>»</strong>.</p>
+
+      <h3>٢. الاعتمادات والشراكات — وما فائدتها العملية لك؟</h3>
+      <p>تتعاون الأكاديمية وتوفر مسارات تأهيل مرتبطة بأبرز المنصات العالمية والعربية:</p>
+      <ul>
+        <li><strong>جهات اعتماد ومسارات دولية:</strong> <span dir="ltr" class="ltr">Google Skillshop</span>، <span dir="ltr" class="ltr">Microsoft Learn</span>، <span dir="ltr" class="ltr">Coursera</span>، <span dir="ltr" class="ltr">Amazon</span>.</li>
+        <li><strong>شركاء المسار المهني والعمل الحر والتجارة:</strong> <span dir="ltr" class="ltr">LinkedIn</span>، <span dir="ltr" class="ltr">Canva</span>، <span dir="ltr" class="ltr">Freelancer</span>، خمسات، كفيل، <span dir="ltr" class="ltr">Wuzzuf</span>، <span dir="ltr" class="ltr">Etsy</span>، <span dir="ltr" class="ltr">Shopify</span>.</li>
+      </ul>
+      <div class="box box-navy">
+        <strong style="color:#f6bc33;">إيه لازمة الاعتمادات دي وهتفيدني في إيه؟</strong>
+        <ol style="margin-top:6px;">
+          <li><strong>الوصول الميسّر والمدعوم:</strong> تقوم <span dir="ltr" class="ltr">EPT Academy</span> بدور المنصة الوسيطة والمؤهلة لتسهيل الوصول للشهادات الدولية بتكلفة مدعومة وميسّرة لدعم المتعلمين.</li>
+          <li><strong>التوجيه الكامل:</strong> إرشادك خطوة بخطوة في التسجيل والاختبار الرسمي دون تشتت أو أخطاء.</li>
+          <li><strong>مصداقية وثقة أعلى:</strong> توثيق إنجازك محلياً ودولياً يرفع وزن سيرتك الذاتية أمام الشركات وعملاء العمل الحر.</li>
+        </ol>
+      </div>
+
+      <h3>٣. المعادلة الذهبية: الشهادة + الـ <span dir="ltr" class="ltr">CV</span> + الـ <span dir="ltr" class="ltr">Portfolio</span></h3>
+      <div class="grid-3">
+        <div class="box box-gold">
+          <strong>🏅 الشهادة الموثقة</strong>
+          <p style="margin-top:4px;font-size:12.8px;">إثبات رسمي لاجتيازك التدريب والاختبار، مزودة برمز <span dir="ltr" class="ltr">QR</span> ورقم <span dir="ltr" class="ltr">ID</span> للتحقق الفوري وإضافتها على <span dir="ltr" class="ltr">LinkedIn</span>.</p>
+        </div>
+        <div class="box box-indigo">
+          <strong>📄 السيرة الذاتية (<span dir="ltr" class="ltr">CV</span>)</strong>
+          <p style="margin-top:4px;font-size:12.8px;">جواز مرورك لمقابلة العمل؛ يعرض مهاراتك وشهاداتك وإنجازاتك بأرقام واضحة ومرتّبة في صفحة أو صفحتين.</p>
+        </div>
+        <div class="box box-teal">
+          <strong>🎨 معرض الأعمال (<span dir="ltr" class="ltr">Portfolio</span>)</strong>
+          <p style="margin-top:4px;font-size:12.8px;">أقوى دليل لإقناع أي عميل! يضم ٥ إلى ٨ نماذج عملية من تنفيذك تثبت مهارتك بالعين المجردة.</p>
+        </div>
+      </div>
+
+      <div class="cert-preview">
+        <img src="./assets/cert-official.jpg" alt="نموذج شهادة EPT Academy الرسمية" />
+      </div>
+      <p style="text-align:center;font-size:12.5px;color:#64748b;"><strong>نموذج الشهادة الرسمية الموثقة من قسم التكنولوجيا في <span dir="ltr" class="ltr">EPT Academy</span></strong></p>
+
+      <h3>٤. قيمة المنتجات والاشتراكات المتاحة في الدورة</h3>
+      <p>تهدف المنتجات الرقمية والاشتراكات المدعومة التي توفرها الأكاديمية (مثل باقات <strong><span dir="ltr" class="ltr">Canva Pro</span></strong> و&nbsp;<strong><span dir="ltr" class="ltr">ChatGPT Plus</span></strong> الاقتصادية للطلاب) إلى إزالة أي عائق تقني أو مادي أمامك، لتتدرّب مباشرة بأدوات المحترفين الكاملة بدون علامات مائية أو قيود.</p>
+    </section>
+
+    <!-- UNIT 2 -->
+    <section class="unit unit-break">
+      <div class="unit-header">
+        <div>
+          <span class="unit-num">الوحدة الثانية • المحاضرة ١</span>
+          <h2>دليل <span dir="ltr" class="ltr">Canva</span> الشامل: الأساسيات والتريكات</h2>
+        </div>
+        <img class="mini-logo" src="./assets/ept-academy-logo.png" alt="EPT" />
+      </div>
+
+      <h3>١. ما هي منصة <span dir="ltr" class="ltr">Canva</span> وفي ماذا نستخدمها؟</h3>
+      <p>منصة تصميم أونلاين سهلة تعتمد على السحب والإفلات (<span dir="ltr" class="ltr">Drag &amp; Drop</span>)، تعمل من المتصفح وتطبيق الهاتف مع حفظ سحابي تلقائي. نستخدمها في تصميم: بوستات السوشيال ميديا، العروض التقديمية، الـ <span dir="ltr" class="ltr">CV</span> والبورتفوليو، المنتجات الرقمية (البلانرز والكتب والقوالب)، اللوجوهات، والفيديوهات القصيرة.</p>
+
+      <h3>٢. المناطق الخمس الرئيسية في واجهة <span dir="ltr" class="ltr">Canva</span></h3>
+      <ol>
+        <li><strong>القائمة الجانبية (يسار الشاشة):</strong> تضم القوالب (<span dir="ltr" class="ltr">Design</span>)، العناصر والأيقونات (<span dir="ltr" class="ltr">Elements</span>)، النصوص (<span dir="ltr" class="ltr">Text</span>)، الهوية (<span dir="ltr" class="ltr">Brand</span>)، والملفات المرفوعة (<span dir="ltr" class="ltr">Uploads</span>).</li>
+        <li><strong>شريط الأدوات العلوي:</strong> يتغير تلقائياً حسب العنصر المحدد (الخط، الحجم، اللون، التأثيرات، الشفافية، والموضع <span dir="ltr" class="ltr">Position</span>).</li>
+        <li><strong>مساحة العمل (<span dir="ltr" class="ltr">Canvas</span>):</strong> صفحة التصميم الفعلية بالمقاس المطلوب.</li>
+        <li><strong>أدوات <span dir="ltr" class="ltr">Magic Studio</span>:</strong> أدوات الذكاء الاصطناعي للتعديل وإزالة الخلفية وتوسيع الصور وتغيير المقاس.</li>
+        <li><strong>زر المشاركة والتنزيل (<span dir="ltr" class="ltr">Share</span>):</strong> للحصول على رابط مشاركة أو تحميل التصميم بالجودة المطلوبة.</li>
+      </ol>
+
+      <h3>٣. القواعد الأربع الذهبية لتصميم احترافي مريح للعين</h3>
+      <div class="grid-2">
+        <div class="box"><strong>🎨 قاعدة الألوان <span dir="ltr" class="ltr">60-30-10</span>:</strong> ٦٠٪ لون خلفية هادئ + ٣٠٪ لون أساسي للهوية + ١٠٪ لون تمييز (<span dir="ltr" class="ltr">Accent</span>) للعناوين المهمة والأزرار.</div>
+        <div class="box"><strong>🔤 الخطوط العربية المتناسقة:</strong> استخدم خطّين كحد أقصى (واحد قوي للعنوان + واحد مريح للنص). أفضل خطوط مجانية: <code>Cairo</code> <code>Tajawal</code> <code>Readex Pro</code> <code>Alexandria</code>.</div>
+        <div class="box"><strong>🌬️ المساحات البيضاء:</strong> اترك فراغاً مريحاً حول النصوص والعناصر ليتنفس التصميم وتصل رسالتك في ٣ ثوانٍ.</div>
+        <div class="box"><strong>📐 المحاذاة والتسلسل البصري:</strong> اجعل العنوان أكبر واضحاً، ثم السطر الفرعي، ثم التفاصيل، وفعّل المساطر والخطوط الإرشادية (<span dir="ltr" class="ltr">Rulers &amp; Guides</span>).</div>
+      </div>
+
+      <h3>٤. جدول الاختصارات السريعة وكلمات البحث السرية</h3>
+      <div class="grid-2">
+        <table>
+          <thead><tr><th>الاختصار</th><th>الوظيفة</th></tr></thead>
+          <tbody>
+            <tr><td><code>T</code></td><td>إضافة مربع نص</td></tr>
+            <tr><td><code>R</code> / <code>C</code> / <code>L</code></td><td>مستطيل / دائرة / خط</td></tr>
+            <tr><td><code>/</code></td><td>البحث السريع السحري (<span dir="ltr" class="ltr">Magic</span>)</td></tr>
+            <tr><td><code>Ctrl + D</code></td><td>تكرار العنصر المحدد</td></tr>
+            <tr><td><code>Ctrl + G</code></td><td>تجميع العناصر (<span dir="ltr" class="ltr">Group</span>)</td></tr>
+            <tr><td><code>Ctrl + K</code></td><td>إضافة رابط قابل للنقر</td></tr>
+          </tbody>
+        </table>
+        <table>
+          <thead><tr><th>كلمة البحث في <span dir="ltr" class="ltr">Elements</span></th><th>النتيجة</th></tr></thead>
+          <tbody>
+            <tr><td><code>gradient blob</code></td><td>خلفيات متدرجة ناعمة</td></tr>
+            <tr><td><code>soft shadow</code></td><td>ظلال واقعية للعناصر</td></tr>
+            <tr><td><code>3d icon</code></td><td>أيقونات ثلاثية الأبعاد</td></tr>
+            <tr><td><code>paper texture</code></td><td>خامات ورقية فخمة</td></tr>
+            <tr><td><code>mockup</code></td><td>قوالب عرض على كتب/شاشات</td></tr>
+            <tr><td><code>minimal frame</code></td><td>إطارات نظيفة للصور</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>٥. تريكات <span dir="ltr" class="ltr">Magic Studio</span> + دليل التصدير الصحيح</h3>
+      <ul>
+        <li><strong><span dir="ltr" class="ltr">BG Remover</span>:</strong> إزالة خلفية أي صورة بضغطة واحدة. | <strong><span dir="ltr" class="ltr">Magic Eraser</span>:</strong> مسح العناصر غير المرغوبة.</li>
+        <li><strong><span dir="ltr" class="ltr">Magic Grab</span>:</strong> فصل الشخص أو المنتج وتحريكه. | <strong><span dir="ltr" class="ltr">Magic Expand</span>:</strong> توسيع الصورة لتناسب مقاساً آخر.</li>
+        <li><strong>تريكات احترافية إضافية:</strong> استخدم <span dir="ltr" class="ltr">Photo Colors</span> لاستخراج ألوان الصورة، و<span dir="ltr" class="ltr">Copy Style</span> لنسخ التنسيق، و<span dir="ltr" class="ltr">Position → Layers</span> لترتيب الطبقات مع قفل الخلفية (<span dir="ltr" class="ltr">Lock</span>).</li>
+      </ul>
+      <table>
+        <thead><tr><th>الصيغة</th><th>أفضل استخدام</th><th>ملاحظة مهمة</th></tr></thead>
+        <tbody>
+          <tr><td><code>PNG</code></td><td>بوستات السوشيال واللوجوهات</td><td>أعلى وضوح + خيار الخلفية الشفافة</td></tr>
+          <tr><td><code>JPG</code></td><td>الصور على الويب والملفات الخفيفة</td><td>حجم صغير وسريع الإرسال</td></tr>
+          <tr><td><code>PDF Standard</code></td><td>المنتجات الرقمية والـ <span dir="ltr" class="ltr">CV</span></td><td>يحافظ على الروابط القابلة للنقر للشاشات</td></tr>
+          <tr><td><code>PDF Print</code></td><td>الطباعة الورقية والبنرات</td><td>فعّل خيار ألوان <code>CMYK</code> للطباعة الدقيقة</td></tr>
+          <tr><td><code>MP4</code></td><td>الريلز والفيديوهات المتحركة</td><td>تصدير فيديو عالي الجودة</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- UNIT 3 -->
+    <section class="unit unit-break">
+      <div class="unit-header">
+        <div>
+          <span class="unit-num">الوحدة الثالثة • المحاضرة ١</span>
+          <h2>الذكاء الاصطناعي العملي: <span dir="ltr" class="ltr">ChatGPT</span> و&nbsp;<span dir="ltr" class="ltr">NotebookLM</span></h2>
+        </div>
+        <img class="mini-logo" src="./assets/ept-academy-logo.png" alt="EPT" />
+      </div>
+
+      <h3>١. معادلة الأمر الذهبي في <span dir="ltr" class="ltr">ChatGPT (R.T.C.F)</span></h3>
+      <div class="grid-2">
+        <div class="box box-navy"><strong>R — <span dir="ltr" class="ltr">Role</span> (الدور):</strong><p>حدد الشخصية والخبرة: «تصرّف كخبير تسويق رقمي».</p></div>
+        <div class="box box-emerald"><strong>T — <span dir="ltr" class="ltr">Task</span> (المهمة):</strong><p>حدد المطلوب بدقة: «اكتب خطة محتوى لمدة ٧ أيام».</p></div>
+        <div class="box box-gold"><strong>C — <span dir="ltr" class="ltr">Context</span> (السياق):</strong><p>وضّح الجمهور، السعر، المشكلة، والبلد.</p></div>
+        <div class="box box-indigo"><strong>F — <span dir="ltr" class="ltr">Format</span> (شكل المخرج):</strong><p>جدول، نقاط، لهجة مصرية مهذبة، أو عدد كلمات.</p></div>
+      </div>
+
+      <h3>٢. ستة قوالب أوامر (<span dir="ltr" class="ltr">Prompts</span>) جاهزة للنسخ والاستخدام فوراً</h3>
+      <div class="prompt-card">
+        <div class="p-title">١) توليد أفكار منتجات رقمية مربحة</div>
+        <div class="p-body">تصرّف كخبير منتجات رقمية. اقترح عليّ ١٠ أفكار لمنتجات رقمية سهلة التنفيذ على <span dir="ltr" class="ltr">Canva</span> موجهة لـ [اكتب الفئة: مثلاً طلاب الجامعة / المدرسين / عيادات الأسنان]. رتبها في جدول يوضح: اسم المنتج، المشكلة التي يحلها، السعر المقترح في مصر، وصعوبة التنفيذ.</div>
+      </div>
+      <div class="prompt-card">
+        <div class="p-title">٢) كتابة بوست تسويقي جذاب</div>
+        <div class="p-body">تصرّف ككاتب إعلانات محترف. اكتب بوست فيسبوك/إنستغرام للترويج لمنتج [اسم المنتج] بسعر [السعر] موجه لـ [الجمهور] الذي يعاني من [المشكلة]. ابدأ بسطر افتتاحي قوي (هوك)، ثم ٣ فوائد عملية (نتائج وليست مواصفات)، واختم بدعوة واضحة للشراء بلهجة مصرية مهذبة.</div>
+      </div>
+      <div class="prompt-card">
+        <div class="p-title">٣) بناء فهرس كتاب إلكتروني (<span dir="ltr" class="ltr">eBook</span>)</div>
+        <div class="p-body">تصرّف كمدرب ومؤلف متخصص. صمّم لي هيكلاً عملياً لكتيّب رقمي من ٢٠ صفحة بعنوان [العنوان] يساعد المبتدئ على [النتيجة]. قسّمه إلى ٥ فصول قصيرة، ومع كل فصل اذكر الهدف والتطبيق العملي السريع.</div>
+      </div>
+      <div class="prompt-card">
+        <div class="p-title">٤) تحسين السيرة الذاتية (<span dir="ltr" class="ltr">CV</span>)</div>
+        <div class="p-body">تصرّف كمدير موارد بشرية (<span dir="ltr" class="ltr">HR</span>). سألصق لك نبذة مهاراتي وخبراتي الآن. أعد صياغتها لتكون قوية، مختصرة، تركز على الإنجازات والأرقام، وتناسب التقديم على وظيفة [المسمى الوظيفي] في مصر والخليج.</div>
+      </div>
+      <div class="prompt-card">
+        <div class="p-title">٥) كتابة مسودة عرض عمل حر (<span dir="ltr" class="ltr">Proposal</span>)</div>
+        <div class="p-body">تصرّف كفريلانسر محترف يكتب عروضاً عالية القبول. هذا وصف مشروع العميل: [الصق الوصف]. اكتب عرضاً مخصصاً من ٥ جمل فقط: تحية مخصصة + إعادة صياغة المشكلة + خطة حل مختصرة + مكان لرابط أعمالي + سؤال ذكي للعميل. تجنب الكليشيهات!</div>
+      </div>
+      <div class="prompt-card">
+        <div class="p-title">٦) تلخيص مذاكرة أو موضوع صعب</div>
+        <div class="p-body">تصرّف كمعلّم مبدع يبسّط أصعب المفاهيم. اشرح لي درس [اسم الموضوع] وكأنني أسمعه لأول مرة: استخدم مثالاً من الحياة اليومية، ثم لخصه في ٥ نقاط، ثم اختبرني بـ ٥ أسئلة اختيار من متعدد مع الإجابات.</div>
+      </div>
+
+      <h3>٣. دليلك العملي لـ <span dir="ltr" class="ltr">NotebookLM</span> (كنز جوجل المجاني)</h3>
+      <div class="box box-indigo">
+        <p><strong>الرابط:</strong> <code>notebooklm.google</code> — يعمل مجاناً بحساب <span dir="ltr" class="ltr">Google</span>.</p>
+        <p><strong>الفكرة العبقريّة:</strong> خلافاً لبرامج الـ <span dir="ltr" class="ltr">AI</span> التي تجيب من ذاكرة الإنترنت العامة، يعتمد <span dir="ltr" class="ltr">NotebookLM</span> <strong>حصرياً على المصادر التي ترفعها أنت</strong> (ملفات <span dir="ltr" class="ltr">PDF</span>، روابط <span dir="ltr" class="ltr">YouTube</span>، صفحات ويب، <span dir="ltr" class="ltr">Google Docs / Slides</span>، وصوتيات)، ويضع لك أرقام استشهادات (<span dir="ltr" class="ltr">Citations</span>) تضغط عليها لتصل للمعلومة الأصلية!</p>
+        <ul>
+          <li><strong><span dir="ltr" class="ltr">Audio Overview</span>:</strong> يحوّل ملفاتك لحلقة بودكاست شيّقة بين مذيعين يمكنك مقاطعتهما وسؤالهما.</li>
+          <li><strong><span dir="ltr" class="ltr">Mind Maps</span>:</strong> يبني خريطة ذهنية بصرية متفرعة لفهم أي منهج بسرعة.</li>
+          <li><strong><span dir="ltr" class="ltr">Study Guides &amp; FAQ</span>:</strong> ملخصات، أسئلة متوقعة، ومصطلحات جاهزة للمذاكرة أو التدريس.</li>
+          <li><strong>صناعة المنتجات الرقمية:</strong> ارفع ٣–٥ مراجع موثوقة واطلب بناء هيكل دليل عملي متكامل ومنظم.</li>
+        </ul>
+      </div>
+
+      <h3>٤. المثلث الذهبي للإنتاجية</h3>
+      <p style="font-weight:700;color:#0b2c71;background:#eef3fc;padding:10px 14px;border-radius:10px;text-align:center;">
+        ١. ابحث ولخّص بدقة في <strong><span dir="ltr" class="ltr">NotebookLM</span></strong> &nbsp;←&nbsp; ٢. طوّر الصياغة والتسويق في <strong><span dir="ltr" class="ltr">ChatGPT</span></strong> &nbsp;←&nbsp; ٣. صمّم وغلّف باحتراف في <strong><span dir="ltr" class="ltr">Canva</span></strong>
+      </p>
+    </section>
+
+    <!-- UNIT 4 -->
+    <section class="unit unit-break">
+      <div class="unit-header">
+        <div>
+          <span class="unit-num">الوحدة الرابعة • المحاضرة ٢</span>
+          <h2>دليل المنتجات الرقمية والسوق</h2>
+        </div>
+        <img class="mini-logo" src="./assets/ept-academy-logo.png" alt="EPT" />
+      </div>
+
+      <h3>١. ما هو المنتج الرقمي؟ (مقارنة سريعة)</h3>
+      <p>المنتج الرقمي هو أصل غير ملموس يُنشأ مرة واحدة ويُباع مراراً بتسليم إلكتروني فوري (ملف، قالب، دليل، كورس، أو حزمة أوامر).</p>
+      <table>
+        <thead><tr><th>المعيار</th><th>المنتج المادي</th><th>المنتج الرقمي</th></tr></thead>
+        <tbody>
+          <tr><td>رأس المال المطلوب</td><td>مرتفع (بضاعة وخامات وتخزين)</td><td>شبه صفري (وقتك وأدواتك فقط)</td></tr>
+          <tr><td>التكلفة مع كل بيعة جديدة</td><td>تتكرر مع كل قطعة</td><td>صفر تقريباً!</td></tr>
+          <tr><td>هامش الربح</td><td>متوسط (٢٠٪ – ٤٠٪ غالباً)</td><td>مرتفع جداً (٨٠٪ – ٩٥٪)</td></tr>
+          <tr><td>الشحن والمخزون</td><td>شحن وتلف ومرتجعات</td><td>تسليم فوري ولا ينفد أبداً</td></tr>
+          <tr><td>نطاق البيع</td><td>محدود جغرافياً غالباً</td><td>مصر والخليج والعالم ٢٤/٧</td></tr>
+        </tbody>
+      </table>
+
+      <h3>٢. أشهر ٦ أنواع + خطوات الصناعة الخمس</h3>
+      <p><strong>الأنواع الأعلى طلباً:</strong> (١) قوالب <span dir="ltr" class="ltr">Canva</span> · (٢) البلانرز والـ <span dir="ltr" class="ltr">Trackers</span> · (٣) الكتب الإلكترونية المختصرة · (٤) قوالب <span dir="ltr" class="ltr">Notion &amp; Excel</span> · (٥) حزم أوامر الـ <span dir="ltr" class="ltr">AI (Prompt Packs)</span> · (٦) أوراق العمل والورش المصغرة.</p>
+      <div class="box box-gold">
+        <strong>خطوات تصنيع منتجك الأول في أسبوع واحد:</strong><br />
+        ١. اكتشف مشكلة متكررة → ٢. تأكد أن الناس تبحث عنها وتشتريها → ٣. ابنِ المحتوى بـ <span dir="ltr" class="ltr">NotebookLM + ChatGPT</span> → ٤. صمّمه وغلّفه بـ <span dir="ltr" class="ltr">Mockups</span> احترافية في <span dir="ltr" class="ltr">Canva</span> → ٥. ارفعه على رابط آمن وحدد وسيلة الدفع.
+      </div>
+
+      <h3>٣. أين تُباع المنتجات الرقمية وبكم؟</h3>
+      <table>
+        <thead><tr><th>السوق</th><th>أشهر المنصات وطرق الدفع</th><th>نطاقات الأسعار الواقعية</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><strong>المحلي والعربي</strong></td>
+            <td>السوشيال ميديا (فودافون كاش / إنستاباي)، <span dir="ltr" class="ltr">EasyOrders</span>، سلة / زد، خمسات وكفيل</td>
+            <td>بلانر/قالب <span dir="ltr" class="ltr">CV</span>: ٥٠–١٢٠ ج.م<br />كتاب/٢٠ قالب: ١٥٠–٣٠٠ ج.م<br />باقة شاملة: ٣٠٠–٧٠٠+ ج.م</td>
+          </tr>
+          <tr>
+            <td><strong>العالمي (دولار)</strong></td>
+            <td><span dir="ltr" class="ltr">Gumroad</span>، <span dir="ltr" class="ltr">Payhip</span>، <span dir="ltr" class="ltr">Etsy</span>، <span dir="ltr" class="ltr">Creative Market</span>، <span dir="ltr" class="ltr">Amazon KDP</span></td>
+            <td>قالب مفرد: <span dir="ltr" class="ltr">$5 – $12</span><br />حزمة قوالب: <span dir="ltr" class="ltr">$15 – $29</span><br />باقة <span dir="ltr" class="ltr">Bundle</span>: <span dir="ltr" class="ltr">$30 – $59+</span></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>٤. سر التخصص الذكي (<span dir="ltr" class="ltr">Niche</span>)</h3>
+      <div class="grid-2">
+        <div class="box box-rose"><strong>❌ عام جداً:</strong> «بلانر يومي للجميع» أو «قوالب لكل المجالات» ← منافسة ضخمة وسعر مكسور.</div>
+        <div class="box box-emerald"><strong>✅ متخصّص:</strong> «بلانر مذاكرة لطلاب الثانوية» أو «٣٠ قالب لعيادات الأسنان» ← ثقة فورية وسعر أعلى ٣ مرات!</div>
+      </div>
+    </section>
+
+    <!-- UNIT 5 -->
+    <section class="unit unit-break">
+      <div class="unit-header">
+        <div>
+          <span class="unit-num">الوحدة الخامسة • المحاضرة ٢</span>
+          <h2>البيزنس: استهداف السوق، التسويق، المبيعات، والتسعير</h2>
+        </div>
+        <img class="mini-logo" src="./assets/ept-academy-logo.png" alt="EPT" />
+      </div>
+
+      <h3>١. ورقة عمل: بطاقة العميل المثالي (<span dir="ltr" class="ltr">Buyer Persona</span>)</h3>
+      <div class="box">
+        <p style="margin-bottom:4px;"><strong>١. مَن هو عميلي؟</strong> (العمر، الدراسة/الوظيفة، القدرة الشرائية):</p><div class="fill-line"></div>
+        <p style="margin-bottom:4px;"><strong>٢. ما أكبر مشكلة أو ألم يواجهه يومياً؟</strong></p><div class="fill-line"></div>
+        <p style="margin-bottom:4px;"><strong>٣. ما النتيجة التي يتمنى الوصول إليها؟</strong></p><div class="fill-line"></div>
+        <p style="margin-bottom:4px;"><strong>٤. أين يقضي وقته أونلاين؟</strong> (تيك توك / إنستغرام / فيسبوك / لينكدإن):</p><div class="fill-line"></div>
+        <p style="margin-bottom:4px;"><strong>٥. ما أكبر خوف أو اعتراض يمنعه من الشراء؟</strong></p><div class="fill-line"></div>
+      </div>
+
+      <h3>٢. التسويق بالمحتوى بميزانية صفر + قمع التسويق</h3>
+      <ul>
+        <li><strong>توزيع المحتوى الذهبي:</strong> <strong>٤٠٪ تعليمي وقيمة عملية</strong> + <strong>٣٠٪ كواليس وقصص وتجارب</strong> + <strong>٢٠٪ نتائج وآراء عملاء</strong> + <strong>١٠٪ عرض بيعي مباشر</strong>.</li>
+        <li><strong>الهدية المجانية (<span dir="ltr" class="ltr">Lead Magnet</span>):</strong> قدّم عيّنة مجانية عالية القيمة لبناء الثقة وجلب عملاء مهتمين فعلاً.</li>
+        <li><strong>قمع التسويق (٤ مراحل):</strong> (١) الجذب والوعي ← (٢) الثقة والاهتمام ← (٣) التحويل والبيع ← (٤) الولاء والترشيح.</li>
+      </ul>
+
+      <h3>٣. فن البيع: المواصفات vs النتائج</h3>
+      <div class="grid-2">
+        <div class="box box-rose"><strong>❌ لا تبع المواصفات (<span dir="ltr" class="ltr">Features</span>):</strong><br />«ملف <span dir="ltr" class="ltr">PDF</span> ٤٠ صفحة مصمم بخطوط جميلة».</div>
+        <div class="box box-emerald"><strong>✅ بِع النتيجة والتحوّل (<span dir="ltr" class="ltr">Benefits</span>):</strong><br />«دليل عملي يوفّر عليك شهرين من التشتت ويجهزك لإطلاق أول منتج في أسبوع!».</div>
+      </div>
+      <p><strong>خطوات محادثة البيع الأربع:</strong> (١) اسمع وافهم المشكلة ← (٢) اربط الحل بهدف العميل ← (٣) عالج الاعتراضات بهدوء (السعر/الوقت/الثقة) ← (٤) اختم بخطوة شراء واضحة وسهلة (<span dir="ltr" class="ltr">CTA</span>).</p>
+
+      <h3>٤. استراتيجيات وحيل التسعير الذكية</h3>
+      <ul>
+        <li><strong>تجنّب ٣ أخطاء:</strong> التسعير الأرخص دائماً، التخمين العشوائي، والخجل من قول السعر.</li>
+        <li><strong>الطرق الصحيحة:</strong> التكلفة والوقت (الحد الأدنى) · دراسة المنافسين (البوصلة) · <strong>التسعير حسب القيمة (<span dir="ltr" class="ltr">Value-Based</span>)</strong> وهو الأعلى ربحية.</li>
+        <li><strong>٤ حيل نفسية:</strong> نظام الباقات الثلاثية (أساسية | <strong>ذهبية الأكثر طلباً</strong> | <span dir="ltr" class="ltr">VIP</span>) · نهاية الرقم <span dir="ltr" class="ltr">9</span> (مثل ١٩٩ بدلاً من ٢٠٠) · الباقات المجمّعة (<span dir="ltr" class="ltr">Bundles</span>) · عرض الإطلاق المبكر (<span dir="ltr" class="ltr">Early Bird</span>).</li>
+      </ul>
+    </section>
+
+    <!-- UNIT 6 -->
+    <section class="unit unit-break">
+      <div class="unit-header">
+        <div>
+          <span class="unit-num">الوحدة السادسة • المحاضرة ٢</span>
+          <h2>مواقع العمل الحر وخطة أول ١٤ يوماً</h2>
+        </div>
+        <img class="mini-logo" src="./assets/ept-academy-logo.png" alt="EPT" />
+      </div>
+
+      <h3>١. مقارنة أشهر منصات العمل الحر</h3>
+      <table>
+        <thead><tr><th>التصنيف</th><th>المنصة</th><th>الأنسب لـ</th></tr></thead>
+        <tbody>
+          <tr><td rowspan="3"><strong>عربية (الأسهل للبداية)</strong></td><td>خمسات (<span dir="ltr" class="ltr">Khamsat</span>)</td><td>الخدمات المصغرة (تبدأ من ٥$) وبناء أول تقييمات</td></tr>
+          <tr><td>مستقل (<span dir="ltr" class="ltr">Mostaql</span>)</td><td>المشاريع الكاملة والمتوسطة عبر تقديم عروض</td></tr>
+          <tr><td>كفيل (<span dir="ltr" class="ltr">Kafiil</span>)</td><td>يجمع الخدمات + المشاريع + بيع المنتجات الرقمية</td></tr>
+          <tr><td rowspan="2"><strong>عالمية (دولار)</strong></td><td><span dir="ltr" class="ltr">Fiverr / Upwork</span></td><td>باقات جاهزة أو عقود دولية طويلة ومرتفعة العائد</td></tr>
+          <tr><td><span dir="ltr" class="ltr">Freelancer.com</span></td><td>المشاريع والمسابقات التصميمية لبناء خبرتك</td></tr>
+          <tr><td><strong>مباشر (صفر عمولة)</strong></td><td><span dir="ltr" class="ltr">LinkedIn / Behance</span></td><td>عرض أعمالك وشهاداتك وجذب العملاء مباشرة</td></tr>
+        </tbody>
+      </table>
+
+      <h3>٢. المتطلبات الخمسة + التحذيرات الأربعة</h3>
+      <div class="grid-2">
+        <div class="box box-emerald">
+          <strong>✅ المتطلبات الـ ٥ الأساسية</strong>
+          <ul>
+            <li>مهارة محددة ومتخصصة</li>
+            <li>معرض أعمال (<span dir="ltr" class="ltr">Portfolio</span>) من ٥–٨ نماذج</li>
+            <li>بروفايل موثق وأغلفة خدمات احترافية</li>
+            <li>وسيلة استلام أرباح (فودافون كاش/إنستاباي · <span dir="ltr" class="ltr">PayPal/Payoneer</span>/بنك)</li>
+            <li>تواصل مهذب والتزام صارم بالمواعيد</li>
+          </ul>
+        </div>
+        <div class="box box-rose">
+          <strong>⚠️ ٤ أخطاء تحظر أو تدمر حسابك</strong>
+          <ul>
+            <li>طلب التواصل أو الدفع خارج المنصة قبل التعاقد</li>
+            <li>نسخ ولصق عروض عامة مكررة</li>
+            <li>التسعير المنهار أو غير المنطقي</li>
+            <li>التأخر في التسليم أو تجاهل رسائل العميل</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>٣. قالب العرض الرابح (<span dir="ltr" class="ltr">Proposal Template</span>) — انسخه واملأ الفراغات</h3>
+      <div class="prompt-card">
+        <div class="p-title">✉️ نموذج جاهز للتقديم على المشاريع</div>
+        <div class="p-body">
+          أهلاً أستاذ/ة [اسم العميل]، قرأت تفاصيل مشروعك الخاص بـ [اسم المشروع] بعناية.<br />
+          فهمت أنك تحتاج إلى [أعد صياغة المشكلة أو الهدف في سطر واحد] بحيث يحقق [النتيجة المطلوبة].<br />
+          خطتي للتنفيذ: (١) [الخطوة الأولى] ← (٢) [الخطوة الثانية] ← (٣) التسليم النهائي مع الملفات القابلة للتعديل خلال [عدد الأيام].<br />
+          هذه عيّنتان مشابهتان من أعمالي السابقة: [رابط ١] — [رابط ٢].<br />
+          سؤال سريع قبل أن نبدأ: [سؤال ذكي يوضح اهتمامك وفهمك للتفاصيل]؟<br />
+          يسعدني العمل معك! — [اسمك]
+        </div>
+      </div>
+
+      <h3>٤. خطة عمل أول ١٤ يوماً بعد الدبلومة (ضع علامة ✓ عند الإنجاز)</h3>
+      <div class="box box-gold">
+        <ul class="checklist">
+          <li><span class="chk-box"></span><span><strong>اليوم ١–٢:</strong> تحديد التخصص (<span dir="ltr" class="ltr">Niche</span>) وملء بطاقة العميل المثالي أعلاه.</span></li>
+          <li><span class="chk-box"></span><span><strong>اليوم ٣:</strong> تصميم ٣ إلى ٥ نماذج قوية على <span dir="ltr" class="ltr">Canva</span> لوضعها في البورتفوليو.</span></li>
+          <li><span class="chk-box"></span><span><strong>اليوم ٤–٥:</strong> بناء أول منتج رقمي باستخدام <span dir="ltr" class="ltr">NotebookLM + ChatGPT</span>.</span></li>
+          <li><span class="chk-box"></span><span><strong>اليوم ٦:</strong> تغليف المنتج بـ <span dir="ltr" class="ltr">Mockups</span> احترافية وتصديره بصيغة <code>PDF Standard</code>.</span></li>
+          <li><span class="chk-box"></span><span><strong>اليوم ٧:</strong> تجهيز وتوثيق حساب خمسات أو كفيل + إضافة شهادتك الموثقة على <span dir="ltr" class="ltr">LinkedIn</span>.</span></li>
+          <li><span class="chk-box"></span><span><strong>اليوم ٨–٩:</strong> نشر أول محتويين تعليميين + تقديم عيّنة مجانية (<span dir="ltr" class="ltr">Lead Magnet</span>).</span></li>
+          <li><span class="chk-box"></span><span><strong>اليوم ١٠–١١:</strong> نشر محتويين إضافيين + إرسال ١٠ عروض مخصّصة باستخدام القالب أعلاه.</span></li>
+          <li><span class="chk-box"></span><span><strong>اليوم ١٢–١٤:</strong> مراجعة الردود، تحسين التغليف أو الباقات الثلاثية، والاحتفال بأول نتيجة! 🎉</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <div class="handout-footer">
+      أكاديمية <span dir="ltr" class="ltr">EPT (English Plus Technology)</span> • <span dir="ltr" class="ltr">Prepared by Eng. Seif El-Din</span> • هاتف: <span dir="ltr" class="ltr">+20 10 31473069</span><br />
+      نُعلّم مهارات اليوم — <span dir="ltr" class="ltr">Learn Today .. Build Tomorrow</span>
+    </div>
+
+  </div>
+
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var isEmbed = params.get('embed') === '1';
+      var noDownload = params.get('nodownload') === '1';
+      if (isEmbed) {
+        document.querySelectorAll('.action-bar a[href="index.html"]').forEach(function (a) { a.style.display = 'none'; });
+      }
+      if (window.location.protocol !== 'file:' && window.location.port !== '4179') {
+        var grant = null;
+        try {
+          var raw = sessionStorage.getItem('ept_pres_grant_intensive-diploma');
+          if (raw) {
+            var p = JSON.parse(raw);
+            if (p && p.granted && (Date.now() - (p.ts || 0)) < 12 * 60 * 60 * 1000) grant = p;
+          }
+        } catch (e) {}
+        if (!grant) {
+          window.location.replace('/presentations/intensive-diploma');
+          return;
+        }
+        if (!grant.isAdmin && !grant.allowDownload) noDownload = true;
+      }
+      if (noDownload) {
+        document.body.classList.add('no-print-allowed');
+        var printBtns = document.querySelectorAll('.action-bar button');
+        printBtns.forEach(function (b) { b.style.display = 'none'; });
+        window.addEventListener('keydown', function (ev) {
+          if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'p' || ev.key === 'P')) ev.preventDefault();
+        }, true);
+      }
+    })();
+  </script>
+</body>
+</html>
