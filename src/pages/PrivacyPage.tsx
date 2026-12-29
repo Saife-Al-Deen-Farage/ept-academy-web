@@ -53,6 +53,16 @@ export function PrivacyPage() {
             التسجيل بموافقة ومتابعة ولي الأمر.
           </p>
         </section>
+
+        <section className="space-y-1.5">
+          <h2 className="text-base font-bold text-navy-950">6. سياسة تعدد الحسابات والشفافية (Fair Use &amp; Account Limit)</h2>
+          <p>
+            حرصاً على شفافية الأعداد الحقيقية للمستخدمين وضمان وصول الخدمات والمنح والنقاط لمستحقيها، يُسمح بحد أقصى
+            حسابين (بريدين إلكترونيين) فقط من نفس الجهاز. في حال تسجيل أكثر من حسابين من نفس الجهاز، تحتفظ الإدارة
+            بحق مراجعة وحذف الحسابات المكررة أو غير النشطة دورياً، مع الحفاظ الكامل على الحساب الأساسي للمستخدم
+            ودوراته وشهاداته المعتمدة.
+          </p>
+        </section>
       </Card>
 
       <Card className="space-y-4 text-sm leading-relaxed text-navy-800" dir="ltr">
@@ -98,6 +108,16 @@ export function PrivacyPage() {
               safealdeenfarage@gmail.com
             </a>{' '}
             or contacting support at +201003164911.
+          </p>
+        </section>
+
+        <section className="space-y-1">
+          <h3 className="font-bold text-navy-950">5. Fair Use &amp; Account Limit Policy</h3>
+          <p>
+            To keep user statistics authentic and ensure scholarships, points, and services reach genuine learners,
+            a maximum of two accounts (email addresses) is permitted per device. Duplicate or inactive accounts
+            exceeding this limit may be reviewed and removed periodically while preserving the user&apos;s primary
+            account, courses, and issued certificates.
           </p>
         </section>
       </Card>

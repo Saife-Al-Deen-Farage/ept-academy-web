@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Mail } from 'lucide-react'
+import { Mail, ShieldCheck } from 'lucide-react'
 import { OAuthButtons } from '@/components/OAuthButtons'
 import { BrandLogo } from '@/components/ui/BrandLogo'
 import { Button } from '@/components/ui/Button'
@@ -129,6 +129,17 @@ export function SignUpPage() {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="flex items-start gap-2.5 rounded-2xl border border-gold-300 bg-gold-50/70 p-3.5 text-xs leading-relaxed text-navy-900">
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-gold-700" />
+              <div className="space-y-0.5">
+                <p className="font-extrabold text-navy-950">تنبيه تنظيمي لضمان الشفافية وتكافؤ الفرص</p>
+                <p>
+                  يُسمح بحد أقصى حسابين (بريدين إلكترونيين) فقط من نفس الجهاز. في حال تسجيل أكثر من حسابين، يتم مراجعة
+                  وحذف الحسابات المكررة دورياً لضمان شفافية الأعداد الحقيقية ووصول الخدمات والمنح لمستحقيها، مع الحفاظ
+                  الكامل على حسابك الأساسي.
+                </p>
+              </div>
+            </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <Input
                 label="الاسم الكامل"
