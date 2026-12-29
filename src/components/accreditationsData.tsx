@@ -144,22 +144,6 @@ export const CURATED_ACCREDITATIONS: AccreditationItem[] = [
     ),
   },
   {
-    id: 'curated-new-valley',
-    nameAr: 'الوادي الجديد',
-    nameEn: 'New Valley Event',
-    subtitle: 'بروتوكول تعاون تدريبي لطلاب الوادي',
-    kind: 'partner',
-    badgeLabel: 'بروتوكول تعاون',
-    url: '/new-valley',
-    logo: (
-      <svg className="h-7 w-7" viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="12" r="10" fill="#0B2C71" />
-        <path d="M5 15.5Q9 11 12 13.5T19 10.5" stroke="#F6BC33" strokeWidth="2.1" fill="none" strokeLinecap="round" />
-        <circle cx="15.5" cy="8" r="2.2" fill="#F6BC33" />
-      </svg>
-    ),
-  },
-  {
     id: 'curated-freelancer',
     nameAr: 'فري لانسر',
     nameEn: 'Freelancer',
