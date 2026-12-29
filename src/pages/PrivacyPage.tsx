@@ -44,8 +44,7 @@ export function PrivacyPage() {
             تعديل بياناتك أو حذف حسابك نهائياً عبر التواصل معنا على{' '}
             <a href={`mailto:${officialEmail}`} className="font-bold text-navy-950 underline" dir="ltr">
               {officialEmail}
-            </a>{' '}
-            أو واتساب <span dir="ltr">+201003164911</span>.
+            </a>.
           </p>
         </section>
 
@@ -110,8 +109,7 @@ export function PrivacyPage() {
             emailing{' '}
             <a href={`mailto:${officialEmail}`} className="font-bold text-navy-950 underline">
               {officialEmail}
-            </a>{' '}
-            or contacting support at +201003164911.
+            </a>.
           </p>
         </section>
 
