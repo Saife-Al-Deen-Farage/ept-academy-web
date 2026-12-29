@@ -12,6 +12,7 @@ import {
   Menu,
   Moon,
   RefreshCw,
+  ShieldCheck,
   Sun,
   User,
   X,
@@ -125,6 +126,22 @@ export function Layout() {
       return []
     }
   })
+  const [policyNoticeDismissed, setPolicyNoticeDismissed] = useState<boolean>(() => {
+    try {
+      return typeof window !== 'undefined' && localStorage.getItem('ept_policy_2acc_dismissed_v1') === '1'
+    } catch {
+      return false
+    }
+  })
+
+  function dismissPolicyNotice() {
+    setPolicyNoticeDismissed(true)
+    try {
+      localStorage.setItem('ept_policy_2acc_dismissed_v1', '1')
+    } catch {
+      // ignore
+    }
+  }
 
   const [noticeNowTick, setNoticeNowTick] = useState(() => Date.now())
   const activeTopNotice =
@@ -545,7 +562,49 @@ export function Layout() {
         </AnimatePresence>
       </header>
 
-      {user && !isAdmin && activeTopNotice && (
+      {!location.pathname.startsWith('/admin') && !policyNoticeDismissed && (
+        <div className="border-b border-gold-400/50 bg-gradient-to-l from-navy-950 via-navy-900 to-navy-950 px-4 py-2.5 text-white shadow-sm print:hidden">
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
+            <div className="flex min-w-0 items-start gap-2.5">
+              <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gold-400 text-navy-950">
+                <ShieldCheck className="h-4 w-4" />
+              </span>
+              <div className="min-w-0 text-xs">
+                <p className="font-bold text-gold-300">تنبيه تنظيمي — سياسة الشفافية وتكافؤ الفرص</p>
+                <p className="text-navy-100 leading-relaxed">
+                  يُسمح بحد أقصى حسابين (بريدين إلكترونيين) فقط من نفس الجهاز؛ وتتم مراجعة وحذف الحسابات المكررة دورياً
+                  لضمان شفافية الأعداد الحقيقية ووصول الخدمات والمنح لمستحقيها مع الحفاظ الكامل على حسابك الأساسي.
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Link
+                to="/privacy"
+                className="rounded-lg border border-gold-400/50 bg-gold-400/15 px-2.5 py-1 text-[11px] font-bold text-gold-200 transition hover:bg-gold-400 hover:text-navy-950"
+              >
+                التفاصيل
+              </Link>
+              <button
+                type="button"
+                onClick={dismissPolicyNotice}
+                aria-label="إغلاق التنبيه"
+                className="rounded-lg p-1 text-navy-300 hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {user &&
+        !isAdmin &&
+        activeTopNotice &&
+        !(
+          !location.pathname.startsWith('/admin') &&
+          !policyNoticeDismissed &&
+          activeTopNotice.title_ar === 'تنبيه تنظيمي — سياسة الشفافية وتكافؤ الفرص'
+        ) && (
         <div className="border-b border-gold-400/50 bg-gradient-to-l from-navy-950 via-navy-900 to-navy-950 px-4 py-2.5 text-white shadow-sm print:hidden">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
             <div className="flex items-start gap-2.5 min-w-0">
