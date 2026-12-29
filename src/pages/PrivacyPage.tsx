@@ -1,6 +1,10 @@
 import { Card } from '@/components/ui/Card'
+import { useSiteSettings } from '@/features/settings/useSettings'
 
 export function PrivacyPage() {
+  const { data: site } = useSiteSettings()
+  const officialEmail = site?.email?.trim() || 'info@eptacademy.site'
+
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <h1 className="text-2xl font-bold text-navy-900">سياسة الخصوصية وشروط الاستخدام | Privacy Policy</h1>
@@ -38,8 +42,8 @@ export function PrivacyPage() {
           <p>
             نحتفظ ببياناتك طوال فترة استخدامك للمنصة وللتحقق من صحة الشهادات الصادرة برمز QR. يمكنك في أي وقت طلب
             تعديل بياناتك أو حذف حسابك نهائياً عبر التواصل معنا على{' '}
-            <a href="mailto:safealdeenfarage@gmail.com" className="font-bold text-navy-950 underline" dir="ltr">
-              safealdeenfarage@gmail.com
+            <a href={`mailto:${officialEmail}`} className="font-bold text-navy-950 underline" dir="ltr">
+              {officialEmail}
             </a>{' '}
             أو واتساب <span dir="ltr">+201003164911</span>.
           </p>
@@ -57,10 +61,10 @@ export function PrivacyPage() {
         <section className="space-y-1.5">
           <h2 className="text-base font-bold text-navy-950">6. سياسة تعدد الحسابات والشفافية (Fair Use &amp; Account Limit)</h2>
           <p>
-            حرصاً على شفافية الأعداد الحقيقية للمستخدمين وضمان وصول الخدمات والمنح والنقاط لمستحقيها، يُسمح بحد أقصى
-            حسابين (بريدين إلكترونيين) فقط من نفس الجهاز. في حال تسجيل أكثر من حسابين من نفس الجهاز، تحتفظ الإدارة
-            بحق مراجعة وحذف الحسابات المكررة أو غير النشطة دورياً، مع الحفاظ الكامل على الحساب الأساسي للمستخدم
-            ودوراته وشهاداته المعتمدة.
+            حرصاً على شفافية الأعداد الحقيقية للمستخدمين وضمان وصول الخدمات والمنح والنقاط لمستحقيها، يُسمح بحساب
+            واحد فقط (بريد إلكتروني واحد) من نفس الجهاز أو الهاتف. في حال تسجيل الدخول أو إنشاء أكثر من حساب من نفس
+            الجهاز، تحتفظ الإدارة بحق مراجعة وحذف الحساب الزائد أو المكرر دورياً، مع الحفاظ الكامل على الحساب الأساسي
+            للمستخدم ودوراته وشهاداته المعتمدة.
           </p>
         </section>
       </Card>
@@ -104,8 +108,8 @@ export function PrivacyPage() {
             All data is transmitted over HTTPS and stored in encrypted Supabase databases with Row-Level Security (RLS).
             You may request access, correction, or complete deletion of your account and personal data at any time by
             emailing{' '}
-            <a href="mailto:safealdeenfarage@gmail.com" className="font-bold text-navy-950 underline">
-              safealdeenfarage@gmail.com
+            <a href={`mailto:${officialEmail}`} className="font-bold text-navy-950 underline">
+              {officialEmail}
             </a>{' '}
             or contacting support at +201003164911.
           </p>
@@ -115,9 +119,9 @@ export function PrivacyPage() {
           <h3 className="font-bold text-navy-950">5. Fair Use &amp; Account Limit Policy</h3>
           <p>
             To keep user statistics authentic and ensure scholarships, points, and services reach genuine learners,
-            a maximum of two accounts (email addresses) is permitted per device. Duplicate or inactive accounts
-            exceeding this limit may be reviewed and removed periodically while preserving the user&apos;s primary
-            account, courses, and issued certificates.
+            only one account (one email address) is permitted per device/phone. If more than one account is
+            registered or signed in from the same device, the duplicate or extra account may be reviewed and removed
+            periodically while preserving the user&apos;s primary account, courses, and issued certificates.
           </p>
         </section>
       </Card>

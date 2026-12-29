@@ -7,6 +7,7 @@ import {
   Bell,
   ChevronDown,
   LogOut,
+  Mail,
   MapPin,
   Megaphone,
   Menu,
@@ -128,7 +129,7 @@ export function Layout() {
   })
   const [policyNoticeDismissed, setPolicyNoticeDismissed] = useState<boolean>(() => {
     try {
-      return typeof window !== 'undefined' && localStorage.getItem('ept_policy_2acc_dismissed_v1') === '1'
+      return typeof window !== 'undefined' && localStorage.getItem('ept_policy_1acc_dismissed_v2') === '1'
     } catch {
       return false
     }
@@ -137,7 +138,7 @@ export function Layout() {
   function dismissPolicyNotice() {
     setPolicyNoticeDismissed(true)
     try {
-      localStorage.setItem('ept_policy_2acc_dismissed_v1', '1')
+      localStorage.setItem('ept_policy_1acc_dismissed_v2', '1')
     } catch {
       // ignore
     }
@@ -572,8 +573,9 @@ export function Layout() {
               <div className="min-w-0 text-xs">
                 <p className="font-bold text-gold-300">تنبيه تنظيمي — سياسة الشفافية وتكافؤ الفرص</p>
                 <p className="text-navy-100 leading-relaxed">
-                  يُسمح بحد أقصى حسابين (بريدين إلكترونيين) فقط من نفس الجهاز؛ وتتم مراجعة وحذف الحسابات المكررة دورياً
-                  لضمان شفافية الأعداد الحقيقية ووصول الخدمات والمنح لمستحقيها مع الحفاظ الكامل على حسابك الأساسي.
+                  يُسمح بحساب واحد فقط (بريد إلكتروني واحد) من نفس الجهاز أو الهاتف؛ وفي حال تسجيل أكثر من حساب من نفس
+                  الجهاز يتعرض الحساب الزائد أو المكرر للمراجعة والحذف دورياً لضمان شفافية الأعداد الحقيقية ووصول
+                  الخدمات لمستحقيها مع الحفاظ الكامل على حسابك الأساسي.
                 </p>
               </div>
             </div>
@@ -745,6 +747,16 @@ export function Layout() {
                 </a>
               </div>
             )}
+            <div>
+              <a
+                href={`mailto:${site?.email?.trim() || 'info@eptacademy.site'}`}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-gold-300 hover:text-gold-200 hover:underline"
+                dir="ltr"
+              >
+                <Mail className="h-3.5 w-3.5 shrink-0" />
+                <span>{site?.email?.trim() || 'info@eptacademy.site'}</span>
+              </a>
+            </div>
           </div>
 
           <div className="space-y-2.5 text-sm">

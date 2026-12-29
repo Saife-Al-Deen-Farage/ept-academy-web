@@ -95,7 +95,7 @@ export function AcademyStatsBar({
       <div className="flex items-center justify-center gap-2 rounded-xl border border-navy-100 bg-navy-50/70 px-3.5 py-2 text-center text-[11px] font-semibold text-navy-700">
         <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-gold-600" />
         <span>
-          لضمان شفافية الأعداد الحقيقية ووصول الخدمات لمستحقيها: يُسمح بحد أقصى حسابين لكل جهاز، وتتم مراجعة وتنقية
+          لضمان شفافية الأعداد الحقيقية ووصول الخدمات لمستحقيها: يُسمح بحساب واحد فقط لكل جهاز/هاتف، وتتم مراجعة وحذف
           الحسابات المكررة دورياً.
         </span>
       </div>
